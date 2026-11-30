@@ -7310,7 +7310,7 @@ aux多出的24.375MiB驻留是实际资源成本;cuBLAS每stream workspace仅为
 本次只更新现有本地记录与既有Drive讨论文档;不修改执行代码,不运行测试/模型/性能实验或RTL,
 不建立新环境,不新增一套交接报告,不提交或恢复工作树中的用户改动.
 
-**Drive同步（2026-11-30）：** 已在既有[KVZap Phase 2讨论文档](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)
-更新首页当前状态并新增第二十四节，涵盖本地§31—33的Cache归属、窗口融合／固定Host交接、评分分支结果、
-显存／计费与解释边界及当前暂停要求。回读确认四路结果表和标题正确，原§1—23正文与表格文本保留；
-本地记录和原始制品仍是事实主档，Drive讨论不构成自动启动后续工作的授权。
+**Drive同步(2026-11-30):** 已在既有[KVZap Phase 2讨论文档](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)
+更新首页当前状态并新增第二十四节,涵盖本地§31_33的Cache归属/窗口融合／固定Host交接/评分分支结果/
+显存／计费与解释边界及当前暂停要求.回读确认四路结果表和标题正确,原§1_23正文与表格文本保留;
+本地记录和原始制品仍是事实主档,Drive讨论不构成自动启动后续工作的授权.
