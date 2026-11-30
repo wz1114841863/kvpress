@@ -1,0 +1,869 @@
+#!/usr/bin/env python3
+"""Independent native Full / matched Full / three-layer Sparse model execution.
+
+Only Sparse installs selected-layer DMS hooks. The other layers are native Full.
+By default DynamicCache remains in both Graph paths. The explicit backend-owned
+candidate releases only selected native histories after Prefill, symmetrically
+for Full/Sparse. Other layers and the bounded A+C execution remain unchanged.
+Ordinary timing has request-phase fences, not per-layer/per-token fences.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import weakref
+from pathlib import Path
+
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from tools.run_kvzap_live_comparison import LivePair, jit_entries, memory_snapshot
+from tools.run_kvzap_software_loop import capture_prefix, load_research, native_modules, select_capture_request
+from tools.run_kvzap_incremental_reference import DenseSource
+from tools.run_kvzap_streaming_comparison import inspect_reuse_state
+
+SCHEMA = "kvzap-single-path-1"
+
+
+def close_adapters(adapters):
+    """Consume successfully closed adapters so finally only drains those left."""
+    for layer, adapter in list(adapters.items()):
+        adapter.close()
+        del adapters[layer]
+
+
+def close_score_frontends(frontends):
+    """Drain optional score branches once, including an exceptional request."""
+    for layer, frontend in list(frontends.items()):
+        frontend.close()
+        del frontends[layer]
+
+
+def compare_terminal(actual, expected, label):
+    """Selection equivalence uses exact tensors, not the Attention tolerance."""
+    if actual.keys() != expected.keys():
+        raise AssertionError(f'{label} terminal fields differ')
+    for name, value in actual.items():
+        if isinstance(value, dict):
+            if value.keys() != expected[name].keys() or any(
+                    not torch.equal(t, expected[name][key]) for key, t in value.items()):
+                raise AssertionError(f'{label} terminal state differs at {name}')
+        elif not torch.equal(value, expected[name]):
+            raise AssertionError(f'{label} terminal {name} differs')
+
+
+class AsyncDiagnostics:
+    """Selected-call nested spans, resolved only after the request drains."""
+    details = True
+
+    def __init__(self, calls):
+        self.calls, self.stack, self.rows = set(calls), [], []
+
+    def ready(self, *args):
+        pass  # No diagnostic fence; model/producer ownership still checks ordering.
+
+    def begin(self, layer, call, path, stage):
+        if call not in self.calls:
+            self.stack.append(None)
+            return
+        events = [torch.cuda.Event(enable_timing=True) for _ in range(2)]
+        events[0].record()
+        self.stack.append(dict(layer=layer, call=call, path=path, stage=stage,
+                               depth=len(self.stack), events=events, start=time.perf_counter_ns()))
+
+    def end(self):
+        row = self.stack.pop()
+        if row is not None:
+            row['host_us'] = (time.perf_counter_ns() - row.pop('start')) / 1000
+            row['events'][1].record()
+            self.rows.append(row)
+
+    def call(self, layer, call, path, stage, function):
+        self.begin(layer, call, path, stage)
+        try:
+            return function()
+        finally:
+            self.end()
+
+    def detail(self, label, function):
+        row = self.stack[-1] if self.stack else None
+        return (function() if row is None else
+                self.call(row['layer'], row['call'], row['path'], label, function))
+
+    def finish(self):
+        if self.stack:
+            raise AssertionError('unclosed diagnostic span')
+        for row in self.rows:
+            a, b = row.pop('events')
+            row['event_us'] = a.elapsed_time(b) * 1000
+        return self.rows
+
+
+class OuterDiagnostics:
+    """Symmetric Host-only selection spans and one continuous Decode interval.
+
+    Boundary events are materialized before the request and reuse the existing
+    request/phase drain. There are no CUDA events inside the selection hook.
+    """
+
+    def __init__(self, layers, steps, owner, *, host=True):
+        self.steps, self.owner = steps, owner
+        self.host = host
+        self.frontend_host_ns = {str(layer): [None] * (steps + 1) for layer in layers} if host else {}
+        self.events = [torch.cuda.Event(enable_timing=True) for _ in range(2)]
+        for event in self.events:
+            event.record(owner)  # Materialize lazily-created events before timing.
+        self.started = self.ended = False
+
+    def wrap_frontend(self, layer, pair, hook):
+        if not self.host:
+            return hook
+        samples = self.frontend_host_ns[str(layer)]
+
+        def measured(module, inputs, kwargs, output):
+            call = pair.call
+            start = time.perf_counter_ns()
+            result = hook(module, inputs, kwargs, output)
+            elapsed = time.perf_counter_ns() - start
+            samples[call] = elapsed
+            return result
+
+        return measured
+
+    def begin_decode_span(self):
+        self.events[0].record(self.owner)
+        self.started = True
+
+    def end_decode_span(self):
+        self.events[1].record(self.owner)
+        self.ended = True
+
+    def finish(self):
+        if not self.started or not self.ended or any(
+                value is None for values in self.frontend_host_ns.values() for value in values):
+            raise AssertionError('incomplete outer diagnostic observation')
+        return dict(mode=('outer_host_and_continuous_decode_v1' if self.host else 'decode_boundary_only_v1'),
+            frontend_host_us={layer: [value / 1000 for value in values]
+                              for layer, values in self.frontend_host_ns.items()},
+            decode_span=dict(first_call=2, last_call=self.steps, forwards=self.steps - 1,
+                             event_us=self.events[0].elapsed_time(self.events[1]) * 1000),
+            frontend_cuda_events=0, frontend_clock_reads_per_call=2 if self.host else 0,
+            decode_boundary_event_objects=2, decode_boundary_records=2,
+            event_materialization_records_before_request=2, added_gpu_synchronizations=0,
+            scope='Host spans cover the original whole selection hook, not pure GPU work. '
+                  'The continuous Decode event span includes GPU work and supply gaps; it is not '
+                  'uninstrumented steady wall latency. Ordinary request totals remain authoritative.')
+
+
+def instrument_fixed_frontend(frontend, recorder):
+    """Profile the same fixed hook without inserting callbacks into bench.
+
+    The fixed frontend is first constructed with the ordinary, uninstrumented
+    binding. Only profile attaches wrappers afterwards; the original hook still
+    performs every check, score, update and publication in its original order.
+    Publication is inline in that hook. The tail span starts after the fused
+    window call and includes cursor advancement and Host publication, plus the
+    wrapper return; it must not be described as pure commit or GPU compute.
+    """
+    pair = frontend.pair
+    if pair.recorder is not None:
+        raise ValueError('fixed diagnostic wrappers must be installed once')
+    pair.recorder = recorder
+
+    def wrap(stage, function):
+        def measured(*args, **kwargs):
+            return recorder.call(pair.layer, pair.call, 'selector', stage,
+                                 lambda: function(*args, **kwargs))
+        return measured
+
+    frontend.predictor = wrap('fixed_predictor_mlp', frontend.predictor)
+    frontend._check_decode = wrap('fixed_state_check', frontend._check_decode)
+    update_window, forward_hook = frontend.update_window, frontend.forward_hook
+    publish_open = False
+
+    def measured_window(*args, **kwargs):
+        nonlocal publish_open
+        result = recorder.call(pair.layer, pair.call, 'selector', 'fixed_window_update',
+                               lambda: update_window(*args, **kwargs))
+        recorder.begin(pair.layer, pair.call, 'selector', 'fixed_publish_tail')
+        publish_open = True
+        return result
+
+    def measured_hook(*args, **kwargs):
+        nonlocal publish_open
+        recorder.begin(pair.layer, pair.call, 'selector', 'fixed_frontend_total')
+        try:
+            return forward_hook(*args, **kwargs)
+        finally:
+            if publish_open:
+                recorder.end()
+                publish_open = False
+            recorder.end()
+
+    frontend.update_window = measured_window
+    return measured_hook
+
+
+class SingleSparse(LivePair):
+    def __init__(self, layer, tokens, capacity, validate, recorder):
+        super().__init__(layer=layer, initial_tokens=tokens, capacity=capacity, round_index=0,
+                         validate=validate, fused_supply=True, execution_paths=('sparse',),
+                         sparse_takeover=validate)
+        self.recorder = recorder
+        self.visible_selected = None
+
+    def before_attention(self, *args, **kwargs):
+        output = super().before_attention(*args, **kwargs)
+        if self.validate:
+            self.visible_selected = self.adapter.current.selected.clone()
+        return output
+
+    def post(self, event, masked_indices=None):
+        function = lambda: super(SingleSparse, self).post(event, masked_indices)
+        if self.recorder is None:
+            function()
+        else:
+            self.recorder.call(self.layer, self.call, 'sparse', 'post_and_commit', function)
+
+    def final_tensors(self, expected=None):
+        selected = self.visible_selected if self.validate else expected['selected']
+        kv, _, _ = inspect_reuse_state(self.contexts['sparse'].state, selected)
+        return dict(selected=selected.cpu(), keys=kv[0].cpu(), values=kv[1].cpu(),
+                    attention=self.contexts['sparse'].graph_output.cpu())
+
+
+class SingleFull:
+    def __init__(self, layer, tokens, capacity, validate, recorder, *, native=False):
+        self.layer, self.initial_tokens, self.capacity = layer, tokens, capacity
+        self.validate, self.recorder, self.native = validate, recorder, native
+        self.paths = () if native else ('full',)
+        self.call, self.producer, self.initial, self.raw = -1, None, None, None
+        self.contexts, self.checks, self.initial_checks = {}, [], []
+        self.attention = load_research('sparse_kv_attention') if validate else None
+
+    def service(self, stage, function):
+        return (function() if self.recorder is None else
+                self.recorder.call(self.layer, self.call, 'full', stage, function))
+
+    def before_attention(self, query, key, value, scale, *, cache_positions=None):
+        self.call += 1
+        logical_tokens = self.initial_tokens + self.call
+        current_only = self.call > 0 and getattr(self, 'current_only', False)
+        if key.shape[2] != (1 if current_only else logical_tokens):
+            raise ValueError('Full source extent differs from current position')
+        if self.validate:
+            expected = list(range(self.initial_tokens)) if self.call == 0 else [logical_tokens - 1]
+            if cache_positions.reshape(-1).cpu().tolist() != expected:
+                raise AssertionError('Full original positions changed')
+            self.raw = ((key.clone(), value.clone()) if self.call == 0 else
+                        tuple(torch.cat((old, new[:, :, -1:]), dim=2)
+                              for old, new in zip(self.raw, (key, value))))
+            if not current_only and not all(torch.equal(a, b) for a, b in zip(self.raw, (key, value))):
+                raise AssertionError('native Full backing was mutated')
+        if self.call == 0:
+            self.initial = key, value, query.shape[1], scale
+            return None
+        if self.native:
+            return None
+        output = self.service('step', lambda: self.contexts['full'].execute_fixed(
+            self.call, measure=None if self.recorder is None else self.recorder.detail))
+        if self.validate:
+            self.validate_output(query, scale, output)
+            c = self.contexts['full']
+            if not all(torch.equal(a, b) for a, b in zip(
+                    (c.query_slot, c.key_slot, c.value_slot), (query, key[:, :, -1:], value[:, :, -1:]))):
+                raise AssertionError('Full current slots changed data')
+        return output
+
+    def validate_output(self, query, scale, output):
+        selected = torch.ones(self.raw[0].shape[1:3], dtype=torch.bool)
+        kv = (tuple(x[0].reshape(-1, x.shape[-1]).unsqueeze(1) for x in self.raw) if self.native
+              else self.contexts['full'].state.materialize())
+        stats = self.attention.validate_attention(query, *self.raw, selected, *kv,
+                    (self.initial_tokens + self.call,) * 8, scale, actual_output=output)
+        self.checks.append(dict(call=self.call, path='full', **stats))
+
+    def post(self):
+        if self.native:
+            self.initial = None
+            return
+        if self.call == 0:
+            def initialize():
+                key, value, heads, scale = self.initial
+                detail = None if self.recorder is None else self.recorder.detail
+                state = DenseSource(key, value, self.capacity, measure=detail)
+                context = load_research('sparse_kv_live').LiveFullKVExecution(
+                    state, mode='full_stream_graph', q_heads=heads, scale=scale,
+                    capacity_budget=self.capacity, fused_supply=True)
+                context.bind_producer(self.producer)
+                return context
+            self.contexts['full'] = self.service('initialize', initialize)
+            if self.validate:
+                for actual, raw in zip(self.contexts['full'].state.materialize(), self.raw):
+                    if not torch.equal(actual, raw[0].reshape(-1, raw.shape[-1]).unsqueeze(1)):
+                        raise AssertionError('initial Full copy changed records')
+                self.initial_checks.append(dict(exact_kv=True))
+            self.initial = None
+        else:
+            def commit():
+                self.contexts['full'].publish_post(self.call)
+                self.producer.commit_post(self.call)
+            self.service('post_and_commit', commit)
+
+    def finish(self):
+        if self.native:
+            return dict(layer=self.layer, completed_calls=self.call, checks=self.checks)
+        c = self.contexts['full']
+        self.service('finish', c.finish)
+        return dict(layer=self.layer, completed_calls=self.call, checks=self.checks,
+                    initial_checks=self.initial_checks, terminal={'full': dict(
+                        phase=c.phase, call=c.call, post_version=c.post_version,
+                        accounting=c.refresh_accounting(), state=c.state.accounting(),
+                        graph_setup_host_us=c.build_timing_us)})
+
+    def final_tensors(self, expected=None):
+        kv = self.contexts['full'].state.materialize()
+        return dict(keys=kv[0].cpu(), values=kv[1].cpu(), attention=self.contexts['full'].graph_output.cpu())
+
+
+def check_gate(summary, contract, steps):
+    if (summary['schema'] != SCHEMA or summary['contract'] != contract or summary['status'] != 'PASS'
+            or summary['action'] != 'validate' or summary['steps'] != steps):
+        raise ValueError('requires the matching single-path validation, not an old shadow proof')
+    if len(summary['results']) != len(contract['layers']):
+        raise ValueError('missing selected-layer validation')
+    if len(summary['generation_checks']) != steps+1 or not all(summary['generation_checks']):
+        raise ValueError('missing finite generation checks')
+    for result in summary['results']:
+        if (result['completed_calls'] != steps or len(result['checks']) != steps
+                or any(not r['finite'] or not r['copied_kv_exact'] or
+                       r['max_abs_error'] > r['allowed_max_abs_error'] for r in result['checks'])):
+            raise ValueError('incomplete single-path numerical gate')
+    if contract['path'] != 'native':
+        if len(summary['adapters']) != len(contract['layers']):
+            raise ValueError('missing single-path adapters')
+        for adapter in summary['adapters']:
+            if any(adapter[k] != steps for k in ('qkv_exact', 'projection_exact', 'backend_calls')) or (
+                    adapter['native_decode'] != 0 or adapter['native_prefill'] != 1 or adapter['readers'] != 1):
+                raise ValueError('single-path output/production/reader gate failed')
+        for result in summary['results']:
+            terminal = result['terminal'][contract['path']]
+            if (terminal['phase'] != 'closed' or terminal['call'] != steps or terminal['post_version'] != 2*steps+1
+                    or terminal['accounting']['registered_future_input_views'] != 0
+                    or terminal['accounting']['decision_tape_bytes'] != 0):
+                raise ValueError('single-path lifecycle gate failed')
+    if contract['path'] == 'sparse':
+        if len(summary['frontends']) != len(contract['layers']) or any(
+                r['score_exact_checks'] != steps+1 or r['window_exact_checks'] != steps+1
+                for r in summary['frontends']):
+            raise ValueError('same-hidden original score/window gate failed')
+        if contract.get('selection_dispatch') == 'fixed_single_fused_w128_v1' and any(
+                r.get('selection_dispatch') != contract['selection_dispatch']
+                or r.get('decode_posts') != steps or r.get('fused_maturity_launches') != steps
+                for r in summary['frontends']):
+            raise ValueError('incomplete fixed selection execution')
+        if 'score_execution' in contract:
+            if (contract['score_execution'] not in {'pre_serial', 'pre_aux'} or any(
+                    r.get('score_execution') != contract['score_execution']
+                    or r.get('score_launches') != steps or r.get('score_joins') != steps
+                    or r.get('pending_score') is not False for r in summary['frontends'])
+                    or summary.get('selection_reference', {}).get('status') != 'PASS'):
+                raise ValueError('score branch lacks exact frozen selection or complete handoff validation')
+    elif summary['frontends'] or summary['selector_posts']:
+        raise ValueError('Full must not run a sparse selection frontend')
+
+
+def model_bindings(model):
+    """Request-external identities only; never retain a request Tensor or hook."""
+    return {name: dict(
+        instance_forward=id(module.__dict__['forward']) if 'forward' in module.__dict__ else None,
+        hooks={key: tuple((k, id(v)) for k, v in getattr(module, key, {}).items())
+               for key in ('_forward_hooks', '_forward_pre_hooks', '_forward_hooks_with_kwargs',
+                           '_forward_pre_hooks_with_kwargs', '_forward_hooks_always_called')},
+        mask=id(module.masked_key_indices) if getattr(module, 'masked_key_indices', None) is not None else None)
+        for name, module in model.named_modules()}
+
+
+def request_weakrefs(pairs, frontends, press, cache):
+    """The resident driver checks these after run returns and collects cycles."""
+    refs = []
+    def track(name, value):
+        if value is not None:
+            refs.append((name, weakref.ref(value)))
+    track('cache', cache)
+    track('press', press)
+    if press is not None:
+        track('predictor', press.press.kvzap_model)
+    for layer, pair in pairs.items():
+        track(f'{layer}/pair', pair)
+        track(f'{layer}/producer', pair.producer)
+        for path, context in pair.contexts.items():
+            for name, value in (('context', context), ('state', context.state), ('graph', context.graph),
+                                ('keys', context.state.keys), ('values', context.state.values)):
+                track(f'{layer}/{path}/{name}', value)
+    for layer, frontend in frontends.items():
+        track(f'{layer}/frontend', frontend)
+        track(f'{layer}/window', frontend.window)
+    return refs
+
+
+def run(args, *, resident=None):
+    from transformers import AutoModelForCausalLM, AutoTokenizer, __version__ as tf_version
+    from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
+    import flash_attn
+    import triton
+
+    if not (0 < args.steps <= args.capacity and args.context_tokens > 128):
+        raise ValueError('require context>128 and 0<steps<=capacity')
+    if args.selected_cache == 'backend' and args.path == 'native':
+        raise ValueError('native Attention requires its native historical cache')
+    fixed_selection = args.selection_dispatch == 'fixed'
+    if fixed_selection and (args.path != 'sparse' or args.selected_cache != 'backend'
+                            or args.threshold != -4):
+        raise ValueError('fixed selection requires Sparse/backend/-4')
+    score_execution = getattr(args, 'score_execution', 'post')
+    branched_score = score_execution != 'post'
+    score_diagnostics = getattr(args, 'score_diagnostics', False)
+    selection_reference = getattr(args, 'selection_reference', None)
+    if score_execution not in {'post', 'pre_serial', 'pre_aux'}:
+        raise ValueError('unknown score execution mode')
+    if branched_score and not fixed_selection:
+        raise ValueError('early score execution requires the fixed Sparse frontend')
+    if branched_score and args.action == 'profile':
+        raise ValueError('score branch uses separate --score-diagnostics, not nested profile')
+    if branched_score and args.action == 'validate' and selection_reference is None:
+        raise ValueError('score branch validation requires --selection-reference from frozen fixed validation')
+    if selection_reference is not None and (not branched_score or args.action not in {'validate', 'check'}):
+        raise ValueError('selection reference is only for score branch validate/check')
+    outer_enabled = getattr(args, 'outer_diagnostics', False)
+    boundary_enabled = getattr(args, 'boundary_diagnostics', False)
+    if outer_enabled and boundary_enabled:
+        raise ValueError('choose Host outer or boundary-only observation, not both')
+    if (outer_enabled or boundary_enabled) and (args.action not in {'check', 'bench'} or args.steps < 2):
+        raise ValueError('outer diagnostics require check or bench with at least two Decode forwards')
+    if score_diagnostics and (not branched_score or args.action not in {'check', 'bench'}
+                              or outer_enabled or boundary_enabled):
+        raise ValueError('score diagnostics require a separate score-branch check/bench without other observers')
+    validate = args.action == 'validate'
+    if args.action == 'first_jit' and args.steps != 1:
+        raise ValueError('first JIT uses one actual Decode forward')
+    if args.action in {'check', 'bench', 'profile', 'memory'} and args.proof is None:
+        raise ValueError('this action requires its own single-path --proof')
+    torch.cuda.set_device(args.device)
+    owner = torch.cuda.current_stream()
+    original_attention = dict(ALL_ATTENTION_FUNCTIONS.items())
+    # Import original classes only for Sparse. Restore the registry: no native
+    # fake-key wrapper is needed anywhere in this three-layer-only experiment.
+    if args.path == 'sparse':
+        DMSPress, KVzapPress = native_modules()
+        for name, function in original_attention.items():
+            ALL_ATTENTION_FUNCTIONS[name] = function
+    resident_reused = resident is not None and 'model' in resident
+    signature = (str(args.model.resolve()), str(args.input_jsonl.resolve()), args.request_id,
+                 args.context_tokens, args.device, args.seed)
+    if resident_reused:
+        if resident['signature'] != signature or resident.get('_request_refs'):
+            raise ValueError('resident model/input changed or previous request was not released')
+        request, ids, source_tokens = resident['request'], resident['ids'], resident['source_tokens']
+        tokenizer_setup_us = 0.
+    else:
+        start = time.perf_counter_ns()
+        request = select_capture_request(args.input_jsonl, args.request_id)
+        tokenizer = AutoTokenizer.from_pretrained(args.model, local_files_only=True)
+        ids, source_tokens = capture_prefix(tokenizer, request, args.context_tokens)
+        tokenizer_setup_us = (time.perf_counter_ns()-start)/1000
+    contract = dict(path=args.path, model=str(args.model.resolve()), predictor=str(args.predictor.resolve()),
+        request=str(args.input_jsonl.resolve()), request_id=request['request_id'], prefill_token_ids=ids[0].tolist(),
+        layers=args.layers, background='native_full_all_other_layers', context_tokens=args.context_tokens,
+        capacity=args.capacity, threshold=args.threshold, window=128, seed=args.seed,
+        torch=str(torch.__version__), transformers=tf_version, flash_attn=flash_attn.__version__,
+        triton=triton.__version__, gpu=torch.cuda.get_device_name(),
+        dtype='bf16', consumer='sdpa' if args.path == 'native' else 'flash_attn_with_kvcache',
+        layout='native_dynamic' if args.path == 'native' else 'full_capacity_and_c_slot_reuse',
+        input_supply='real_current_only', native_cache_retained=True)
+    if args.selected_cache == 'backend':
+        contract.update(native_cache_retained=False, selected_cache_ownership='backend_after_prefill')
+    if fixed_selection:
+        contract['selection_dispatch'] = 'fixed_single_fused_w128_v1'
+    if branched_score:
+        contract['score_execution'] = score_execution
+    proof_tokens = reference_tokens = None
+    gate_start = time.perf_counter_ns()
+    if args.proof is not None:
+        proof = json.loads(args.proof.read_text())
+        check_gate(proof, contract, args.steps)
+        proof_tokens = proof['token_ids']
+        del proof  # Do not retain full numerical proof objects in timed processes.
+    if selection_reference is not None:
+        reference = json.loads(selection_reference.read_text())
+        reference_contract = dict(contract)
+        del reference_contract['score_execution']
+        check_gate(reference, reference_contract, args.steps)
+        reference_tokens = reference['token_ids']
+        del reference
+    initial_jit = jit_entries()
+    if args.action == 'first_jit' and initial_jit:
+        raise ValueError('first_jit needs an empty path-specific Triton cache')
+    if args.action in {'bench', 'profile', 'memory'}:
+        if args.jit_proof is None:
+            raise ValueError('measurement needs separate --jit-proof')
+        jit = json.loads(args.jit_proof.read_text())
+        if jit['contract'] != contract or jit['action'] != 'first_jit' or jit['status'] != 'PASS':
+            raise ValueError('first-JIT contract differs')
+        if args.path != 'native' and not initial_jit:
+            raise ValueError('measurement requires the warmed task cache')
+    gate_host_us = (time.perf_counter_ns()-gate_start)/1000
+    args.output.mkdir(parents=True, exist_ok=False)
+    start = time.perf_counter_ns()
+    torch.manual_seed(args.seed)
+    if resident_reused:
+        model = resident['model']
+    else:
+        model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=torch.bfloat16,
+            attn_implementation='sdpa', local_files_only=True, low_cpu_mem_usage=True).to(args.device).eval()
+    owner.synchronize()
+    model_setup_us = 0. if resident_reused else tokenizer_setup_us+(time.perf_counter_ns()-start)/1000
+    if model.config.num_key_value_heads != 8 or model.config.head_dim != 128 or not args.layers or (
+            len(set(args.layers)) != len(args.layers) or any(x < 0 or x >= model.config.num_hidden_layers for x in args.layers)):
+        raise ValueError('requires distinct Qwen3 Hkv8/D128 layer indices')
+    if resident is not None:
+        if not resident_reused:
+            resident.update(model=model, signature=signature, request=request, ids=ids,
+                            source_tokens=source_tokens, bindings=model_bindings(model),
+                            attention=dict(original_attention))
+        if (model_bindings(model) != resident['bindings'] or
+                dict(ALL_ATTENTION_FUNCTIONS.items()) != resident['attention']):
+            raise AssertionError('resident model bindings were not reset before request')
+    modules = {i: model.model.layers[i].self_attn for i in args.layers}
+    diagnostics = AsyncDiagnostics(args.profile_calls) if args.action == 'profile' else None
+    pairs, adapters, frontends, handles, positions = {}, {}, {}, [], {}
+    score_frontends_to_close = {}
+    press, selector_posts = None, 0
+    timing, events = {}, [torch.cuda.Event(enable_timing=True) for _ in range(2)]
+    outer = (OuterDiagnostics(args.layers if args.path == 'sparse' else (), args.steps, owner,
+                              host=outer_enabled) if outer_enabled or boundary_enabled else None)
+    for event in events:
+        event.record(owner)
+    owner.synchronize()
+    generated, results = [], []
+    adapter_reports, frontend_reports, generation_checks = [], [], []
+    memory = {'before_request': memory_snapshot()} if args.action == 'memory' else None
+    cache_handoff, cache_state = None, None
+    if memory is not None:
+        torch.cuda.reset_peak_memory_stats()
+
+    def phase(name, function):
+        t = time.perf_counter_ns()
+        events[0].record(owner)
+        result = function()
+        events[1].record(owner)
+        events[1].synchronize()
+        timing[name] = dict(wall_us=(time.perf_counter_ns()-t)/1000,
+                            event_us=events[0].elapsed_time(events[1])*1000)
+        return result
+
+    def selected_post(module, inputs, kwargs, output):
+        if getattr(module, 'masked_key_indices', None) is not None:
+            raise AssertionError('single-path experiment must not create native masks')
+        pairs[module.layer_idx].post()
+
+    def setup():
+        nonlocal press
+        if args.path == 'native' and not validate and diagnostics is None:
+            return
+        producer_module = load_research('sparse_kv_producer')
+        if args.path == 'sparse':
+            press = DMSPress(press=KVzapPress(model_type='mlp', predictor_repo_id_override=str(args.predictor)),
+                             threshold=args.threshold, sliding_window_size=128, decoding=True,
+                             native_mask_disabled_layers=set(args.layers))
+            t = time.perf_counter_ns()
+            press.post_init_from_model(model)
+            timing['predictor_load_host_us'] = (time.perf_counter_ns()-t)/1000
+        if args.path != 'native' or validate or diagnostics:
+            for layer in args.layers:
+                # Construct fixed selection with the same ordinary binding;
+                # profile-only wrappers are attached after its static checks.
+                pair = (SingleSparse(layer, args.context_tokens, args.capacity, validate,
+                                     None if fixed_selection else diagnostics)
+                        if args.path == 'sparse' else SingleFull(layer, args.context_tokens, args.capacity,
+                                                               validate, diagnostics, native=args.path == 'native'))
+                pairs[layer] = pair
+                if args.path != 'native' or diagnostics:
+                    adapters[layer] = producer_module.Qwen3ProducerAdapter(modules[layer], pair,
+                        fixed=args.path != 'native', validate=validate,
+                        backend_takeover=None if args.path == 'native' else args.path)
+                if validate:
+                    def before(module, inputs, kwargs):
+                        positions[module.layer_idx] = kwargs['cache_position']
+                    handles.append(modules[layer].register_forward_pre_hook(before, with_kwargs=True))
+                if args.path == 'sparse':
+                    weight = modules[layer].q_proj.weight
+                    frontend_cls = (producer_module.BranchedScoreKVzapFrontend if branched_score else
+                                    producer_module.FixedSingleKVzapFrontend if fixed_selection else
+                                    producer_module.SameStreamKVzapFrontend)
+                    frontend_options = (dict(mode=score_execution,
+                        observe_calls=args.profile_calls if score_diagnostics else ()) if branched_score else {})
+                    frontends[layer] = frontend_cls(
+                        pair, press, device=weight.device, dtype=weight.dtype, validate=validate, **frontend_options)
+                    if branched_score:
+                        score_frontends_to_close[layer] = frontends[layer]
+                        handles.append(modules[layer].register_forward_pre_hook(
+                            frontends[layer].forward_pre_hook, with_kwargs=True))
+                    hook = frontends[layer].forward_hook if fixed_selection else press.forward_hook
+                    if fixed_selection and diagnostics is not None:
+                        hook = instrument_fixed_frontend(frontends[layer], diagnostics)
+                    elif diagnostics is not None:
+                        def measured_generic_hook(module, inputs, kwargs, output, *, pair=pair, original_hook=hook):
+                            return diagnostics.call(pair.layer, pair.call, 'selector', 'generic_frontend_total',
+                                                    lambda: original_hook(module, inputs, kwargs, output))
+                        hook = measured_generic_hook
+                    if outer is not None:
+                        hook = outer.wrap_frontend(layer, pair, hook)
+                    handles.append(modules[layer].register_forward_hook(hook, with_kwargs=True))
+                else:
+                    handles.append(modules[layer].register_forward_hook(selected_post, with_kwargs=True))
+        if press is not None:
+            press.selection_frontends.update(frontends)
+            def callback(**event):
+                nonlocal selector_posts
+                selector_posts += 1
+                layer = event['layer_idx']
+                pairs[layer].post(event, getattr(modules[layer], 'masked_key_indices', None))
+                if layer in press.compression_ratios:
+                    raise AssertionError('mask-free Sparse must not compute native ratio')
+            press.device_callback = callback
+            if diagnostics:
+                def stage(layer, name, edge):
+                    if edge == 'begin':
+                        diagnostics.begin(layer, pairs[layer].call, 'selector', name)
+                    else:
+                        diagnostics.end()
+                press.stage_callback = stage
+        if pairs:
+            def observer(original):
+                def observed(module, query, key, value, mask, dropout=0.0, **kwargs):
+                    layer = module.layer_idx
+                    if layer not in pairs:
+                        return original(module, query, key, value, mask, dropout, **kwargs)
+                    pair = pairs[layer]
+                    output = pair.before_attention(query, key, value, float(kwargs.get('scaling', module.scaling)),
+                                                   cache_positions=positions.get(layer))
+                    if pair.call and args.path != 'native':
+                        return adapters[layer].backend_attention(output)
+                    invoke = lambda: original(module, query, key, value, mask, dropout, **kwargs)
+                    result = adapters[layer].native_attention(invoke) if layer in adapters else invoke()
+                    if validate and pair.call and args.path == 'native':
+                        pair.validate_output(query, float(kwargs.get('scaling', module.scaling)), result[0].transpose(1, 2))
+                    return result
+                return observed
+            for name, function in original_attention.items():
+                ALL_ATTENTION_FUNCTIONS[name] = observer(function)
+
+    request_start = time.perf_counter_ns()
+    try:
+        with torch.inference_mode():
+            phase('setup', setup)
+            def prefill():
+                nonlocal cache_handoff
+                result = model(input_ids=ids.to(args.device), use_cache=True, logits_to_keep=1)
+                if args.selected_cache == 'backend':
+                    t = time.perf_counter_ns()
+                    cache_handoff = sys.modules['sparse_kv_producer'].handoff_selected_cache(
+                        result.past_key_values, adapters)
+                    timing['cache_handoff_host_us'] = (time.perf_counter_ns()-t)/1000
+                return result
+            output = phase('prefill', prefill)
+            if memory is not None:
+                memory['after_prefill'] = memory_snapshot()
+                torch.cuda.reset_peak_memory_stats()
+            if validate:
+                generation_checks.append(bool(torch.isfinite(output.logits).all()))
+            def decode():
+                nonlocal output
+                for call in range(1, args.steps+1):
+                    if call == 2 and outer is not None:
+                        outer.begin_decode_span()
+                    token = output.logits[:, -1].argmax(-1, keepdim=True)
+                    generated.append(token)
+                    output = model(input_ids=token, past_key_values=output.past_key_values,
+                                   use_cache=True, logits_to_keep=1)
+                    if validate:
+                        generation_checks.append(bool(torch.isfinite(output.logits).all()))
+                if outer is not None:
+                    outer.end_decode_span()
+            phase('decode', decode)
+            if memory is not None:
+                memory['after_decode'] = memory_snapshot()
+            def finish():
+                for layer, pair in pairs.items():
+                    results.append(pair.finish())
+                for layer, adapter in adapters.items():
+                    adapter_reports.append(dict(layer=layer, qkv_exact=adapter.qkv_exact_checks,
+                        projection_exact=adapter.projection_input_exact_checks,
+                        backend_calls=adapter.backend_attention_calls, native_prefill=adapter.native_prefill_calls,
+                        native_decode=adapter.native_decode_calls,
+                        readers=0 if adapter.slots is None else len(adapter.slots.readers),
+                        setup_wall_us=adapter.setup_wall_us))
+                for frontend in score_frontends_to_close.values():
+                    if (frontend.score_launches != args.steps or frontend.score_joins != args.steps
+                            or frontend.pending_call is not None):
+                        raise AssertionError('score branch did not consume every launch before finish')
+                close_score_frontends(score_frontends_to_close)
+                close_adapters(adapters)
+                for frontend in frontends.values():
+                    frontend_reports.append(frontend.report())
+            phase('finish', finish)
+            request_wall_us = (time.perf_counter_ns()-request_start)/1000
+            # All verification below is outside the measured/drained request.
+            if fixed_selection:
+                selector_posts += sum(f.decode_posts for f in frontends.values())
+            cache_state = []
+            for layer, state in enumerate(output.past_key_values.layers):
+                expected_length = args.context_tokens + args.steps
+                current_only = args.selected_cache == 'backend' and layer in args.layers
+                if state.get_seq_length() != expected_length or state.keys.shape[2] != (1 if current_only else expected_length):
+                    raise AssertionError('logical cache position or physical backing extent changed')
+                cache_state.append(dict(layer=layer, type=type(state).__name__, logical_tokens=state.get_seq_length(),
+                    backing_rows=state.keys.shape[2], backing_storage_bytes=sum(
+                        t.untyped_storage().nbytes() for t in (state.keys, state.values))))
+            token_ids = torch.cat(generated, dim=1).cpu().tolist()
+            final_logits = output.logits.cpu()
+            if validate and (len(generation_checks) != args.steps+1 or not all(generation_checks)):
+                raise AssertionError('nonfinite generated logits')
+            if args.path != 'native' and any(r['backend_calls'] != args.steps or r['native_decode'] or
+                    r['native_prefill'] != 1 or r['readers'] != 1 for r in adapter_reports):
+                raise AssertionError('not an actual single-backend takeover')
+            if selector_posts != (len(args.layers)*(args.steps+1) if args.path == 'sparse' else 0):
+                raise AssertionError('incorrect sparse-only selector count')
+            if any(getattr(block.self_attn, 'masked_key_indices', None) is not None for block in model.model.layers):
+                raise AssertionError('native mask appeared in a single-path model')
+            if proof_tokens is not None and token_ids != proof_tokens:
+                raise AssertionError('execution without oracles changed its own validated trajectory')
+            if reference_tokens is not None and token_ids != reference_tokens:
+                raise AssertionError('score scheduling changed the frozen fixed selection trajectory')
+            terminal = None
+            if args.action in {'validate', 'check'}:
+                expected = (torch.load(args.proof.parent/'terminal.pt', map_location='cpu', weights_only=True)
+                            if args.proof is not None else None)
+                terminal = {'logits': final_logits}
+                for layer in args.layers:
+                    if args.path == 'native':
+                        cache_layer = output.past_key_values.layers[layer]
+                        terminal[str(layer)] = dict(keys=cache_layer.keys.cpu(), values=cache_layer.values.cpu())
+                    else:
+                        terminal[str(layer)] = pairs[layer].final_tensors(None if expected is None else expected[str(layer)])
+                    if layer in frontends:
+                        terminal[str(layer)]['score_ring'] = frontends[layer].window.cpu()
+                if expected is not None:
+                    compare_terminal(terminal, expected, 'no-oracle')
+                if selection_reference is not None:
+                    reference_terminal = torch.load(selection_reference.parent/'terminal.pt',
+                                                    map_location='cpu', weights_only=True)
+                    compare_terminal(terminal, reference_terminal, 'frozen selection')
+                    del reference_terminal
+                torch.save(terminal, args.output/'terminal.pt')
+    finally:
+        reset_start = time.perf_counter_ns()
+        for handle in handles:
+            handle.remove()
+        try:
+            close_score_frontends(score_frontends_to_close)
+        finally:
+            try:
+                close_adapters(adapters)
+            finally:
+                for name, function in original_attention.items():
+                    ALL_ATTENTION_FUNCTIONS[name] = function
+        reset_host_us = (time.perf_counter_ns()-reset_start)/1000
+    if resident is not None:
+        if (model_bindings(model) != resident['bindings'] or
+                dict(ALL_ATTENTION_FUNCTIONS.items()) != resident['attention']):
+            raise AssertionError('resident hooks/forward/Attention registry not restored')
+        resident['_request_refs'] = request_weakrefs(pairs, frontends, press, output.past_key_values)
+    final_jit = jit_entries()
+    if args.action in {'bench', 'profile', 'memory'} and final_jit != initial_jit:
+        raise AssertionError('new compilation during measurement')
+    summary = dict(schema=SCHEMA, status='PASS', action=args.action, contract=contract, steps=args.steps,
+        token_ids=token_ids, results=results, adapters=adapter_reports, frontends=frontend_reports,
+        selector_posts=selector_posts, timing=timing, request_wall_us=request_wall_us,
+        generation_checks=generation_checks, validation_gate_host_us=gate_host_us,
+        model_tokenizer_setup_us=model_setup_us, process_model_plus_request_us=model_setup_us+request_wall_us,
+        jit_entries_before=initial_jit, jit_entries_after=final_jit, memory=memory,
+        cache_handoff=cache_handoff, cache_state=cache_state,
+        outer_diagnostics=None if outer is None else outer.finish(),
+        score_diagnostics=({str(layer): frontend.finish_diagnostics() for layer, frontend in frontends.items()}
+                           if score_diagnostics else None),
+        diagnostics=[] if diagnostics is None else diagnostics.finish(), source_total_tokens=source_tokens,
+        diagnostic_notes=[] if diagnostics is None else [
+            'Nested event/Host windows are diagnostic observations, not additive ordinary latency.',
+            'generic_frontend_total/fixed_frontend_total wrap the complete respective selection hook.',
+            'Generic predictor includes score extent checks and transpose; fixed_predictor_mlp wraps only MLP invocation.',
+            'fixed_publish_tail starts after the fused window call and includes cursor advance, inline Host publication '
+            'and wrapper return; it is not pure commit or GPU compute.',
+            'Prefill spans include initial selection/packing and must be separated from Decode.'],
+        scope='Three selected layers, all other layers native Full. Actual free generation; no quality equivalence claim.',
+        charging='Request wall includes setup, Prefill/initial packing, all Decode forwards/terminal post and drain. '
+                 'First Graph is inside U1; child timings and event/wall are not added. '
+                 'Selected native history ownership is explicit in contract; handoff is charged in Prefill. '
+                 'Terminal tensors and correctness checks are outside timing. Validate/profile are not ordinary latency.',
+        step_definition='N Decode forwards; first recorded generated token comes from Prefill, final Decode logits are not sampled.')
+    if selection_reference is not None:
+        summary['selection_reference'] = dict(status='PASS', proof=str(selection_reference.resolve()),
+            scope='Same normalized execution contract, generated token trajectory and exact final '
+                  'K/V, selected records, score ring, Attention output and logits as frozen fixed selection.')
+    if validate:
+        check_gate(summary, contract, args.steps)
+    if resident is not None:
+        summary.update(resident_request=True, resident_model_reused=resident_reused,
+                       resident_reset_host_us=reset_host_us,
+                       resident_reset=dict(status='BINDINGS_RESTORED', binding_cleanup_host_us=reset_host_us,
+                                           tracked_objects=len(resident['_request_refs'])),
+                       resident_scope='Only model weights and CPU input IDs persist. Every request recreates '
+                       'predictor, KV, producer, score window and Graph; driver must verify collection before reuse.')
+    (args.output/'summary.json').write_text(json.dumps(summary, indent=2)+'\n')
+    print(json.dumps(dict(status='PASS', path=args.path, action=args.action, output=str(args.output))), flush=True)
+    return summary
+
+
+def build_parser():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('action', choices=('validate', 'check', 'first_jit', 'bench', 'profile', 'memory'))
+    p.add_argument('--path', choices=('native', 'full', 'sparse'), required=True)
+    p.add_argument('--selected-cache', choices=('retained', 'backend'), default='retained')
+    p.add_argument('--selection-dispatch', choices=('generic', 'fixed'), default='generic',
+                   help='Opt-in fused W128 and fixed single-reader post; measurements require matching proof/JIT')
+    p.add_argument('--score-execution', choices=('post', 'pre_serial', 'pre_aux'), default='post',
+                   help='Fixed Sparse only: frozen post scoring, early same-stream control, or early auxiliary scoring')
+    p.add_argument('--score-diagnostics', action='store_true',
+                   help='Separate branch check/bench only: observe score/main overlap at selected calls')
+    p.add_argument('--selection-reference', type=Path,
+                   help='Branch validate/check: require exact final equivalence to frozen fixed validation')
+    p.add_argument('--outer-diagnostics', action='store_true',
+                   help='check/bench only: symmetric Host-only selection timing and continuous Decode 2..N event span')
+    p.add_argument('--boundary-diagnostics', action='store_true',
+                   help='check/bench only: continuous Decode events without frontend Host observation')
+    for name in ('model', 'predictor', 'input-jsonl', 'output'):
+        p.add_argument('--'+name, type=Path, required=True)
+    p.add_argument('--request-id')
+    p.add_argument('--layers', type=int, nargs='+', default=[0, 17, 35])
+    p.add_argument('--context-tokens', type=int, default=4096)
+    p.add_argument('--capacity', type=int, default=257)
+    p.add_argument('--steps', type=int, default=257)
+    p.add_argument('--threshold', type=float, default=-4)
+    p.add_argument('--seed', type=int, default=42)
+    p.add_argument('--device', default='cuda:0')
+    p.add_argument('--proof', type=Path)
+    p.add_argument('--jit-proof', type=Path)
+    p.add_argument('--profile-calls', type=int, nargs='+', default=[0, 1, 2, 128, 130, 256, 257])
+    return p
+
+
+def main():
+    run(build_parser().parse_args())
+
+
+if __name__ == '__main__':
+    main()

@@ -2,13 +2,101 @@
 
 本项目基于 NVIDIA 的 KVPress 框架，研究论文 **KVzap: Fast, Adaptive, and Faithful KV Cache Pruning** 的稀疏行为，以及如何将保留的 KV 组织成适合后续读取的存储与执行方式。当前重点是弄清算法、软件管理和硬件各自需要承担什么，并评估 packing、调度与资源管理的成本。
 
+**当前进度（2026-11-30）：** Phase 2已接通真实GPU生产者和Qwen3选定三层Sparse Attention，
+完成Cache所有权、窗口融合／固定Host交接及评分分支的有界验证。最新4K／257步完整请求中，
+fixed post Sparse相对同框架Full仍慢1.954%；辅助stream评分未获得净收益，保留fixed基线。
+用户要求暂停后续优化，先更新记录并讨论；没有新实验待自动启动。
+新对话先读[项目总览](analysis/project_overview_20261111.md)及[后续研究报告§31—33](analysis/co_design/02_streaming_execution_and_system_followup.md#31-成本与收益联合判断选定层cache所有权的有界验证)。
+下文历史进展中的“影子”“未来表”“待实施”等按当时章节理解，不作为当前状态或执行授权。
+
 Phase I 的研究主线 Route-A 保留 KVzap 的原始 mask：在 KV 创建时预测，在最近的 hot window 内保护 KV，成熟后丢弃不保留的项，将保留项整理为按 layer/KV head 管理的 packed pages，供后续 decode 读取。项目还研究了其他模型、SnapKV 和官方训练 DMS 的适用边界；这些前端的选择时机、生命周期和对照标准并不相同。
 
-当前开始 **Phase II：软件—硬件协同探索**，先定义 KVzap / FastKVzip 的集合语义、Attention 输入与软件管理需求，
+当前开展 **Phase II：软件—硬件协同探索**，以 KVzap / FastKVzip-derived 的共同保存策略为主线：
+成熟 KEEP 不撤销、DROP 不复活，官方 fixed-budget 保留作对照；先明确系统/硬件输入、Attention 与软件管理需求，
 将专用稀疏 KV 搬运引擎作为待验证候选。入口为[算法抽象与系统需求定义](analysis/co_design/01_algorithm_abstraction_and_system_requirements.md)，
-逐项区分 Verified、Proposed、Unknown；新调度器和硬件尚未实现，旧 Route-A 报告与结果继续保留。
-协同研究的 Phase 1（算法抽象与需求）已提交接口、Consumer和执行合同设计及真实输出示例，待审阅、未冻结；
-Phase 2（Software Reference & GPU Baseline）在交接后才实现与测量，当前未启动。
+逐项区分 Verified、Proposed、Unknown；已有最小软件参考，候选硬件尚未实现，旧 Route-A 报告与结果继续保留。
+最新执行方式记录见[流式执行与系统协同后续研究](analysis/co_design/02_streaming_execution_and_system_followup.md):
+§8保留C槽复用结论;§10.6_§10.11已复核A固定来源登记／GPU填槽共同提交的同轮四路径结果.
+node01 GPU7真实4K/257步6,180次FA检查通过;新Sparse稳态耗时比旧C降低26%_39%/比同轮新Full降低19%_39%,
+但计入初始化与首步构图后的257步总费用尚未稳定回本.大额构图Host区间包含Torch2.7无条件GC,具体归因待验证.
+仍是完整轨迹预登记的条件重放,未接入在线模型;原基线/算法选择和依赖环境保持不变,不与此前SXM结果混算.
+后续报告§11.3_§11.7已复核同机GPU7的4K/4096步四路径结果:98,316次目标FA检查与95,208条成熟链通过.
+新Sparse相对新Full稳态耗时降低17.7%／4.4%／21.2%,但计入双方启动／构图后总时间仍高2.1%／3.8%／1.4%,截至4096步未稳定回本.
+双方构图均约657_671ms;Sparse首步前额外准备约41_43ms尚未完全被后续节省抵消.保持条件重放及动态频率边界,本轮未继续优化.
+后续报告§12记录测量进程的有界proof清理与GC／框架清理／Graph捕获分项入口:本地32项检查通过,执行路径与KEEP不变.
+4096步完整／精简proof同轮对照已准备并同步node01;因GPU占用尚未启动远程测量,暂无新的性能结论.
+2026-11-26改在algorithm GPU4完成独立复验，完整结果已取回复核（后续报告§12.6—§12.10）：108／98,316次短／长目标FA检查、95,208条成熟链及72个显存窗口通过。
+完整／精简proof各32组同轮对照未见一致后端提速；Torch2.10默认入口GC均为0，两模式Graph约2.30—2.90ms，不能把跨环境下降归给清理。
+精简模式登记Sparse稳态比登记Full快17.4%／4.1%／20.2%，计入启动后的4096步总费用仍高5.9%／15.9%／3.9%，尚未稳定回本；执行及依赖未改变，本轮未继续优化。
+协同研究的 Phase 1（算法抽象与需求）已在首版范围内通过设计复核，形成逻辑接口v0、Consumer与执行合同依据；
+设计仍标为Proposed。Phase 2首个KVzap最小软件闭环已完成有界功能验证：原生post-hook、真实Q/K/V/mask、
+3层15调用及30次FA同集合数值检查通过，结果见主报告§9。随后Boolean/Index Gather两条GPU基线在相同输入上通过正确性，
+4个短场景已有分项/完整计时与显存峰值，见§10；后续持久更新和累计费用见§12，系统/硬件收益尚未验证。
+§11进一步完成A100上的192-token重放及真实4096/16384输入：90项两路径正确性检查通过，计时按组交替，
+保留event/wall、allocator峰值与同期GPU状态。长输入来自另一条真实缓存文本，独立于原45条LongBench；
+16k部分场景Index反而更慢，不能从短输入确定统一胜者。
+§11.7—§11.8解释Packing与Full-KV的区别及尚未验证的跨步均摊；下一步建议为KVzap持久Cache与更新基线，
+先验证连续帧正确性、再计首次整理/历史重建与后续读取总成本。随后已获执行授权，§12新增持久更新/compact采集，
+相关CPU测试39项通过；远程已有4步及4k/16k各128步实验全部完成，三路径2340项GPU正确性检查通过。
+直接PyTorch持久更新在8/32/128步均未回本；其重复历史复制及CPU准备仍计费，结果限于源已就绪的重放，非GPU上界或完整部署收益。
+§13已完成CPU位置/集合/上传/筛选/拼接与FA分项诊断，780步插桩路径精确对应，相关CPU测试49项通过。
+高保留层17主要受CPU历史集合/位置维护影响；已提出Tensor化最小优化，尚未实施，不能把直接参考的费用当作硬件机会。
+2026-11-17阶段汇总与后续顺序见主报告§7.6：软件闭环有界通过、三路径初测及诊断完成；合理GPU基线、统一Cache维护成本及回本判断仍待完成。
+随后§14首步CPU位置/集合Tensor化复测完成，保留相同GPU复制；2340项同集合检查通过，高保留层17相对旧Python的同轮配对128步时间比为4k 3.462×/16k 7.844×，持久路径仍未回本。
+§15直接写出也已完成74项CPU及远程正确性/计时：逻辑复制减少，但全部已测配对前缀更慢；当前持久性能配置保留`--position-mode tensor --write-mode concat`，direct留作复制/峰值诊断。
+§16—§17完成统一计费合同、Paged Consumer及整页cold＋有界tail增量参考；111项CPU检查、5835项五路径GPU数值检查通过，真实257步完成3072条新生记录成熟→后继读取链；该轮只做功能验证。本地为正式记录，Drive仅作讨论中介。
+§18独立测量现已全部结束并复核：相关CPU检查137项，4步/257步分别60/3855项GPU检查通过，初始化、源维护、更新和Attention统一计费，正式60个独立峰值窗口释放自洽。
+单个真实4k请求三层的257步累计wall中位数为Full-KV约36—37ms、Index117—134ms、Boolean132—136ms、concat467—539ms、Paged666—672ms，所有已测Sparse前缀均未实现时间回本。
+Paged主要改善私有显存；层17峰值增量为11.21MiB，Full-KV为17.30MiB、concat为29.99MiB。声明合同内已实现公平比较，当前Paged分项瓶颈、最佳GPU实现、整模型收益和硬件空间仍未确定；本轮复核未启动新实验。
+**GPU软件基线已在上述范围建立**，负结果同样有效；Phase 2后续是瓶颈分析、必要优化和硬件机会判断。
+§19已复用同一4k/257步输入完成Paged分项诊断：144项CPU检查、12＋771项真实插桩/普通/独立raw检查通过，原§18基线保留。
+CPU生命周期处理和tail多小操作的Host提交费用显著；层17插桩Host分组中位数为CPU371ms、tail175ms、FA调用35ms。
+首8步实际设备活动确认多次index/length上传、tail cat/write及Consumer同步；分项含插桩和运行扰动，不能当可消除比例。
+最小方案先处理CPU snapshot/plan重复工作，再考虑metadata复用；尚未应用优化，KVzap选择、生效边界和依赖环境不变。
+§20随后按用户授权实施一次限定的CPU去重：合并归约、复用keep_count及去掉可严格推导的重复检查；必要输入/生命周期检查保留，未混改Consumer或GPU tail。
+相关CPU检查161项、4步＋257步共783项真实对照通过；257步同轮30个配对中29个更快，三层同组耗时下降中位约3.97%/3.97%/3.15%。
+plan下降但validate与初始化未受益，短输出不保证更快；GPU数据操作/复制账/显存完全相同。保留这次有限正收益版本并停止本轮，不覆盖原基线或继续微调。
+§21分析去重后的CPU管理、细碎提交/同步与tail处理，明确软件/引擎分工；已具备条件性硬件架构可行性探索输入，先比较软件批任务＋GPU与相同软件策略＋专用引擎的完整成本，不把剩余Host时间当硬件预算，暂不写RTL。
+§22完成收敛工作包A：职责调查、两口径Consumer调用诊断、必要工作量与合法依赖；86项CPU和234项真实FA检查通过。
+原4k/257轨迹30选点中，metadata-ready Sparse varlen约98—104µs，Full kvcache约47—48µs，尚无正的局部消费余量。
+这是当轮varlen/kvcache混合入口的热重复API区间；后续同入口结果见§22.7，不能归为kernel/生命周期结论。
+§22.7同入口对照现已完成，88项CPU和234项新FA检查通过；同轮Paged kvcache prepared约29—39µs、Full约45—48µs，
+30点配对毛余量转正约8.6—18.8µs，说明此前大额负余量主要受入口实现/调度影响。wrapper含准备后仅余−1.4—7.3µs，
+高保留层四点为负；完整tail更新及初始化未计入该局部窗口，不宣称生命周期回本，本轮不进入B。
+随后按用户授权进入§23工作包B：一版native单成熟记录、8head批量PyTorch更新及共同capacity-bound kvcache已接通，
+114项相关CPU检查通过；完整结果已取回复核，small48＋正式3084项GPU检查、3072条目标链及84个独立显存窗口通过。
+真实4k/257步三层的同轮累计wall为Full22.7—29.5ms、Index116.0—141.9ms、原Paged616.0—748.3ms、Batch160.3—207.7ms。
+Batch相对原Paged同组快3.6—3.9倍，但仍慢于Index及Full；已测Sparse/Full的288配对全部更慢，没有时间回本。
+Batch私有峰值6.35/14.65/5.64MiB，低于Full17.30MiB，却比原Paged高约3.2—3.4MiB；源仍驻留，不是整模型显存结果。
+局部任务/GPU状态减少CPU组织和上传，但固定scratch使KV显式写入增加；每步KEEP为8字节，非bit packing，动态nonzero仍计费。
+B首版声明合同内比较及有界验收完成，旧结果保留；不把改善全归GPU/硬件，也不当最优GPU下界。B复核时未继续优化或进入C/RTL。
+随后§24完成工作包C离线条件预算：保留B初始化、软件任务与Consumer，重建同任务逻辑读写、时间上限及资源成本，不继续优化GPU。
+257步存在模型可行区域；保留B初始化时4步即使后续免费也不能胜Full。软件/交接延迟及共享HBM平台仍Unknown，结论为条件继续，未证明硬件收益或进入RTL。
+§25随后完成B完整257步分项：147项CPU检查、24＋1542项新raw数值检查及对应Frozen精确对照通过。
+同轮普通Batch仍约慢6.8—6.9倍；CPU任务约30µs/步，主要Host调用组是KV索引/状态和整理。
+完整Decode trace为Full每步5个kernel、Batch42个kernel＋2次小copy，Attention设备活动减少但额外更新活动更多。
+固定scratch、整tail重写和非融合操作属于实现选择，不据此认定GPU固有瓶颈或硬件收益；本轮仅诊断，未优化GPU/改环境/开发RTL。
+2026-11-23将Drive讨论第十五节落实到主报告§7.6/§26：已有功能/诊断基线及合同内公平比较保留，当时竞争性验收为Competitive Baseline Pending；当前Local有界验收与冻结见§27.10。
+新增正确性、完整计费、实现代表性、瓶颈归因、可复现范围五Gate；不要求GPU必须胜Full或优化到极限。
+下一项采用KVzap＋连续布局＋FastKVzip现有CUDA追加helper，单列同布局Torch/helper控制和Full/Index/Batch系统对照。
+§26.8已在algorithm_new的fastkvzip会话核查既有Python/Torch/FA/helper导入及sm_80二进制；可复用远程环境，无需先重编译，实际GPU正确性仍待验证。
+§26.9完成本地接入及193项CPU检查，新增helper-validate/helper-bench和system/append两种模式；未运行真实helper/FA或新Benchmark。
+实现后检查8张远程A100均有其他进程，没有完全空闲卡；后续先小规模GPU正确性，再完整验证和计时，不将CPU替身通过当CUDA验收。
+§26.10记录2026-11-24在GPU6启动连续Tensor/helper两组对照；§26.11已取回复核完整结果：72项小验证、4,626项完整raw检查及72个私有峰值窗口通过。
+同布局helper相对Torch的257步wall减少26.5%—29.4%；system中helper约147—169ms，仍为同轮Full约6.33—7.16倍，已测前缀未回本。层17 helper峰值30.04MiB高于Full17.30MiB；该候选没有分项Profiler，不把源码历史复制直接当时间瓶颈。
+2026-11-24的Paged有界调整见§27：标量规则、三个Triton kernel及第三步状态/Attention交接收口已完成。151项CPU回归、本地12项GPU检查通过；A100真实4k输入的4/257步分别12/771项检查及3,072条生命周期链通过，另6次无逐步验证回读的序列终态检查通过。Local旧索引辅助状态已清理，原Batch更新不变；随后性能结果见§27.9。
+§27.9已取回复核GPU7三路径完整结果：257步单层Full约23ms、原Batch约163ms、Local Triton约61ms。Local相对Batch约快2.66—2.69倍，仍耗时约为Full的2.60倍；已测前缀未回本，私有峰值下降。首次JIT隔离与合同内公平比较通过；原始trace确认每步42→5个kernel，Host/提交费用仍突出，诊断扰动与Driver API归属限制已记录。未继续优化。
+**§29阶段结论（2026-11-24）：** §29固定上下文C/D对照已完整取回复核：4步/257步分别168/10,794项逐步数值检查、各21次无逐步observer终态及84个私有峰值窗口通过。C同CPU输入下，257步原Local约61ms、固定入口约58ms，配对改善约5.8%，仍约为原Full的2.42倍；D设备决定条件重放约52—53ms，同设备控制约54—55ms，同组Full约27ms，仍未稳定回本。C的新Full约27ms，慢于约24ms的原Full，不能将其当最强对照；D不是在线predictor接入，也未与原Full同组比较。GPU更新仍为三个kernel，D消除了逐步上传同步但未消除提交费用；21份trace的共同U3—U257窗口闭合，早期Full活动缺失已标明。详见主报告§29.4—§29.8。本轮有界验证完成，§27.10冻结基线和r1失败保留，不继续优化或进入RTL。
+**当前工作（2026-11-24）：** 用户已授权§30单步CUDA Graph有界验证。固定输入槽/设备位置的Full与Sparse普通提交/Graph四路径及两条原路径桥接入口已实现；本地真实Triton＋GPU reader替身的41项功能回归通过。远程`algorithm_new`的`kvzap-graph-1124:validate-r1`已在GPU0通过实际FA的层17四步验证（48次逐步数值检查、6次无逐步observer终态），三层257步完整验证已结束并取回复核（9,252次逐步数值检查、18次无逐步observer终态通过）。node01正式性能测量未启动；其共享负载功能结果不作性能证据。algorithm的独立SXM复验已完成六路径正确性、计时、显存与诊断复核，详见§30.7；两机结果分别保存。原选择、生效边界、局部更新规则和依赖环境不变。
+**远程目录（2026-11-24迁移）：** `algorithm_new`上的当前源码位于`/home/myserver/san/zsy/zsy_2/kvpress/`，历史输入/代码快照/结果位于其`analysis/experiments/phase2/`。原`Cache/KVzap_Phase2`已整体迁出；历史报告中的旧地址按主报告§30.4映射，不再向Cache写入项目代码或实验结果。
+**双机选卡：** 后续新GPU任务同时检查`algorithm`与`algorithm_new`。`algorithm`现有kvpress环境已通过Torch/Triton/FA扩展及Graph/Paged接口检查，GPU6/7在环境检查时空闲；随后GPU6实际Graph复验见§30.7。换机须先同步材料、重新通过正确性，再将六路径放在同卡同环境配对，详见主报告§30.5。
+**SXM复验（已完成复核）：** `algorithm` GPU6（A100-SXM4-40GB）的六路径流水线于2026-11-24北京时间21:15结束。9,252次完整逐步检查及18次终态与node01证据一致，18个显存预检和72个正式窗口通过；24组同卡配对中，Sparse Graph的steady较同接口Eager降低约70%—73%，但257步总费用仍高于Full Graph。初始化长尾保留，在线predictor和更长输出未验证。详见主报告§30.7。
+**长Decode验证（2026-11-25已复核）：** `algorithm` GPU6完成4k输入＋4096步真实采集及六路径同卡对照；147,456项逐步检查、95,208条完整成熟链及18＋144个显存窗口通过，首次JIT隔离。Sparse Graph总费用相对原Full配对中位降低约16%—19%，但比Full Graph仍高约16%—21%；扣初始化后的配对比率为0.9875/1.1053/0.9938（层0/17/35），尚无稳定稀疏独有回本。初始化随4096输入登记/决定准备增长，不能按旧257轮固定费用外推。模型采集峰值约16.59GiB，40GB卡足够；详见主报告§30.9。此次只取回复核，未继续优化或启动实验。
+**流式入口（2026-11-25小规模功能通过）：** 新context仅接初始状态、容量预算及当前Q/K/V/前驱KEEP，不登记未来输入或决定表；保留页布局、三个kernel及Consumer。70项本地功能检查通过；algorithm GPU6固定B=257，真实4k输入分别执行4/130步，48/1560项逐步FA检查、各12次无observer终态及24条完整新生链通过，同Full/同Sparse与冻结路径等价。该轮未做性能测量，测试feeder仍有CPU提取/H2D成本。后续记录转入[流式执行与系统协同后续研究](analysis/co_design/02_streaming_execution_and_system_followup.md)，历史报告保留。
+**流式性能对照（2026-11-25已复核）：** 同一GPU6、4k/257步四条Graph路径完成144/9,252项短/完整逐步检查、各24次无observer终态、3,072条新生链及12个私有显存窗口。24组同轮配对中，Streaming Full比Frozen Full总费用降低约7%—8%；Streaming Sparse则增加约45%—51%，没有净改善。首步之前两者均减少，但当前Sparse feeder增加256次CPU KEEP提取/阻塞H2D及持续交接；实际GPU仍是3更新＋2FA kernel，设备活动接近。共同离线准备另列，首次JIT与诊断隔离；本轮比较同CPU决定起点的完整后端/feeder，并非同device-ready producer或在线模型。详见新报告§5；冻结结果保留，本次仅取回复核，停止优化与新实验。
+**GPU KEEP同轮控制(2026-11-25已完整复核):** algorithm GPU6的五路径30组对照/20组诊断和15个显存窗口通过;完整10,794个逐步检查/27个无observer终态/3,072条成熟链通过.GPU feeder的单份决定表准备/上传均计费,相对CPU feeder总后端费用降低26.9%_30.2%,但仍比Frozen Sparse高3.5%_10.7%/比Streaming Full高40.4%_44.5%,没有时间回本.逐步KEEP H2D/同步消失,设备仍为3更新＋2FA;剩余输入交接与局部更新都占成本,显存基本不变.首次JIT隔离,公共离线准备另列,长尾和一处U1 memcpy trace缺口保留;详见[新报告§6](analysis/co_design/02_streaming_execution_and_system_followup.md#65-完整取回正确性与计费验收).本次未改代码/启动新实验或接在线模型.
+FastKVzip-derived后置为迁移/兼容性验证，不作为KVzap启动或核心验收前提，未迁移前不宣称跨算法实证兼容。
+derived生成精度由其他对话验证，本项目引用结果并保留同集合实现数值检查。
 
 已有结果表明指定样本存在逻辑压缩与条件性的存储机会；离线 byte/cycle 模型不是实测加速。现有 RTL 是研究原型，持续 decode、完整系统成本及统一时序仍未闭合。具体结果、适用范围和重要负结果见[项目总览](analysis/project_overview_20261111.md)和 [R1—R6](analysis/algorithm_reports/)。
 
@@ -38,6 +126,10 @@ Phase 2（Software Reference & GPU Baseline）在交接后才实现与测量，�
 | 研究问题 | 主要计算或功能 | 常用入口 |
 | --- | --- | --- |
 | KVzap 复现与 trace | [KVzapPress](kvpress/presses/kvzap_press.py)、[trace.py](kvpress/trace.py) | [run_kvzap_baseline.py](tools/run_kvzap_baseline.py)、[export_kvzap_predictor_trace.py](tools/export_kvzap_predictor_trace.py)、[analyze_kvzap_trace.py](tools/analyze_kvzap_trace.py) |
+| 协同研究软件闭环与GPU Cache基线 | [sparse_kv.py](kvpress/research/sparse_kv.py)、[sparse_kv_attention.py](kvpress/research/sparse_kv_attention.py)、[sparse_kv_gather.py](kvpress/research/sparse_kv_gather.py)、[sparse_kv_persistent.py](kvpress/research/sparse_kv_persistent.py)、[sparse_kv_paged.py](kvpress/research/sparse_kv_paged.py) | [run_kvzap_software_loop.py](tools/run_kvzap_software_loop.py)、[run_kvzap_gather_baseline.py](tools/run_kvzap_gather_baseline.py)、[run_kvzap_persistent_baseline.py](tools/run_kvzap_persistent_baseline.py)、[run_kvzap_incremental_reference.py](tools/run_kvzap_incremental_reference.py)；真实输入及执行范围见主报告§9—§19 |
+| 同任务专用引擎的条件预算 | 冻结B逐步长度/计费结果，保留软件/交接与有效服务率敏感性；非硬件实测 | [analyze_kvzap_batch_engine_budget.py](tools/analyze_kvzap_batch_engine_budget.py)；范围、成本和否决线见主报告§24 |
+| B完整轨迹分项诊断 | 冻结普通对照＋Host hook＋完整Decode设备归因，保留所有原基线 | [profile_kvzap_batch_b.py](tools/profile_kvzap_batch_b.py)；实际结果、扰动和限制见主报告§25 |
+| 连续布局＋CUDA追加helper | KVzap原选择/生效边界；共享DROP筛选及metadata的Torch/helper控制 | [run_kvzap_incremental_reference.py](tools/run_kvzap_incremental_reference.py)的`helper-validate`/`helper-bench`，`--helper-comparison system\|append`；真实验证及完整计时/峰值已复核，分项未测，见§26.11 |
 | packed-page 容量 | [packing.py](kvpress/research/packing.py) | [simulate_kvzap_packed_pages.py](tools/simulate_kvzap_packed_pages.py) |
 | 调度模拟 | [scheduling.py](kvpress/research/scheduling.py) | [simulate_kvzap_route_a1_scheduler.py](tools/simulate_kvzap_route_a1_scheduler.py) |
 | decode 生命周期与摊销 | [lifecycle.py](kvpress/research/lifecycle.py)、[amortization.py](kvpress/research/amortization.py) | [run_kvzap_decode_lifecycle_trace.py](tools/run_kvzap_decode_lifecycle_trace.py)、[replay_kvzap_decode_lifecycle_pages.py](tools/replay_kvzap_decode_lifecycle_pages.py)、[simulate_kvzap_route_a3_traffic.py](tools/simulate_kvzap_route_a3_traffic.py) |

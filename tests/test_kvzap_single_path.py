@@ -1,0 +1,755 @@
+"""Single-reader lifecycle with real update kernels; no model or latency claims."""
+import sys
+import weakref
+import copy
+import gc
+from collections import Counter
+from types import SimpleNamespace
+
+import pytest
+import torch
+
+from tools import run_kvzap_single_path as single
+from tests.test_sparse_kv_live import current_reader, produce_current
+from tests.test_sparse_kv_paged_triton import pytestmark as requires_cuda
+
+
+def test_backend_owned_cache_keeps_positions_but_releases_selected_history():
+    from transformers.cache_utils import DynamicCache
+    producer = single.load_research('sparse_kv_producer')
+    cache = DynamicCache()
+    for layer in range(3):
+        cache.update(torch.randn(1, 8, 192, 128), torch.randn(1, 8, 192, 128), layer)
+    untouched = cache.layers[1]
+    old_keys = [weakref.ref(cache.layers[layer].keys) for layer in (0, 2)]
+    adapters = {}
+    for layer in (0, 2):
+        slots = SimpleNamespace(qkv=tuple(torch.empty(1, h, 1, 128) for h in (32, 8, 8)),
+                                current_call=0, closed=False, owner_check=lambda: None)
+        pair = SimpleNamespace(producer=slots, call=0, initial_tokens=192, initial=None,
+                               contexts={'full': SimpleNamespace(call=0, phase='ready')})
+        adapters[layer] = SimpleNamespace(pair=pair, slots=slots, backend_takeover='full')
+    receipt = producer.handoff_selected_cache(cache, adapters)
+    assert receipt['released_native_storage_bytes'] == 2*2*8*192*128*4
+    assert all(ref() is None for ref in old_keys)
+    assert cache.layers[1] is untouched and cache.get_seq_length() == 192
+    # Transformers 5.0 takes cache_position; 5.2 (local check environment) takes
+    # query_length. In both versions the inherited mask contract must use the
+    # original-position extent rather than the one-row backing.
+    import inspect
+    mask_arg = torch.tensor([192]) if 'cache_position' in inspect.signature(
+        cache.layers[0].get_mask_sizes).parameters else 1
+    assert cache.layers[0].get_mask_sizes(mask_arg) == (193, 0)
+    for call in range(1, 131):
+        for layer in (0, 2):
+            pair = adapters[layer].pair
+            pair.producer.current_call = call
+            kv = pair.producer.qkv[1:]
+            for t in kv:
+                t.fill_(call)
+            result = cache.update(*kv, layer)
+            assert all(a is b for a, b in zip(result, kv))
+            assert cache.get_seq_length(layer) == 192 + call
+            assert cache.layers[layer].keys.shape[2] == 1
+            pair.call = call
+        cache.update(torch.zeros(1, 8, 1, 128), torch.zeros(1, 8, 1, 128), 1)
+        assert cache.get_seq_length() == cache.layers[1].keys.shape[2] == 192 + call
+    with pytest.raises(ValueError, match='next published'):
+        cache.update(*adapters[0].slots.qkv[1:], 0)
+    with pytest.raises(NotImplementedError, match='single-request'):
+        cache.layers[0].crop(128)
+    with pytest.raises(ValueError, match='after the initial backend'):
+        producer.handoff_selected_cache(cache, adapters)
+
+
+@pytest.mark.parametrize('instance_forward', [False, True])
+def test_native_diagnostic_cleanup_restores_forward_only_once(monkeypatch, instance_forward):
+    producer = single.load_research('sparse_kv_producer')
+    class Attention(torch.nn.Module):
+        def forward(self, value):
+            return value
+    module = Attention()
+    module.q_proj = SimpleNamespace(weight=torch.empty(0))
+    if instance_forward:
+        module.forward = lambda value: value + 1
+    original = module.forward
+    adapter = producer.Qwen3ProducerAdapter.__new__(producer.Qwen3ProducerAdapter)
+    adapter.module, adapter.slots = module, None
+    adapter.had_forward = 'forward' in module.__dict__
+    adapter.original_attr = module.__dict__.get('forward')
+    module.forward = lambda value: value + 2
+    drains = []
+    monkeypatch.setattr(torch.cuda, 'current_stream', lambda device: SimpleNamespace(
+        synchronize=lambda: drains.append(device)))
+    pending = {17: adapter}
+    single.close_adapters(pending)  # Timed finish.
+    single.close_adapters(pending)  # Finally must not close it a second time.
+    assert not pending and len(drains) == 1
+    assert module.forward == original
+    assert ('forward' in module.__dict__) == instance_forward
+
+
+def test_cleanup_failure_keeps_only_unfinished_adapters():
+    calls = []
+    def close_first():
+        calls.append('first')
+    def close_second():
+        calls.append('second')
+        if calls.count('second') == 1:
+            raise RuntimeError('drain failed')
+    pending = {0: SimpleNamespace(close=close_first), 17: SimpleNamespace(close=close_second)}
+    with pytest.raises(RuntimeError, match='drain failed'):
+        single.close_adapters(pending)
+    assert tuple(pending) == (17,)
+    single.close_adapters(pending)
+    assert not pending and calls == ['first', 'second', 'second']
+
+
+def test_score_frontend_cleanup_does_not_repeat_successful_drains():
+    calls = []
+    def first():
+        calls.append('first')
+    def second():
+        calls.append('second')
+        if calls.count('second') == 1:
+            raise RuntimeError('score stream drain failed')
+    pending = {0: SimpleNamespace(close=first), 17: SimpleNamespace(close=second)}
+    with pytest.raises(RuntimeError, match='score stream drain failed'):
+        single.close_score_frontends(pending)
+    assert tuple(pending) == (17,)
+    single.close_score_frontends(pending)
+    single.close_score_frontends(pending)
+    assert not pending and calls == ['first', 'second', 'second']
+
+
+@pytest.mark.parametrize('field', ['selected', 'keys', 'logits'])
+def test_score_selection_reference_rejects_exact_terminal_changes(field):
+    expected = {'logits': torch.ones(2), '0': {'selected': torch.tensor([True, False]),
+                'keys': torch.ones(2), 'values': torch.zeros(2)}}
+    single.compare_terminal(copy.deepcopy(expected), expected, 'serial reference')
+    changed = copy.deepcopy(expected)
+    if field == 'logits':
+        changed[field][0] += 1
+    elif field == 'selected':
+        changed['0'][field][0] = False
+    else:
+        changed['0'][field][0] += 1
+    with pytest.raises(AssertionError, match='serial reference'):
+        single.compare_terminal(changed, expected, 'serial reference')
+
+
+def test_score_branch_proof_requires_each_launch_join_and_frozen_selection():
+    steps = 2
+    contract = dict(path='sparse', layers=[0], selection_dispatch='fixed_single_fused_w128_v1',
+                    score_execution='pre_aux')
+    proof = dict(schema=single.SCHEMA, contract=contract, status='PASS', action='validate', steps=steps,
+        generation_checks=[True] * (steps + 1), selector_posts=steps + 1,
+        results=[dict(completed_calls=steps, checks=[dict(finite=True, copied_kv_exact=True,
+            max_abs_error=0., allowed_max_abs_error=.01)] * steps, terminal={'sparse': dict(
+                phase='closed', call=steps, post_version=2*steps+1,
+                accounting=dict(registered_future_input_views=0, decision_tape_bytes=0))})],
+        adapters=[dict(qkv_exact=steps, projection_exact=steps, backend_calls=steps,
+                       native_decode=0, native_prefill=1, readers=1)],
+        frontends=[dict(score_exact_checks=steps+1, window_exact_checks=steps+1,
+                       selection_dispatch=contract['selection_dispatch'], decode_posts=steps,
+                       fused_maturity_launches=steps, score_execution='pre_aux',
+                       score_launches=steps, score_joins=steps, pending_score=False)],
+        selection_reference={'status': 'PASS'})
+    single.check_gate(proof, contract, steps)
+    for field, value in (('score_launches', steps-1), ('score_joins', steps-1), ('pending_score', True)):
+        changed = copy.deepcopy(proof)
+        changed['frontends'][0][field] = value
+        with pytest.raises(ValueError, match='score branch'):
+            single.check_gate(changed, contract, steps)
+    proof.pop('selection_reference')
+    with pytest.raises(ValueError, match='score branch'):
+        single.check_gate(proof, contract, steps)
+
+
+@requires_cuda
+@pytest.mark.parametrize('kind', ['full', 'sparse'])
+@pytest.mark.parametrize('current_only', [False, True])
+def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kind, current_only):
+    monkeypatch.setitem(sys.modules, 'flash_attn', SimpleNamespace(flash_attn_with_kvcache=current_reader))
+    producer = single.load_research('sparse_kv_producer')
+    with torch.cuda.stream(torch.cuda.Stream()), torch.inference_mode():
+        cls = single.SingleFull if kind == 'full' else single.SingleSparse
+        pair = cls(17, 192, 160, False, None)
+        pair.producer = producer.FixedProducerSlots(device='cuda', initial_tokens=192, capacity=160)
+        generator = torch.Generator(device='cuda').manual_seed(52)
+        raw = tuple(torch.randn(1, 8, 192, 128, generator=generator, device='cuda',
+                                dtype=torch.bfloat16)/16 for _ in range(2))
+        query = torch.zeros(1, 32, 192, 128, device='cuda', dtype=torch.bfloat16)
+        pair.before_attention(query, *raw, 128**-.5)
+        selected = torch.ones(8, 192, dtype=torch.bool)
+        selected[:, :-128] = (torch.arange(8)[:, None]+torch.arange(64)[None]) % 3 != 0
+        if kind == 'sparse':
+            pair.post(dict(cache_len=192, prefilling=True, q_len=192, matured_start=0,
+                           matured_drop_mask=(~selected[:, :-128])[None].cuda(), score_buffer_length=128))
+        else:
+            pair.post()
+            def forbid_drop(*args):
+                raise AssertionError('Full requested a sparse decision')
+            pair.producer.drop_output = forbid_drop
+        assert len(pair.producer.readers) == 1 and tuple(pair.contexts) == (kind,)
+        pair.current_only = current_only
+        for call in range(1, 131):
+            q, k, v, drop = produce_current(call)
+            raw = tuple(torch.cat((a, b), dim=2) for a, b in zip(raw, (k, v)))
+            visible = torch.cat((selected, torch.ones(8, 1, dtype=torch.bool)), dim=1)
+            with monkeypatch.context() as guard:
+                for name in ('cpu', 'item', 'tolist', 'nonzero'):
+                    original = getattr(torch.Tensor, name)
+                    def no_readback(tensor, *args, _original=original, **kwargs):
+                        if tensor.is_cuda:
+                            raise AssertionError('per-step device readback in ordinary single path')
+                        return _original(tensor, *args, **kwargs)
+                    guard.setattr(torch.Tensor, name, no_readback)
+                pair.producer.begin_current(call)
+                for slot, source in zip(pair.producer.qkv, (q, k, v)):
+                    slot.copy_(source)
+                pair.producer.publish_current(call)
+                output = pair.before_attention(q, *((k, v) if current_only else raw), 128**-.5)
+                assert output is pair.contexts[kind].graph_output
+                if kind == 'sparse':
+                    pair.producer.drop_output(drop).copy_(drop)
+                    pair.post(dict(cache_len=192+call, prefilling=False, q_len=1,
+                                   matured_start=192+call-129, matured_drop_mask=pair.producer.drop,
+                                   score_buffer_length=128))
+                else:
+                    pair.post()
+            selected = visible.clone()
+            selected[:, 192+call-129] = ~drop[0, :, 0].cpu()
+        result = pair.finish()
+        assert result['terminal'][kind]['phase'] == 'closed'
+        assert pair.producer.current_call == pair.producer.post_call == 130
+        final = pair.final_tensors({'selected': visible})
+        mask = visible if kind == 'sparse' else torch.ones_like(visible)
+        for name, source in zip(('keys', 'values'), raw):
+            expected = torch.cat([source[0, h, mask[h].cuda()] for h in range(8)]).unsqueeze(1).cpu()
+            assert torch.equal(final[name], expected)
+        assert pair.raw is None and not pair.checks
+        pair.producer.close()
+
+
+def test_async_diagnostics_do_not_insert_waits(monkeypatch):
+    events = []
+    class Event:
+        def __init__(self, **kwargs):
+            events.append(self)
+        def record(self):
+            pass
+        def elapsed_time(self, other):
+            return .1
+        def synchronize(self):
+            pytest.fail('diagnostic must not wait per stage')
+    monkeypatch.setattr(torch.cuda, 'Event', Event)
+    d = single.AsyncDiagnostics([1])
+    assert d.call(17, 0, 'full', 'skip', lambda: 3) == 3
+    assert not events
+    assert d.call(17, 1, 'full', 'outer', lambda: d.detail('inner', lambda: 4)) == 4
+    rows = d.finish()
+    assert [r['stage'] for r in rows] == ['inner', 'outer']
+    assert [r['depth'] for r in rows] == [1, 0]
+
+
+def test_fixed_diagnostic_wrappers_preserve_original_hook_and_do_not_wait(monkeypatch):
+    class Event:
+        def __init__(self, **kwargs):
+            pass
+        def record(self):
+            pass
+        def elapsed_time(self, other):
+            return .1
+        def synchronize(self):
+            pytest.fail('fixed diagnostic must not wait per stage')
+    monkeypatch.setattr(torch.cuda, 'Event', Event)
+    operations = []
+    class Frontend:
+        def __init__(self):
+            self.pair = SimpleNamespace(layer=17, call=1, recorder=None)
+        def _check_decode(self, value):
+            operations.append(('check', value))
+        def predictor(self, value):
+            operations.append(('predictor', value))
+            return value + 1
+        def update_window(self, value):
+            operations.append(('window', value))
+        def forward_hook(self, value):
+            self._check_decode(value)
+            self.update_window(self.predictor(value))
+            operations.append(('publish', value))
+            return value
+    frontend = Frontend()
+    recorder = single.AsyncDiagnostics([1])
+    hook = single.instrument_fixed_frontend(frontend, recorder)
+    assert hook(4) == 4
+    assert operations == [('check', 4), ('predictor', 4), ('window', 5), ('publish', 4)]
+    rows = recorder.finish()
+    assert [r['stage'] for r in rows] == [
+        'fixed_state_check', 'fixed_predictor_mlp', 'fixed_window_update',
+        'fixed_publish_tail', 'fixed_frontend_total']
+    assert [r['depth'] for r in rows] == [1, 1, 1, 1, 0]
+    assert all(r['path'] == 'selector' and r['layer'] == 17 and r['call'] == 1 for r in rows)
+    with pytest.raises(ValueError, match='installed once'):
+        single.instrument_fixed_frontend(frontend, recorder)
+
+
+@pytest.mark.parametrize('layers', [(), (0, 17)])
+def test_outer_diagnostics_only_times_whole_hook_and_two_decode_boundaries(monkeypatch, layers):
+    events, records, calls = [], [], []
+    class Event:
+        def __init__(self, **kwargs):
+            events.append(self)
+        def record(self, stream):
+            records.append((self, stream))
+        def elapsed_time(self, other):
+            return 7.5
+        def synchronize(self):
+            pytest.fail('outer diagnostics must reuse the existing drain')
+    monkeypatch.setattr(torch.cuda, 'Event', Event)
+    ticks = iter(range(0, 100000, 1000))
+    monkeypatch.setattr(single.time, 'perf_counter_ns', lambda: next(ticks))
+    owner = object()
+    diagnostic = single.OuterDiagnostics(layers, 4, owner)
+    assert len(events) == len(records) == 2  # Materialized before request.
+    for layer in layers:
+        pair = SimpleNamespace(call=0)
+        def hook(module, inputs, kwargs, output):
+            calls.append((module, inputs, kwargs, output))
+            return output
+        wrapped = diagnostic.wrap_frontend(layer, pair, hook)
+        sentinel = object()
+        for call in range(5):
+            pair.call = call
+            assert wrapped(layer, (), {'call': call}, sentinel) is sentinel
+            assert len(events) == len(records) == 2  # No CUDA observation in hook.
+    diagnostic.begin_decode_span()
+    diagnostic.end_decode_span()
+    report = diagnostic.finish()
+    assert len(events) == 2 and len(records) == 4
+    assert all(stream is owner for _, stream in records)
+    assert report['frontend_host_us'] == {str(layer): [1.] * 5 for layer in layers}
+    assert report['decode_span'] == dict(first_call=2, last_call=4, forwards=3, event_us=7500.)
+    assert report['frontend_cuda_events'] == report['added_gpu_synchronizations'] == 0
+    assert len(calls) == len(layers) * 5
+
+
+def test_boundary_diagnostics_preserves_hook_without_host_reads_or_waits(monkeypatch):
+    records = []
+    class Event:
+        def __init__(self, **kwargs):
+            pass
+        def record(self, stream):
+            records.append(stream)
+        def elapsed_time(self, other):
+            return 2.
+        def synchronize(self):
+            pytest.fail('boundary observation must reuse the existing drain')
+    monkeypatch.setattr(torch.cuda, 'Event', Event)
+    monkeypatch.setattr(single.time, 'perf_counter_ns', lambda: pytest.fail('boundary mode read Host clock'))
+    owner = object()
+    diagnostic = single.OuterDiagnostics([0, 17, 35], 4, owner, host=False)
+    calls = []
+    def hook(*args):
+        calls.append(args)
+        return args[-1]
+    wrapped = diagnostic.wrap_frontend(17, SimpleNamespace(call=0), hook)
+    assert wrapped is hook
+    sentinel = object()
+    assert wrapped(17, (), {}, sentinel) is sentinel
+    diagnostic.begin_decode_span()
+    diagnostic.end_decode_span()
+    report = diagnostic.finish()
+    assert records == [owner] * 4  # Two materialization records and two boundaries.
+    assert report['mode'] == 'decode_boundary_only_v1'
+    assert report['frontend_host_us'] == {}
+    assert report['frontend_clock_reads_per_call'] == report['added_gpu_synchronizations'] == 0
+    assert report['decode_span'] == dict(first_call=2, last_call=4, forwards=3, event_us=2000.)
+    assert len(calls) == 1
+
+
+def test_model_bindings_detects_request_hooks_and_instance_forward_residue():
+    model = torch.nn.Sequential(torch.nn.Linear(2, 2))
+    module = model[0]
+    original = single.model_bindings(model)
+    hook = module.register_forward_hook(lambda *args: None, with_kwargs=True, always_call=True)
+    assert single.model_bindings(model) != original
+    hook.remove()
+    assert single.model_bindings(model) == original
+    before = module.register_forward_pre_hook(lambda *args: None, with_kwargs=True)
+    assert single.model_bindings(model) != original
+    before.remove()
+    assert single.model_bindings(model) == original
+    module.forward = lambda value: value
+    assert single.model_bindings(model) != original
+    del module.forward
+    assert single.model_bindings(model) == original
+    module.masked_key_indices = torch.tensor([1])
+    assert single.model_bindings(model) != original
+    del module.masked_key_indices
+    assert single.model_bindings(model) == original
+
+
+def test_request_weakrefs_does_not_keep_graph_cache_or_frontend_cycles_alive():
+    class Node:
+        pass
+    def make_request():
+        cache, pair, producer, context, state, graph, press, scorer, predictor, frontend = (
+            Node() for _ in range(10))
+        cache.pair, pair.cache = pair, cache
+        pair.producer, pair.contexts = producer, {'sparse': context}
+        producer.readers, context.producer = [context], producer
+        context.state, context.graph, graph.context = state, graph, context
+        state.keys, state.values = torch.empty(2), torch.empty(2)
+        press.press, scorer.kvzap_model = scorer, predictor
+        press.selection_frontends, frontend.press = {17: frontend}, press
+        frontend.pair, frontend.window = pair, torch.empty(2)
+        return single.request_weakrefs({17: pair}, {17: frontend}, press, cache)
+    refs = make_request()
+    assert {name for name, _ in refs} == {
+        'cache', 'press', 'predictor', '17/pair', '17/producer', '17/sparse/context',
+        '17/sparse/state', '17/sparse/graph', '17/sparse/keys', '17/sparse/values',
+        '17/frontend', '17/window'}
+    assert all(isinstance(ref, weakref.ReferenceType) for _, ref in refs)
+    gc.collect()
+    assert all(ref() is None for _, ref in refs)
+
+
+def test_paired_measurement_has_fixed_blocks_balanced_ordinary_repeats_and_modes():
+    from tools.run_kvzap_paired_measurement import block_schedule, reset_check_schedule
+    total, warmups, middle_orders = Counter(), Counter(), Counter()
+    for block in range(6):
+        schedule = block_schedule(block)
+        assert len(schedule) == 15
+        assert all(role == 'warmup' for role, _, _ in schedule[:3])
+        assert all(role == 'formal' for role, _, _ in schedule[3:])
+        warmups.update((variant, mode) for role, variant, mode in schedule if role == 'warmup')
+        formal = [(variant, mode) for role, variant, mode in schedule if role == 'formal']
+        assert Counter(formal) == Counter({(v, m): 2 if m == 'O' else 1
+                                          for v in ('full', 'generic', 'fixed') for m in ('O', 'E', 'H')})
+        ordinary = [variant for variant, mode in formal if mode == 'O']
+        assert ordinary[0] == ordinary[-1] == 'full'
+        middle = tuple(ordinary[1:-1])
+        assert middle in (('generic', 'fixed', 'fixed', 'generic'),
+                          ('fixed', 'generic', 'generic', 'fixed'))
+        middle_orders[middle] += 1
+        total.update(formal)
+    assert sum(total.values()) == 72 and sum(warmups.values()) == 18
+    assert set(middle_orders.values()) == {3}
+    assert Counter(reset_check_schedule()) == Counter({('check', v, m): 2 if m == 'O' else 1
+        for v in ('full', 'generic', 'fixed') for m in ('O', 'E', 'H')})
+    with pytest.raises(ValueError, match='six blocks'):
+        block_schedule(6)
+
+
+def test_score_comparison_balances_all_paths_and_never_mixes_diagnostics():
+    from tools.run_kvzap_paired_measurement import SCORE_VARIANTS, score_schedule
+    total, warmups, sparse_orders = Counter(), Counter(), set()
+    for block in range(6):
+        schedule = score_schedule(block)
+        assert len(schedule) == 12 and all(m == 'O' for _, _, m in schedule)
+        assert [r for r, _, _ in schedule] == ['warmup'] * 4 + ['formal'] * 8
+        warmups.update(v for r, v, _ in schedule if r == 'warmup')
+        formal = [v for r, v, _ in schedule if r == 'formal']
+        assert formal == formal[::-1] and formal[0] == 'full'
+        assert Counter(formal) == Counter({v: 2 for v in SCORE_VARIANTS})
+        assert {sum(i for i, v in enumerate(formal) if v == path) for path in SCORE_VARIANTS} == {7}
+        sparse_orders.add(tuple(formal[1:4]))
+        total.update(formal)
+    assert len(sparse_orders) == 6 and sum(total.values()) == 48
+    assert warmups == Counter({v: 6 for v in SCORE_VARIANTS})
+    reset = score_schedule()
+    assert [v for _, v, _ in reset] == [*SCORE_VARIANTS, *reversed(SCORE_VARIANTS)]
+    assert all(r == 'check' and m == 'O' for r, _, m in reset)
+    with pytest.raises(ValueError, match='six score-comparison'):
+        score_schedule(6)
+
+
+def test_paired_statistics_requires_process_blocks_and_does_not_force_a_sign():
+    from tools.run_kvzap_paired_measurement import paired_stats
+    for count in (5, 12, 257):
+        with pytest.raises(ValueError, match='six process-block'):
+            paired_stats([-1.] * count)
+    stable = paired_stats([-12., -10., -11., -9., -10., -11.])
+    assert stable['n_independent_process_blocks'] == 6
+    assert stable['faster_blocks'] == 6 and stable['ci95_ms'][1] < 0
+    uncertain = paired_stats([-100., 90., -80., 70., -60., 50.])
+    assert uncertain['mean_ms'] < 0
+    assert uncertain['ci95_ms'][0] < 0 < uncertain['ci95_ms'][1]
+
+
+@requires_cuda
+@pytest.mark.parametrize('validate_frontend', [False, True])
+@pytest.mark.parametrize('score_mode,diagnostic_mode',
+    [('post', mode) for mode in ('none', 'nested', 'boundary', 'outer')]
+    + [('pre_serial', 'none'), ('pre_aux', 'none'), ('pre_aux', 'score')])
+def test_fixed_selection_matches_generic_single_reader(monkeypatch, validate_frontend, diagnostic_mode, score_mode):
+    # Actual MLP, fused maturity, supply/update kernels and Graph. The reader is
+    # the existing data-sensitive test reader; this is not real-model evidence.
+    DMSPress, KVzapPress = single.native_modules()
+    from kvpress.presses.kvzap_press import KVzapConfig, KVzapModel
+    monkeypatch.setitem(sys.modules, 'flash_attn', SimpleNamespace(flash_attn_with_kvcache=current_reader))
+    producer = single.load_research('sparse_kv_producer')
+    torch.manual_seed(29)
+    scorer = KVzapPress()
+    scorer.kvzap_model = KVzapModel(KVzapConfig(input_dim=16, hidden_dim=32, output_dim=8, n_modules=1))
+    with torch.no_grad():
+        scorer.kvzap_model.layers[0][-1].bias.fill_(-4)
+        scorer.kvzap_model.layers[0][-1].weight[0].zero_()  # exact threshold stays KEEP
+    with torch.cuda.stream(torch.cuda.Stream()), torch.inference_mode():
+        steps, initial = 258, 192
+        rng = torch.Generator(device='cuda').manual_seed(31)
+        raw = tuple(torch.randn(1, 8, initial, 128, generator=rng, device='cuda',
+                                dtype=torch.bfloat16) / 16 for _ in range(2))
+        hidden = torch.randn(1, initial, 16, generator=rng, device='cuda', dtype=torch.bfloat16)
+        query = torch.zeros(1, 32, initial, 128, device='cuda', dtype=torch.bfloat16)
+        backing = [raw]
+        monkeypatch.setattr(sys.modules['kvpress.presses.dms_press'], 'extract_keys_and_values', lambda *_: backing[0])
+        arms, outer_diagnostics = [], {}
+        for fixed in (False, True):
+            pair = single.SingleSparse(0, initial, steps, validate_frontend, None)
+            pair.producer = producer.FixedProducerSlots(device='cuda', initial_tokens=initial, capacity=steps)
+            press = DMSPress(press=copy.deepcopy(scorer), threshold=-4., decoding=True,
+                             native_mask_disabled_layers={0})
+            module = SimpleNamespace(layer_idx=0, masked_key_indices=None)
+            branch = fixed and score_mode != 'post'
+            cls = (producer.BranchedScoreKVzapFrontend if branch else
+                   producer.FixedSingleKVzapFrontend if fixed else producer.SameStreamKVzapFrontend)
+            extra = dict(mode=score_mode, observe_calls=(2, 128, 130, 258) if diagnostic_mode == 'score' else ()) if branch else {}
+            frontend = cls(pair, press, device='cuda:0', dtype=torch.bfloat16, validate=validate_frontend, **extra)
+            press.selection_frontends[0] = frontend
+            press.device_callback = lambda pair=pair, **event: pair.post(event)
+            if branch:
+                frontend.forward_pre_hook(module, (), dict(hidden_states=hidden))
+                assert frontend.score_launches == frontend.score_joins == 0
+            pair.before_attention(query, *raw, 128**-.5,
+                                  cache_positions=torch.arange(initial) if validate_frontend else None)
+            hook = frontend.forward_hook if fixed else press.forward_hook
+            if fixed and diagnostic_mode == 'nested':
+                diagnostic = single.AsyncDiagnostics([0, 1, 128, 129, 258])
+                hook = single.instrument_fixed_frontend(frontend, diagnostic)
+            elif diagnostic_mode in {'boundary', 'outer'}:
+                outer = single.OuterDiagnostics([0], steps, torch.cuda.current_stream(),
+                                                host=diagnostic_mode == 'outer')
+                outer_diagnostics[fixed] = outer
+                original_hook = hook
+                hook = outer.wrap_frontend(0, pair, hook)
+                if diagnostic_mode == 'boundary':
+                    assert hook is original_hook
+            hook(module, (), dict(hidden_states=hidden, past_key_values=None), ())
+            pair.current_only = True
+            # Prefill and post snapshots use the real independent CPU ledger.
+            # Decode's test reader is data-sensitive, not numerical Attention;
+            # advance its oracle explicitly, leaving that numerical check to
+            # the real-model gate. The actual fixed post invokes observe_post.
+            pair.validate = False
+            pair.raw = None
+            arms.append((pair, frontend, press, module, hook))
+        selected = torch.ones(8, initial, dtype=torch.bool)
+        selected[:, :-128] = ~(arms[0][1].predictor(hidden).transpose(1, 2)[0, :, :-128] < -4).cpu()
+        fixed_pair, fixed_front, fixed_press, fixed_module, fixed_hook = arms[1]
+        with pytest.raises(ValueError, match='fresh Prefill'):
+            fixed_hook(fixed_module, (), dict(hidden_states=hidden, past_key_values=None), ())
+
+        def forbidden(*args, **kwargs):
+            raise AssertionError('fixed Decode returned to generic dispatch or repeated publication checks')
+        # All of these are still valid baseline methods; the fixed Decode must
+        # bypass them, including when its independent score oracle is enabled.
+        for obj, name in ((fixed_press, 'forward_hook'), (fixed_press, 'device_callback'),
+                          (fixed_pair, 'post'), (fixed_pair.producer, 'drop_output'),
+                          (fixed_pair.producer, 'commit_post'),
+                          (fixed_front.consumer, 'publish_post'), (fixed_front.consumer, 'commit_post')):
+            monkeypatch.setattr(obj, name, forbidden)
+        for call in range(1, steps + 1):
+            q, k, v, _ = produce_current(call)
+            hidden = torch.randn(1, 1, 16, generator=rng, device='cuda', dtype=torch.bfloat16)
+            raw = tuple(torch.cat((a, b), dim=2) for a, b in zip(raw, (k, v)))
+            visible = torch.cat((selected, torch.ones(8, 1, dtype=torch.bool)), dim=1)
+            outputs = []
+            for pair, frontend, press, module, hook in arms:
+                branch = frontend is fixed_front and score_mode != 'post'
+                if branch:
+                    old_window, old_drop = frontend.window.clone(), pair.producer.drop.clone()
+                    old_publication = (frontend.post_call, frontend.cursor, pair.producer.post_call,
+                                       frontend.consumer.published_call, frontend.consumer.post_version)
+                outer = outer_diagnostics.get(frontend is fixed_front)
+                if call == 2 and outer is not None:
+                    outer.begin_decode_span()
+                with monkeypatch.context() as guard:
+                    if not validate_frontend:
+                        for name in ('cpu', 'item', 'tolist', 'nonzero'):
+                            original = getattr(torch.Tensor, name)
+                            def no_readback(tensor, *args, _original=original, **kwargs):
+                                if tensor.is_cuda:
+                                    raise AssertionError('per-step GPU readback')
+                                return _original(tensor, *args, **kwargs)
+                            guard.setattr(torch.Tensor, name, no_readback)
+                        if call > 1:  # First Graph setup legitimately drains its warmup.
+                            guard.setattr(torch.cuda.Stream, 'synchronize', lambda *args, **kwargs: (
+                                pytest.fail('normal Decode must not synchronize a CUDA stream on the Host')))
+                    if branch:
+                        frontend.forward_pre_hook(module, (), dict(hidden_states=hidden))
+                        if call == 1:
+                            with pytest.raises(ValueError):
+                                frontend.forward_pre_hook(module, (), dict(hidden_states=hidden))
+                        assert (frontend.post_call, frontend.cursor, pair.producer.post_call,
+                                frontend.consumer.published_call, frontend.consumer.post_version) == old_publication
+                    p = pair.producer
+                    p.begin_current(call)
+                    for slot, source in zip(p.qkv, (q, k, v)):
+                        slot.copy_(source)
+                    p.publish_current(call)
+                    backing[0] = p.qkv[1:]
+                    if validate_frontend:
+                        snapshot = pair.adapter.observe_attention(total_tokens=initial + call,
+                            new_positions=[initial + call - 1], masked_indices=pair._takeover_reference_indices())
+                        assert torch.equal(snapshot.selected, visible)
+                    outputs.append(pair.before_attention(q, *backing[0], 128**-.5).clone())
+                    pair.validate = validate_frontend
+                    if branch:
+                        # The early branch may only score: neither the current
+                        # reader's predecessor DROP nor the score ring changed.
+                        assert torch.equal(frontend.window, old_window)
+                        assert torch.equal(pair.producer.drop, old_drop)
+                        if call == 2:
+                            with pytest.raises(ValueError):
+                                hook(module, (), dict(hidden_states=hidden.clone()), ())
+                    if frontend is fixed_front and call == 2:
+                        with torch.cuda.stream(torch.cuda.Stream()), pytest.raises(ValueError, match='owner stream'):
+                            hook(module, (), dict(hidden_states=hidden), ())
+                    hook(module, (), dict(hidden_states=hidden, past_key_values=None), ())
+                    if frontend is fixed_front and call in ((1, 129) if branch else (1, 129, 258)):
+                        with pytest.raises(ValueError, match='next post'):
+                            hook(module, (), dict(hidden_states=hidden), ())
+                    pair.validate = False
+                if call == steps and outer is not None:
+                    outer.end_decode_span()
+            assert torch.equal(outputs[0], outputs[1])
+            assert torch.equal(arms[0][1].window, fixed_front.window)
+            assert torch.equal(arms[0][1].mature_score, fixed_front.mature_score)
+            assert torch.equal(arms[0][0].producer.drop, fixed_pair.producer.drop)
+            for pair, frontend, *_ in arms:
+                c = pair.contexts['sparse']
+                assert c.phase == 'ready' and c.published_call == c.call == pair.producer.post_call == call
+                assert c.post_version == 2 * call + 1 and c.pending_mature_position == initial + call - 129
+                assert frontend.cursor == call % 128
+            selected = visible.clone()
+            selected[:, initial + call - 129] = ~fixed_pair.producer.drop[0, :, 0].cpu()
+        for pair, frontend, *_ in arms:
+            pair.finish()
+            final = pair.final_tensors({'selected': visible})  # terminal post is not applied early
+            for name, source in zip(('keys', 'values'), raw):
+                expected = torch.cat([source[0, h, visible[h].cuda()] for h in range(8)]).unsqueeze(1).cpu()
+                assert torch.equal(final[name], expected)
+            assert not pair.checks and pair.raw is None
+            assert frontend.score_exact_checks == (steps + 1 if validate_frontend else 0)
+            assert frontend.window_exact_checks == (steps + 1 if validate_frontend else 0)
+            if frontend is fixed_front and score_mode != 'post':
+                assert frontend.score_launches == frontend.score_joins == steps
+                assert frontend.report()['pending_score'] is False
+                frontend.close()
+                frontend.close()
+                assert frontend.closed
+            pair.producer.close()
+        assert fixed_front.decode_posts == steps
+        assert arms[0][0].posts == fixed_pair.posts
+        assert len(fixed_pair.posts) == (steps + 1 if validate_frontend else 0)
+        if score_mode == 'post':
+            with pytest.raises(ValueError, match='next post'):
+                fixed_hook(fixed_module, (), dict(hidden_states=hidden), ())
+        if diagnostic_mode in {'boundary', 'outer'}:
+            for outer in outer_diagnostics.values():
+                report = outer.finish()
+                if diagnostic_mode == 'outer':
+                    assert len(report['frontend_host_us']['0']) == steps + 1
+                    assert all(x >= 0 for x in report['frontend_host_us']['0'])
+                else:
+                    assert report['frontend_host_us'] == {}
+                    assert report['frontend_clock_reads_per_call'] == 0
+                assert report['decode_span']['forwards'] == steps - 1
+                assert report['decode_span']['event_us'] > 0
+            assert all(pair.recorder is None and press.stage_callback is None
+                       for pair, _, press, *_ in arms)
+        if diagnostic_mode == 'nested':
+            # The deliberate post-close failure above records fresh diagnostic
+            # events after producer.close already drained the request.
+            torch.cuda.current_stream().synchronize()
+            rows = diagnostic.finish()
+            for call in (1, 128, 129, 258):
+                stages = {r['stage'] for r in rows if r['call'] == call}
+                assert {'fixed_frontend_total', 'fixed_state_check', 'fixed_predictor_mlp',
+                        'fixed_window_update', 'fixed_publish_tail'} <= stages
+        if diagnostic_mode == 'score':
+            report = fixed_front.finish_diagnostics()
+            assert report['mode'] == score_mode
+            assert report['diagnostic_events'] == 7 * 4
+            assert [row['call'] for row in report['rows']] == [2, 128, 130, 258]
+            for row in report['rows']:
+                assert row['score_interval_us'] >= 0
+                assert row['main_interval_us'] >= 0
+                assert row['ready_to_post_us'] >= row['offsets_us']['score_done']
+                assert row['pre_hook_host_us'] >= 0 and row['join_submit_host_us'] >= 0
+        elif score_mode != 'post':
+            assert fixed_front.finish_diagnostics()['diagnostic_events'] == 0
+
+
+@requires_cuda
+@pytest.mark.parametrize('score_mode', ['pre_serial', 'pre_aux'])
+@pytest.mark.parametrize('failure', ['missing_pre', 'aborted_before_post'])
+def test_score_branch_rejects_missing_pre_and_drains_pending_on_abort(monkeypatch, score_mode, failure):
+    DMSPress, KVzapPress = single.native_modules()
+    from kvpress.presses.kvzap_press import KVzapConfig, KVzapModel
+    monkeypatch.setitem(sys.modules, 'flash_attn', SimpleNamespace(flash_attn_with_kvcache=current_reader))
+    producer = single.load_research('sparse_kv_producer')
+    scorer = KVzapPress()
+    scorer.kvzap_model = KVzapModel(KVzapConfig(input_dim=16, hidden_dim=32, output_dim=8, n_modules=1))
+    with torch.cuda.stream(torch.cuda.Stream()), torch.inference_mode():
+        initial, steps = 192, 2
+        pair = single.SingleSparse(0, initial, steps, False, None)
+        pair.producer = producer.FixedProducerSlots(device='cuda:0', initial_tokens=initial, capacity=steps)
+        press = DMSPress(press=scorer, threshold=-4., decoding=True, native_mask_disabled_layers={0})
+        module = SimpleNamespace(layer_idx=0, masked_key_indices=None)
+        frontend = producer.BranchedScoreKVzapFrontend(pair, press, device='cuda:0', dtype=torch.bfloat16,
+                                                      mode=score_mode)
+        press.selection_frontends[0] = frontend
+        press.device_callback = lambda **event: pair.post(event)
+        raw = tuple(torch.zeros(1, 8, initial, 128, device='cuda', dtype=torch.bfloat16) for _ in range(2))
+        monkeypatch.setattr(sys.modules['kvpress.presses.dms_press'], 'extract_keys_and_values', lambda *_: raw)
+        hidden = torch.zeros(1, initial, 16, device='cuda', dtype=torch.bfloat16)
+        pair.before_attention(torch.zeros(1, 32, initial, 128, device='cuda', dtype=torch.bfloat16),
+                              *raw, 128**-.5)
+        frontend.forward_hook(module, (), dict(hidden_states=hidden, past_key_values=None), ())
+        pair.current_only = True
+        hidden = torch.zeros(1, 1, 16, device='cuda', dtype=torch.bfloat16)
+        try:
+            if failure == 'missing_pre':
+                q, k, v, _ = produce_current(1)
+                pair.producer.begin_current(1)
+                for slot, source in zip(pair.producer.qkv, (q, k, v)):
+                    slot.copy_(source)
+                pair.producer.publish_current(1)
+                pair.before_attention(q, k, v, 128**-.5)
+                with pytest.raises(ValueError, match='own pending score'):
+                    frontend.forward_hook(module, (), dict(hidden_states=hidden), ())
+                assert frontend.score_launches == frontend.score_joins == 0
+                assert frontend.post_call == pair.producer.post_call == 0
+            else:
+                frontend.forward_pre_hook(module, (), dict(hidden_states=hidden))
+                borrowed = (weakref.ref(hidden), weakref.ref(frontend.pending_scores))
+                del hidden
+                assert all(ref() is not None for ref in borrowed)
+                assert frontend.score_launches == 1 and frontend.score_joins == 0
+                assert frontend.pending_call == 1 and frontend.report()['pending_score']
+                frontend.close()
+                gc.collect()
+                assert all(ref() is None for ref in borrowed)
+            frontend.close()
+            frontend.close()
+            assert frontend.closed
+            assert frontend.pending_hidden is frontend.pending_scores is frontend.pending_call is None
+            with pytest.raises(ValueError, match='closed'):
+                frontend.forward_pre_hook(module, (), {})
+        finally:
+            frontend.close()
+            pair.producer.close()
