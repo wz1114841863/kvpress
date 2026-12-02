@@ -1,0 +1,7 @@
+{"pid": 2989157, "start_ticks": 1676802342, "stage": "pipeline", "registration": "REGISTERED"}
+{"pid": 2989222, "start_ticks": 1676802631, "stage": "preflight", "registration": "REGISTERED"}
+{"pid": 2989740, "start_ticks": 1676804456, "stage": "graph_capability", "registration": "REGISTERED"}
+{"pid": 2989984, "start_ticks": 1676806315, "stage": "graph_capture_gate", "registration": "REGISTERED"}
+{"pid": 2990007, "start_ticks": 1676806424, "stage": "request_trace", "registration": "REGISTERED"}
+{"pid": 3016982, "start_ticks": 1676975843, "stage": "analyze_fixed", "registration": "REGISTERED"}
+{"pid": 3019622, "start_ticks": 1676993182, "stage": "analyze_full", "registration": "REGISTERED"}

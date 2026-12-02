@@ -1,0 +1,6 @@
+{"stage": "request_begin", "index": 0, "action": "check", "variant": "full", "mode": "T"}
+{"stage": "request_begin", "index": 1, "action": "check", "variant": "fixed", "mode": "T"}
+{"stage": "request_begin", "index": 2, "action": "bench", "variant": "full", "mode": "O"}
+{"stage": "request_begin", "index": 3, "action": "bench", "variant": "fixed", "mode": "O"}
+{"stage": "request_begin", "index": 4, "action": "bench", "variant": "fixed", "mode": "T"}
+{"stage": "request_begin", "index": 5, "action": "bench", "variant": "full", "mode": "T"}

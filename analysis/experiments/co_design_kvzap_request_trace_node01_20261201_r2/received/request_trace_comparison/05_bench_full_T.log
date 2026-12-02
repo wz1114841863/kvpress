@@ -1,0 +1,2 @@
+`torch_dtype` is deprecated! Use `dtype` instead!
+{"status": "PASS", "path": "full", "action": "bench", "output": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/05_bench_full_T"}

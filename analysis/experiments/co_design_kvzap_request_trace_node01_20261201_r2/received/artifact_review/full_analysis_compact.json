@@ -1,0 +1,268 @@
+{
+  "schema": "kvzap-request-trace-analysis-1",
+  "status": "ANALYZED",
+  "functional_status": "PASS",
+  "clock": {
+    "status": "Verified",
+    "method": "record_function endpoint bracket intersection",
+    "host_clock": "perf_counter_ns",
+    "trace_clock": "Kineto exported microseconds",
+    "offset_us_interval": [
+      -11492658682629.574,
+      -11492658682626.91
+    ],
+    "anchor_intersection_consistent": true,
+    "matched_spans": 43882,
+    "checked_endpoint_brackets": 87764,
+    "failures": [],
+    "reason": null,
+    "gpu_physical_clock_calibration": "Unknown",
+    "gpu_clock_scope": "CUPTI activity/API correlation is checked separately; no calibration precision is inferred"
+  },
+  "ordinary_control": {
+    "status": "Verified",
+    "matching_unknowns": [],
+    "physical_gpu_match": "Verified",
+    "scope": "same path, workload, trajectory, numerical contract, and recorded device/residency checks",
+    "ordinary_request_wall_us": 9761966.883,
+    "trace_request_wall_us": 22223477.899,
+    "trace_minus_ordinary_wall_us": 12461511.016,
+    "difference_scope": "single-run observation effect, not a stable optimization or causal decomposition"
+  },
+  "activity_counts": {
+    "categories": {
+      "user_annotation": 43882,
+      "cpu_op": 1860645,
+      "cpu_instant_event": 1203575,
+      "overhead": 1067,
+      "cuda_runtime": 581306,
+      "ac2g": 1136634,
+      "kernel": 536414,
+      "cuda_sync": 44,
+      "gpu_memcpy": 61,
+      "gpu_memset": 18761,
+      "cuda_driver": 48,
+      "gpu_user_annotation": 38460,
+      "<none>": 68,
+      "Trace": 1
+    },
+    "gpu_records": 555236,
+    "uniquely_correlated_gpu_records": 555236
+  },
+  "resources": {
+    "phases": {
+      "unattributed": {
+        "captured_kernel_count": 0,
+        "captured_kernel_duration_sum_us": 0.0,
+        "captured_memcpy_count": 0,
+        "captured_memcpy_bytes": 0,
+        "memcpy_records_without_byte_count": 0,
+        "api_span_union_us_by_cpu_thread": {
+          "3012703:3012703": 205813.1494140625
+        },
+        "captured_gpu_activity_union_us_by_device": {}
+      },
+      "setup": {
+        "captured_kernel_count": 3,
+        "captured_kernel_duration_sum_us": 9.92,
+        "captured_memcpy_count": 0,
+        "captured_memcpy_bytes": 0,
+        "memcpy_records_without_byte_count": 0,
+        "api_span_union_us_by_cpu_thread": {
+          "3012703:3012703": 13842.0693359375
+        },
+        "captured_gpu_activity_union_us_by_device": {
+          "0": 9.919921875
+        }
+      },
+      "prefill": {
+        "captured_kernel_count": 2048,
+        "captured_kernel_duration_sum_us": 469322.45800000004,
+        "captured_memcpy_count": 1,
+        "captured_memcpy_bytes": 32768,
+        "memcpy_records_without_byte_count": 0,
+        "api_span_union_us_by_cpu_thread": {
+          "3012703:3012703": 376779.11328125
+        },
+        "captured_gpu_activity_union_us_by_device": {
+          "0": 469328.4267578125
+        }
+      },
+      "decode": {
+        "captured_kernel_count": 534363,
+        "captured_kernel_duration_sum_us": 5693829.514999881,
+        "captured_memcpy_count": 60,
+        "captured_memcpy_bytes": 267448920,
+        "memcpy_records_without_byte_count": 0,
+        "api_span_union_us_by_cpu_thread": {
+          "3012703:3012703": 3711205.17578125
+        },
+        "captured_gpu_activity_union_us_by_device": {
+          "0": 5723796.923828125
+        }
+      },
+      "finish": {
+        "captured_kernel_count": 0,
+        "captured_kernel_duration_sum_us": 0.0,
+        "captured_memcpy_count": 0,
+        "captured_memcpy_bytes": 0,
+        "memcpy_records_without_byte_count": 0,
+        "api_span_union_us_by_cpu_thread": {
+          "3012703:3012703": 24.1298828125
+        },
+        "captured_gpu_activity_union_us_by_device": {}
+      }
+    },
+    "dram_bytes": "Unknown",
+    "l2_transactions": "Unknown",
+    "scope": "captured work only; API spans are not pure CPU compute and GPU sums are not request latency"
+  },
+  "latency": {
+    "trace": {
+      "request_wall_us": 22223477.899,
+      "phases_wall_us": {
+        "setup": 114072.125,
+        "prefill": 1338136.649,
+        "decode": 20770594.785,
+        "finish": 496.51
+      },
+      "unassigned_phase_residual_us": 177.83000000193715,
+      "scope": "disjoint request-phase accounting, not CPU/GPU causality"
+    },
+    "ordinary": {
+      "request_wall_us": 9761966.883,
+      "phases_wall_us": {
+        "setup": 17169.908,
+        "prefill": 832740.836,
+        "decode": 8911597.209,
+        "finish": 310.99
+      },
+      "unassigned_phase_residual_us": 147.93999999947846,
+      "scope": "disjoint request-phase accounting, not CPU/GPU causality"
+    },
+    "confirmed_ordinary_causal_attribution_us": null,
+    "possible_attribution": [],
+    "unassigned_causal_difference_us": null,
+    "scope": "phase accounting is separate from causal attribution; no CPU/event/kernel summation"
+  },
+  "perturbation": {
+    "trace_minus_ordinary_wall_us": 12461511.016,
+    "submission_order_changed": "Unknown from O wall-only data",
+    "graph_replay_changed": "Unknown",
+    "extra_profiler_synchronization": "Unknown; inspect recorded API and collector configuration",
+    "configuration": {
+      "profile_memory": true,
+      "record_shapes": false,
+      "with_stack": false,
+      "schedule": "one uninterrupted request",
+      "added_cuda_events": 0,
+      "added_cuda_waits": 0,
+      "added_cuda_synchronizations": 0,
+      "added_operation_scope": "Explicit observer operations only; profiler internals may synchronize",
+      "activities": [
+        "ProfilerActivity.CPU",
+        "ProfilerActivity.CUDA"
+      ],
+      "torch": "2.10.0+cu128",
+      "enable_cuda_sync_events": true
+    },
+    "tool_timing": {
+      "start_wall_us": 56620.742,
+      "stop_wall_us": 26807694.453,
+      "export_wall_us": 48424038.367
+    }
+  },
+  "limitations": [
+    "Trace activities explain the instrumented execution, not ordinary O critical-path microseconds",
+    "Captured memcpy bytes are not DRAM/L2 transactions",
+    "A source-contract edge can be verified while its physical ready/consume timestamps remain unknown"
+  ],
+  "coverage": {
+    "verdict": "INCOMPLETE_OR_UNVERIFIED",
+    "scope_complete_reported": true,
+    "collection_states": [
+      "indeterminate",
+      "observed_activity",
+      "confirmed_wait_or_sync",
+      "possible_activity_loss"
+    ],
+    "captured_warnings": [
+      "Warning: Profiler clears events at the end of each cycle.Only events from the current cycle will be reported.To keep events across cycles, set acc_events=True."
+    ],
+    "python_warning_loss_signals": [],
+    "native_log_loss_signals": [],
+    "native_log_status": "examined; absence of warnings is not proof of no loss",
+    "dropped_activity_or_buffer_overflow": "Unknown unless explicitly reported by collector",
+    "reason": "complete coverage cannot be established from activity presence or correlation rate alone",
+    "native_log_file": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/05_bench_full_T.log",
+    "spans_count": 43882,
+    "unresolved_gpu_correlations_count": 0,
+    "unresolved_gpu_correlations_examples": [],
+    "missing_graph_families_count": 0,
+    "missing_graph_families_examples": [],
+    "unbacked_launch_api_indexes_count": 18,
+    "unbacked_launch_api_indexes_examples": [
+      3119690,
+      3119692,
+      3119694,
+      3119696,
+      3119722,
+      3119724,
+      3124091,
+      3124093,
+      3124095,
+      3124097,
+      3124123,
+      3124125
+    ],
+    "span_states": {
+      "observed_activity": 43882,
+      "confirmed_wait_or_sync": 10,
+      "indeterminate": 5425
+    }
+  },
+  "dag": {
+    "scope": "partial observed API/stream graph and untimed source-contract lifecycle graph; containers are not additive costs",
+    "nodes": 1107442,
+    "edges": 1661902,
+    "node_kinds": {
+      "cuda_api": 551435,
+      "kernel": 536414,
+      "gpu_memcpy": 61,
+      "gpu_memset": 18761,
+      "semantic_result": 771
+    },
+    "edge_types": {
+      "data_resource": 555236,
+      "execution_order": 1106666
+    },
+    "complete_critical_path_us": null,
+    "resource_relation_count": 37,
+    "resource_contention": [
+      {
+        "kind": "resource_contention",
+        "status": "Unknown",
+        "captured_cross_stream_activity_overlap_us_by_device": {
+          "0": 0.0
+        },
+        "overlap_scope": "uniquely matched captured activities on distinct recorded streams, not full activity coverage",
+        "reason": "overlap alone does not establish SM/cache/bandwidth competition or speedup"
+      }
+    ]
+  },
+  "scheduling_slack": {
+    "status": "Unknown",
+    "layer_specific": true,
+    "semantic_chain": "s(l,t) -> D(l,t+window) -> U(l,t+window+1)",
+    "gpu_hidden_ready_time": null,
+    "latest_score_completion_time": null,
+    "state_reuse_deadline": null,
+    "usable_slack_us": null,
+    "reason": "Host module entry is not GPU hidden production; captured endpoints alone do not determine resource-constrained slack",
+    "score_rows": 0,
+    "scores_by_layer": {},
+    "observed_mature_rows": 0,
+    "observed_consumer_rows": 0,
+    "numerical_slack_rows": 0
+  }
+}

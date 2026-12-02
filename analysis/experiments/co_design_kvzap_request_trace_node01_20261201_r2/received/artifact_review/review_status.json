@@ -1,0 +1,1 @@
+{"status": "CPU_ARTIFACT_AUDITS_COMPLETE", "raw_audits": ["00_check_full_T", "01_check_fixed_T", "04_bench_fixed_T", "05_bench_full_T"], "scope": "Original completed artifacts only; no model, GPU or new measurement"}

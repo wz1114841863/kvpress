@@ -1,0 +1,22 @@
+{
+  "status": "LOCAL_GRAPH_CAPABILITY_PASS",
+  "capture": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/capability_tmp/test_real_cuda_graph_trace_cap0/request_trace_capture.json",
+  "clock": {
+    "status": "Verified",
+    "method": "record_function endpoint bracket intersection",
+    "host_clock": "perf_counter_ns",
+    "trace_clock": "Kineto exported microseconds",
+    "offset_us_interval": [
+      -11492658682631.473,
+      -11492658682622.25
+    ],
+    "anchor_intersection_consistent": true,
+    "matched_spans": 10,
+    "checked_endpoint_brackets": 20,
+    "failures": [],
+    "reason": null,
+    "gpu_physical_clock_calibration": "Unknown",
+    "gpu_clock_scope": "CUPTI activity/API correlation is checked separately; no calibration precision is inferred"
+  },
+  "scope": "Small synthetic Graph only; full-model activity completeness and physical clock precision remain unverified"
+}

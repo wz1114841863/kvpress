@@ -1,0 +1,28 @@
+{
+  "receipt": {
+    "status": "LAUNCHED_UNVERIFIED",
+    "server": "algorithm_new",
+    "session": "kvzap",
+    "window": "request-trace-1201-gpu1",
+    "tmux_identifiers": "@148 %148 2987464",
+    "task_root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r1",
+    "gpu_uuid": "GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+    "log": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r1/run/launch.log",
+    "scope": "Staged preflight and GPU capability gates before real Qwen check and O/Trace; no success claim from launch"
+  },
+  "current_stage": "preflight",
+  "exit_code": "1",
+  "resource_conflict": null,
+  "resource_monitor_status.json": {
+    "status": "STOPPED",
+    "monitor_pid": 2987492,
+    "gpu_uuid": "GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+    "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter",
+    "samples": 5,
+    "last_sample_monotonic": 16767813.599237692,
+    "observed_gpu_pids": []
+  },
+  "launch.log_tail": "{\"pid\": 2987466, \"start_ticks\": 1676780312, \"stage\": \"pipeline\", \"registration\": \"REGISTERED\"}\n{\"status\": \"NO_SAMPLED_CONFLICT\", \"samples\": 1, \"scope\": \"Two-second samples and process ancestry; not proof of zero interference or Host jitter\"}\n{\"status\": \"NO_SAMPLED_CONFLICT\", \"samples\": 1, \"scope\": \"Two-second samples and process ancestry; not proof of zero interference or Host jitter\"}\n2026-12-01T21:36:13+08:00\tpreflight_BEGIN\n{\"pid\": 2987517, \"start_ticks\": 1676780612, \"stage\": \"preflight\", \"registration\": \"REGISTERED\"}\n2026-12-01T21:36:21+08:00\tEND\t1",
+  "preflight.log_tail": "Traceback (most recent call last):\n  File \"<stdin>\", line 12, in <module>\nAssertionError: ('1e39b4bf-5d45-c1da-67ac-996f3c63d552', 'GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552')",
+  "pane": "2987464 bash 0"
+}

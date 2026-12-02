@@ -2,11 +2,13 @@
 
 本项目基于 NVIDIA 的 KVPress 框架，研究论文 **KVzap: Fast, Adaptive, and Faithful KV Cache Pruning** 的稀疏行为，以及如何将保留的 KV 组织成适合后续读取的存储与执行方式。当前重点是弄清算法、软件管理和硬件各自需要承担什么，并评估 packing、调度与资源管理的成本。
 
-**当前进度（2026-11-30）：** Phase 2已接通真实GPU生产者和Qwen3选定三层Sparse Attention，
-完成Cache所有权、窗口融合／固定Host交接及评分分支的有界验证。最新4K／257步完整请求中，
-fixed post Sparse相对同框架Full仍慢1.954%；辅助stream评分未获得净收益，保留fixed基线。
-用户要求暂停后续优化，先更新记录并讨论；没有新实验待自动启动。
-新对话先读[项目总览](analysis/project_overview_20261111.md)及[后续研究报告§31—33](analysis/co_design/02_streaming_execution_and_system_followup.md#31-成本与收益联合判断选定层cache所有权的有界验证)。
+**当前进度（2026-12-02）：** 已完成真实Qwen3三层接管的完整请求O/Trace采集与制品审查。
+六请求、四套Trace、终态及源码一致；独立冷进程单次O的Full／fixed post请求为9761.967／11276.806ms，
+存在Host背景差异，不能与旧常驻预热结果混算。Trace扰动较大但仍可支持机制与资源分析；
+三层KV池减少69.37%、真实Replay活动减少，普通请求的完整因果成本账本尚未闭合。
+保留fixed基线；后续优化、实验和RTL不自动启动。
+新对话先读[项目总览](analysis/project_overview_20261111.md)及[系统研究收敛与结果审查§12](analysis/co_design/03_system_research_convergence_and_timeline_review.md#12-r2完成制品审查与系统结果分析2026-12-01)；
+[后续研究报告§31—33](analysis/co_design/02_streaming_execution_and_system_followup.md#31-成本与收益联合判断选定层cache所有权的有界验证)保留此前常驻预热与评分分支证据。
 下文历史进展中的“影子”“未来表”“待实施”等按当时章节理解，不作为当前状态或执行授权。
 
 Phase I 的研究主线 Route-A 保留 KVzap 的原始 mask：在 KV 创建时预测，在最近的 hot window 内保护 KV，成熟后丢弃不保留的项，将保留项整理为按 layer/KV head 管理的 packed pages，供后续 decode 读取。项目还研究了其他模型、SnapKV 和官方训练 DMS 的适用边界；这些前端的选择时机、生命周期和对照标准并不相同。

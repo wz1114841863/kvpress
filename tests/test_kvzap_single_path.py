@@ -479,6 +479,117 @@ def test_paired_statistics_requires_process_blocks_and_does_not_force_a_sign():
     assert uncertain['ci95_ms'][0] < 0 < uncertain['ci95_ms'][1]
 
 
+def request_trace_samples(path):
+    """Minimal completed request receipt, with one selected layer and two calls."""
+    steps, layers = 2, [0]
+    timing = {phase: dict(wall_us=1., event_us=.5, start_perf_ns=index*2000,
+                          end_perf_ns=index*2000+1000)
+              for index, phase in enumerate(('setup', 'prefill', 'decode', 'finish'))}
+    sample = dict(status='PASS', action='bench', contract=dict(path=path, layers=layers),
+        steps=steps, token_ids=[[1, 2]], generation_checks=[], diagnostics=[],
+        outer_diagnostics=None, score_diagnostics=None, memory=None,
+        jit_entries_before=['compiled'], jit_entries_after=['compiled'],
+        results=[dict(layer=0, completed_calls=steps, checks=[], terminal={path: dict(
+            phase='closed', call=steps, post_version=5,
+            accounting=dict(registered_future_input_views=0, decision_tape_bytes=0))})],
+        adapters=[dict(layer=0, backend_calls=steps, native_decode=0, native_prefill=1,
+                       readers=1, qkv_exact=0, projection_exact=0)],
+        frontends=[] if path == 'full' else [dict(layer=0, validation_oracle=False,
+            score_exact_checks=0, window_exact_checks=0, future_score_table_bytes=0,
+            post_call=steps, cursor=steps, decode_posts=steps, fused_maturity_launches=steps)],
+        cache_state=[dict(layer=0, logical_tokens=194, backing_rows=1)],
+        cache_handoff=dict(released=True), selector_posts=3 if path == 'sparse' else 0,
+        request_clock=dict(start_perf_ns=0, end_perf_ns=8000), request_wall_us=8.,
+        timing=timing, device_identity=dict(uuid='GPU-test', logical_device='cuda:0'),
+        request_trace=None, resident_request=False, resident_model_reused=False)
+    traced = copy.deepcopy(sample)
+    traced['request_trace'] = dict(status='CAPTURED_UNREVIEWED')
+    return sample, traced, copy.deepcopy(sample)
+
+
+@pytest.mark.parametrize('path', ['full', 'sparse'])
+def test_request_trace_pair_accepts_completed_lifecycle_without_promoting_trace_quality(path):
+    from tools.run_kvzap_paired_measurement import validate_request_trace_pair, request_trace_schedule
+    ordinary, traced, reference = request_trace_samples(path)
+    validate_request_trace_pair(ordinary, traced, reference, ['compiled'])
+    assert traced['request_trace']['status'] == 'CAPTURED_UNREVIEWED'
+    schedule = request_trace_schedule()
+    assert schedule[:2] == [('check', 'full', 'T'), ('check', 'fixed', 'T')]
+    assert Counter((variant, mode) for action, variant, mode in schedule if action == 'bench') == {
+        ('full', 'O'): 1, ('full', 'T'): 1, ('fixed', 'O'): 1, ('fixed', 'T'): 1}
+
+
+@pytest.mark.parametrize('defect', ['missing_results', 'open_reader', 'native_decode',
+    'missing_frontend', 'future_scores', 'cursor', 'jit', 'tokens', 'phase_overlap',
+    'wall_clock', 'unknown_device', 'different_device', 'resident', 'oracle', 'memory', 'trace_status'])
+def test_request_trace_pair_rejects_incomplete_or_mismatched_observations(defect):
+    from tools.run_kvzap_paired_measurement import validate_request_trace_pair
+    ordinary, traced, reference = request_trace_samples('sparse')
+    if defect == 'missing_results':
+        traced['results'] = []
+    elif defect == 'open_reader':
+        traced['results'][0]['terminal']['sparse']['phase'] = 'ready'
+    elif defect == 'native_decode':
+        traced['adapters'][0]['native_decode'] = 1
+    elif defect == 'missing_frontend':
+        traced['frontends'] = []
+    elif defect == 'future_scores':
+        traced['frontends'][0]['future_score_table_bytes'] = 16
+    elif defect == 'cursor':
+        traced['frontends'][0]['cursor'] = 1
+    elif defect == 'jit':
+        traced['jit_entries_after'] = ['new']
+    elif defect == 'tokens':
+        traced['token_ids'] = [[1, 3]]
+    elif defect == 'phase_overlap':
+        traced['timing']['prefill']['start_perf_ns'] = 0
+        traced['timing']['prefill']['end_perf_ns'] = 1000
+    elif defect == 'wall_clock':
+        traced['request_wall_us'] = 9.
+    elif defect == 'unknown_device':
+        ordinary['device_identity']['uuid'] = traced['device_identity']['uuid'] = 'Unknown'
+    elif defect == 'different_device':
+        traced['device_identity']['uuid'] = 'GPU-other'
+    elif defect == 'resident':
+        traced['resident_model_reused'] = True
+    elif defect == 'oracle':
+        traced['frontends'][0]['score_exact_checks'] = 1
+    elif defect == 'memory':
+        traced['memory'] = {'allocation': 1}
+    elif defect == 'trace_status':
+        traced['request_trace']['status'] = 'FAILED'
+    with pytest.raises(AssertionError):
+        validate_request_trace_pair(ordinary, traced, reference, ['compiled'])
+
+
+def test_request_trace_launcher_resolves_inputs_and_preserves_failed_child_log(tmp_path, monkeypatch):
+    from tools import run_kvzap_paired_measurement as paired
+    monkeypatch.chdir(tmp_path)
+    from pathlib import Path
+    cache = tmp_path/'frozen/triton_full'
+    cache.mkdir(parents=True)
+    (cache/'compiled').write_text('frozen compiler cache')
+    base = single.build_parser().parse_args(['bench', '--path', 'full', '--model', 'model',
+        '--predictor', 'predictor', '--input-jsonl', 'input.jsonl', '--output', 'unused'])
+    monkeypatch.setattr(paired, '_compact_references', lambda *args: ({}, {}))
+    captured = {}
+
+    def failed_child(command, *, cwd, env, stdout, stderr):
+        captured.update(command=command, cwd=cwd, environment=env)
+        stdout.write('native collector error retained\n')
+        return SimpleNamespace(returncode=7)
+
+    monkeypatch.setattr(paired.subprocess, 'run', failed_child)
+    with pytest.raises(RuntimeError, match='subprocess failed'):
+        paired.run_request_trace_comparison(base, task_root=Path('task'), evidence_root=Path('frozen'))
+    command = captured['command']
+    for flag in ('--model', '--predictor', '--input-jsonl', '--output', '--proof', '--jit-proof'):
+        assert Path(command[command.index(flag)+1]).is_absolute()
+    assert (tmp_path/'task/request_trace_comparison/00_check_full_T.log').read_text().startswith('native collector error')
+    assert (cache/'compiled').read_text() == 'frozen compiler cache'
+    assert Path(captured['environment']['TRITON_CACHE_DIR']) != cache
+
+
 @requires_cuda
 @pytest.mark.parametrize('validate_frontend', [False, True])
 @pytest.mark.parametrize('score_mode,diagnostic_mode',

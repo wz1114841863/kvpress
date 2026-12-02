@@ -1,0 +1,79 @@
+{
+  "schema": "kvzap-request-trace-comparison-1",
+  "status": "FUNCTIONAL_PASS_TRACE_REVIEW_REQUIRED",
+  "records": [
+    {
+      "index": 0,
+      "action": "check",
+      "variant": "full",
+      "mode": "T",
+      "summary": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/00_check_full_T/summary.json"
+    },
+    {
+      "index": 1,
+      "action": "check",
+      "variant": "fixed",
+      "mode": "T",
+      "summary": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/01_check_fixed_T/summary.json"
+    },
+    {
+      "index": 2,
+      "action": "bench",
+      "variant": "full",
+      "mode": "O",
+      "summary": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/02_bench_full_O/summary.json"
+    },
+    {
+      "index": 3,
+      "action": "bench",
+      "variant": "fixed",
+      "mode": "O",
+      "summary": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/03_bench_fixed_O/summary.json"
+    },
+    {
+      "index": 4,
+      "action": "bench",
+      "variant": "fixed",
+      "mode": "T",
+      "summary": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/04_bench_fixed_T/summary.json"
+    },
+    {
+      "index": 5,
+      "action": "bench",
+      "variant": "full",
+      "mode": "T",
+      "summary": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/05_bench_full_T/summary.json"
+    }
+  ],
+  "execution_policy": {
+    "process": "one independent cold process per request",
+    "request_warmup": false,
+    "compiler_cache": "private copy of matching first-JIT cache",
+    "model_loading": "outside request wall; separately recorded in child summary",
+    "first_graph": "inside request; no request or Graph reuse"
+  },
+  "ordinary_sparse_minus_full_us": {
+    "request": 1514838.6909999996,
+    "phases": {
+      "setup": 228723.853,
+      "prefill": 89006.50599999994,
+      "decode": 1181855.5529999994,
+      "finish": 15247.949
+    },
+    "unassigned_phase_difference": 4.8300000003073364,
+    "scope": "One cold-process observation per path; phase differences are not causal module costs"
+  },
+  "paired_request_wall_us": {
+    "full": {
+      "ordinary": 9761966.883,
+      "traced": 22223477.899,
+      "observed_difference": 12461511.016
+    },
+    "fixed": {
+      "ordinary": 11276805.574,
+      "traced": 20626684.01,
+      "observed_difference": 9349878.436000003
+    }
+  },
+  "scope": "Independent cold processes without request warmup, same contract and matched numerical proof. These are not the previous resident/preheated ordinary measurements. One O/Trace pair per path is not a stable overhead or speedup estimate. Native logs retain collector diagnostics. Resource isolation needs the existing external monitor. Activity completeness, submission-order perturbation and critical-path attribution remain unreviewed."
+}

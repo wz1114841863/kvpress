@@ -15,7 +15,9 @@ import gc
 import json
 import math
 import os
+import shutil
 import statistics
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -70,6 +72,170 @@ def score_schedule(block=None):
             + [("formal", v, "O") for v in order])
 
 
+def request_trace_schedule():
+    """Independent processes avoid profiler/Graph reinitialization on reuse."""
+    return [('check', 'full', 'T'), ('check', 'fixed', 'T'),
+            ('bench', 'full', 'O'), ('bench', 'fixed', 'O'),
+            ('bench', 'fixed', 'T'), ('bench', 'full', 'T')]
+
+
+def validate_request_trace_pair(ordinary, traced, reference, jit_entries):
+    """Functional/accounting acceptance is separate from trace-quality review."""
+    if ordinary.get('request_trace') is not None or not traced.get('request_trace'):
+        raise AssertionError('O and Trace observation modes differ from the comparison')
+    for sample in (ordinary, traced):
+        if (sample.get('status') != 'PASS' or sample['action'] != 'bench'
+                or sample['contract'] != reference['contract']
+                or sample['token_ids'] != reference['token_ids']
+                or sample['generation_checks'] or sample['diagnostics']
+                or sample.get('outer_diagnostics') is not None
+                or sample.get('score_diagnostics') is not None
+                or sample.get('memory') is not None
+                or sample['jit_entries_before'] != sample['jit_entries_after']
+                or sample['jit_entries_after'] != jit_entries
+                or any(row['checks'] for row in sample['results'])
+                or any(f['validation_oracle'] or f['score_exact_checks'] or f['window_exact_checks']
+                       for f in sample['frontends'])):
+            raise AssertionError('request comparison contract, JIT, trajectory or oracle gate failed')
+        for key in ('cache_state', 'cache_handoff', 'selector_posts'):
+            if sample[key] != reference[key]:
+                raise AssertionError('request comparison changed '+key)
+        steps, layers = sample['steps'], sample['contract']['layers']
+        if steps <= 0 or len(sample['results']) != len(layers) or len(sample['adapters']) != len(layers):
+            raise AssertionError('missing request lifecycle results')
+        if ({r['layer'] for r in sample['results']} != set(layers)
+                or {r['layer'] for r in sample['adapters']} != set(layers)):
+            raise AssertionError('request lifecycle layer identities differ')
+        for row in sample['results']:
+            terminal = row['terminal'][sample['contract']['path']]
+            if (row['completed_calls'] != steps or terminal['phase'] != 'closed'
+                    or terminal['call'] != steps or terminal['post_version'] != 2*steps+1
+                    or terminal['accounting']['registered_future_input_views']
+                    or terminal['accounting']['decision_tape_bytes']):
+                raise AssertionError('request lifecycle is incomplete or uses future inputs')
+        if any(a['backend_calls'] != steps or a['native_decode'] != 0
+               or a['native_prefill'] != 1 or a['readers'] != 1
+               or a['qkv_exact'] or a['projection_exact'] for a in sample['adapters']):
+            raise AssertionError('request reader or native takeover differs')
+        sparse = sample['contract']['path'] == 'sparse'
+        if (len(sample['frontends']) != (len(layers) if sparse else 0)
+                or (sparse and {f['layer'] for f in sample['frontends']} != set(layers))):
+            raise AssertionError('missing selection frontends')
+        if any(f['future_score_table_bytes'] or f['post_call'] != steps or f['cursor'] != steps % 128
+               or f['decode_posts'] != steps or f['fused_maturity_launches'] != steps
+               for f in sample['frontends']):
+            raise AssertionError('request selection lifecycle is incomplete')
+        clock = sample['request_clock']
+        if not math.isclose((clock['end_perf_ns']-clock['start_perf_ns'])/1000,
+                            sample['request_wall_us'], rel_tol=0, abs_tol=1e-6):
+            raise AssertionError('request clock does not match wall time')
+        last = clock['start_perf_ns']
+        for phase in ('setup', 'prefill', 'decode', 'finish'):
+            value = sample['timing'][phase]
+            if (not math.isfinite(value['wall_us']) or not math.isfinite(value['event_us'])
+                    or value['event_us'] < 0 or value['wall_us'] < 0
+                    or not last <= value['start_perf_ns'] <= value['end_perf_ns'] <= clock['end_perf_ns']
+                    or not math.isclose((value['end_perf_ns']-value['start_perf_ns'])/1000,
+                                        value['wall_us'], rel_tol=0, abs_tol=1e-6)):
+                raise AssertionError('phase clocks overlap or accounting differs')
+            last = value['end_perf_ns']
+    if ordinary['device_identity'] != traced['device_identity']:
+        raise AssertionError('O and Trace device identities differ')
+    if (bool(ordinary.get('resident_request')) != bool(traced.get('resident_request'))
+            or bool(ordinary.get('resident_model_reused')) != bool(traced.get('resident_model_reused'))):
+        raise AssertionError('O and Trace model residency differs')
+    if ordinary['device_identity'].get('uuid') in {None, '', 'Unknown', 'None'}:
+        raise AssertionError('request comparison requires an observed GPU UUID')
+    if traced['request_trace'].get('status') != 'CAPTURED_UNREVIEWED':
+        raise AssertionError('Trace did not complete capture')
+
+
+def run_request_trace_comparison(base, *, task_root, evidence_root):
+    """Six bounded child requests; no statistical or trace-quality PASS inferred."""
+    if (getattr(base, 'request_trace', False) or base.outer_diagnostics or base.boundary_diagnostics
+            or base.score_diagnostics or base.score_execution != 'post'):
+        raise ValueError('request comparison owns its O/Trace options and requires post scoring')
+    task_root, evidence_root = task_root.resolve(), evidence_root.resolve()
+    references, entries = _compact_references(evidence_root, ('full', 'fixed'))
+    output = task_root/'request_trace_comparison'
+    output.mkdir(parents=True, exist_ok=False)
+    records, samples = [], {}
+    for index, (action, variant, mode) in enumerate(request_trace_schedule()):
+        if (task_root/'run/resource_conflict').exists():
+            raise RuntimeError('resource monitor reported competing GPU work')
+        folder = output/f'{index:02d}_{action}_{variant}_{mode}'
+        cache = output/f'triton_{index}_{variant}'
+        shutil.copytree(evidence_root/f'triton_{variant}', cache)
+        command = [sys.executable, '-B', str(ROOT/'tools/run_kvzap_single_path.py'), action,
+            '--path', 'full' if variant == 'full' else 'sparse',
+            '--selected-cache', 'backend', '--selection-dispatch', 'generic' if variant == 'full' else 'fixed',
+            '--output', str(folder), '--proof', str(evidence_root/f'{variant}_validate/summary.json'),
+            '--jit-proof', str(evidence_root/f'{variant}_first_jit/summary.json')]
+        for key in ('model', 'predictor', 'input_jsonl', 'context_tokens', 'capacity', 'steps',
+                    'threshold', 'seed', 'device'):
+            value = getattr(base, key)
+            if key in {'model', 'predictor', 'input_jsonl'}:
+                value = value.resolve()
+            command.extend(['--'+key.replace('_', '-'), str(value)])
+        if base.request_id is not None:
+            command.extend(['--request-id', base.request_id])
+        command.extend(['--layers', *map(str, base.layers)])
+        if mode == 'T':
+            command.append('--request-trace')
+        environment = dict(os.environ, TRITON_CACHE_DIR=str(cache.resolve()))
+        print(json.dumps(dict(stage='request_begin', index=index, action=action, variant=variant, mode=mode)), flush=True)
+        with (output/f'{index:02d}_{action}_{variant}_{mode}.log').open('x') as log:
+            result = subprocess.run(command, cwd=ROOT, env=environment, stdout=log, stderr=subprocess.STDOUT)
+        _write_new(output/f'{index:02d}_process.json', dict(command=command, exit_code=result.returncode,
+                    source_compiler_cache=str(evidence_root/f'triton_{variant}'), private_cache=str(cache)))
+        if result.returncode:
+            raise RuntimeError(f'request subprocess failed: {folder.name}; retained its log')
+        if (task_root/'run/resource_conflict').exists():
+            raise RuntimeError('resource conflict during request; results not accepted')
+        sample = _read(folder/'summary.json')
+        if (sample['contract'] != references[variant]['contract'] or sample['status'] != 'PASS'
+                or sample['token_ids'] != references[variant]['token_ids']
+                or sample['jit_entries_before'] != sample['jit_entries_after']
+                or sample['jit_entries_after'] != entries[variant]):
+            raise AssertionError('child differs from frozen proof or compiled during collection')
+        if mode == 'T':
+            capture = _read(folder/'request_trace_capture.json')
+            if (not capture['scope_complete'] or capture['failed']
+                    or capture['mode'] != 'trace' or capture['status'] != 'CAPTURED_UNREVIEWED'
+                    or capture['request_window'] != sample['request_clock']
+                    or not (folder/'request_trace.json').is_file()):
+                raise AssertionError('continuous trace capture did not finish')
+        if action == 'bench':
+            samples[variant, mode] = sample
+        records.append(dict(index=index, action=action, variant=variant, mode=mode, summary=str(folder/'summary.json')))
+    for variant in ('full', 'fixed'):
+        validate_request_trace_pair(samples[variant, 'O'], samples[variant, 'T'], references[variant], entries[variant])
+    ordinary_delta = samples['fixed', 'O']['request_wall_us']-samples['full', 'O']['request_wall_us']
+    phase_deltas = {phase: samples['fixed', 'O']['timing'][phase]['wall_us']
+                   - samples['full', 'O']['timing'][phase]['wall_us']
+                   for phase in ('setup', 'prefill', 'decode', 'finish')}
+    report = dict(schema='kvzap-request-trace-comparison-1',
+        status='FUNCTIONAL_PASS_TRACE_REVIEW_REQUIRED', records=records,
+        execution_policy=dict(process='one independent cold process per request',
+            request_warmup=False, compiler_cache='private copy of matching first-JIT cache',
+            model_loading='outside request wall; separately recorded in child summary',
+            first_graph='inside request; no request or Graph reuse'),
+        ordinary_sparse_minus_full_us=dict(request=ordinary_delta, phases=phase_deltas,
+            unassigned_phase_difference=ordinary_delta-sum(phase_deltas.values()),
+            scope='One cold-process observation per path; phase differences are not causal module costs'),
+        paired_request_wall_us={v: dict(ordinary=samples[v, 'O']['request_wall_us'],
+            traced=samples[v, 'T']['request_wall_us'],
+            observed_difference=samples[v, 'T']['request_wall_us']-samples[v, 'O']['request_wall_us'])
+            for v in ('full', 'fixed')},
+        scope='Independent cold processes without request warmup, same contract and matched numerical proof. '
+              'These are not the previous resident/preheated ordinary measurements. '
+              'One O/Trace pair per path is not a stable overhead or speedup estimate. '
+              'Native logs retain collector diagnostics. Resource isolation needs the existing external monitor. '
+              'Activity completeness, submission-order perturbation and critical-path attribution remain unreviewed.')
+    _write_new(output/'comparison_summary.json', report)
+    return report
+
+
 def _write_new(path, value):
     with path.open("x") as f:
         json.dump(value, f, indent=2)
@@ -79,6 +245,8 @@ def _write_new(path, value):
 def run_sequence(base_args, *, task_root, evidence_root, block=None, score_comparison=False):
     from tools.run_kvzap_single_path import run
 
+    if getattr(base_args, 'request_trace', False):
+        raise ValueError('resident O/E/H blocks cannot contain request Trace; use request-trace mode')
     sequence_start = time.perf_counter_ns()
     is_check = block is None
     schedule = (score_schedule(block) if score_comparison else
@@ -208,7 +376,8 @@ def _validate_sample(summary, variant, mode, reference, *, action, jit_entries):
             or summary["jit_entries_after"] != jit_entries
             or not summary.get("resident_request")
             or summary.get("resident_reset", {}).get("status") != "PASS"
-            or summary["diagnostics"] or summary["memory"] is not None):
+            or summary["diagnostics"] or summary["memory"] is not None
+            or summary.get('request_trace') is not None):
         raise AssertionError(f"contract, trajectory, JIT or reset gate failed: {variant}/{mode}")
     reset = summary["resident_reset"]
     if reset["tracked_objects"] < 1 or reset["dead_objects"] != reset["tracked_objects"]:
@@ -423,7 +592,7 @@ def analyze_score(task_root, evidence_root):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("mode", choices=("check", "block", "analyze"))
+    p.add_argument("mode", choices=("check", "block", "analyze", "request-trace"))
     p.add_argument("--block", type=int, choices=range(6))
     p.add_argument("--task-root", type=Path, required=True)
     p.add_argument("--evidence-root", type=Path, required=True)
@@ -446,6 +615,13 @@ def main():
     from tools.run_kvzap_single_path import build_parser
     base = build_parser().parse_args(["check" if args.mode == "check" else "bench",
         "--path", "full", "--output", str(args.task_root / "unused"), *remaining])
+    if args.mode == 'request-trace':
+        if args.score_comparison:
+            p.error('request-trace observes only Full/fixed post; omit --score-comparison')
+        if base.layers != [0, 17, 35] or base.selected_cache != 'backend':
+            p.error('request-trace requires layers 0/17/35 and backend cache ownership')
+        run_request_trace_comparison(base, task_root=args.task_root, evidence_root=args.evidence_root)
+        return
     if base.steps != 257 or base.context_tokens != 4096 or base.layers != [0, 17, 35] or base.selected_cache != "backend":
         p.error("this bounded comparison requires 4K/257 steps, layers 0/17/35, backend cache ownership")
     run_sequence(base, task_root=args.task_root, evidence_root=args.evidence_root, block=args.block,

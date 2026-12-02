@@ -1,0 +1,35 @@
+{"pid": 2989157, "start_ticks": 1676802342, "stage": "pipeline", "registration": "REGISTERED"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 1, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 1, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T21:39:53+08:00	preflight_BEGIN
+{"pid": 2989222, "start_ticks": 1676802631, "stage": "preflight", "registration": "REGISTERED"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 10, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T21:40:11+08:00	preflight_PASS
+{"status": "NO_SAMPLED_CONFLICT", "samples": 10, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T21:40:11+08:00	graph_capability_BEGIN
+{"pid": 2989740, "start_ticks": 1676804456, "stage": "graph_capability", "registration": "REGISTERED"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 19, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T21:40:29+08:00	graph_capability_PASS
+{"status": "NO_SAMPLED_CONFLICT", "samples": 19, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T21:40:30+08:00	graph_capture_gate_BEGIN
+{"pid": 2989984, "start_ticks": 1676806315, "stage": "graph_capture_gate", "registration": "REGISTERED"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 19, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T21:40:30+08:00	graph_capture_gate_PASS
+{"status": "NO_SAMPLED_CONFLICT", "samples": 19, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T21:40:31+08:00	request_trace_BEGIN
+{"pid": 2990007, "start_ticks": 1676806424, "stage": "request_trace", "registration": "REGISTERED"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 865, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T22:08:45+08:00	request_trace_PASS
+{"status": "NO_SAMPLED_CONFLICT", "samples": 865, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T22:08:45+08:00	analyze_fixed_BEGIN
+{"pid": 3016982, "start_ticks": 1676975843, "stage": "analyze_fixed", "registration": "REGISTERED"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 951, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T22:11:38+08:00	analyze_fixed_PASS
+{"status": "NO_SAMPLED_CONFLICT", "samples": 951, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T22:11:39+08:00	analyze_full_BEGIN
+{"pid": 3019622, "start_ticks": 1676993182, "stage": "analyze_full", "registration": "REGISTERED"}
+{"status": "NO_SAMPLED_CONFLICT", "samples": 1039, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+2026-12-01T22:14:33+08:00	analyze_full_PASS
+{"status": "NO_SAMPLED_CONFLICT", "samples": 1039, "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter"}
+Completed bounded O/Trace execution and offline analysis. Functional/capture evidence requires review; no optimization or performance-win claim.
+2026-12-01T22:14:33+08:00	END	0

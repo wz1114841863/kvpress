@@ -1,0 +1,489 @@
+{
+  "schema": "kvzap-terminal-source-review-1",
+  "terminal": {
+    "paths": {
+      "full": {
+        "status": "EXACT_FINITE_MATCH",
+        "actual_file": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/00_check_full_T/terminal.pt",
+        "reference_file": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261130_fixed_selection_perf_node01_r1/full_validate/terminal.pt",
+        "tensor_count": 10,
+        "top_level_keys": [
+          "0",
+          "17",
+          "35",
+          "logits"
+        ],
+        "layer_fields": {
+          "0": [
+            "attention",
+            "keys",
+            "values"
+          ],
+          "17": [
+            "attention",
+            "keys",
+            "values"
+          ],
+          "35": [
+            "attention",
+            "keys",
+            "values"
+          ]
+        },
+        "tensor_rows": [
+          {
+            "path": "/0/attention",
+            "shape": [
+              1,
+              32,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4096,
+            "payload_bytes": 8192,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/0/keys",
+            "shape": [
+              34824,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4457472,
+            "payload_bytes": 8914944,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/0/values",
+            "shape": [
+              34824,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4457472,
+            "payload_bytes": 8914944,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/17/attention",
+            "shape": [
+              1,
+              32,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4096,
+            "payload_bytes": 8192,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/17/keys",
+            "shape": [
+              34824,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4457472,
+            "payload_bytes": 8914944,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/17/values",
+            "shape": [
+              34824,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4457472,
+            "payload_bytes": 8914944,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/35/attention",
+            "shape": [
+              1,
+              32,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4096,
+            "payload_bytes": 8192,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/35/keys",
+            "shape": [
+              34824,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4457472,
+            "payload_bytes": 8914944,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/35/values",
+            "shape": [
+              34824,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4457472,
+            "payload_bytes": 8914944,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/logits",
+            "shape": [
+              1,
+              1,
+              151936
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 151936,
+            "payload_bytes": 303872,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          }
+        ],
+        "total_live_kv_payload_bytes": 53489664,
+        "per_layer_head_position_records": {
+          "0": {
+            "keys": 34824,
+            "values": 34824
+          },
+          "17": {
+            "keys": 34824,
+            "values": 34824
+          },
+          "35": {
+            "keys": 34824,
+            "values": 34824
+          }
+        },
+        "issues": []
+      },
+      "fixed": {
+        "status": "EXACT_FINITE_MATCH",
+        "actual_file": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/01_check_fixed_T/terminal.pt",
+        "reference_file": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261130_fixed_selection_perf_node01_r1/fixed_validate/terminal.pt",
+        "tensor_count": 16,
+        "top_level_keys": [
+          "0",
+          "17",
+          "35",
+          "logits"
+        ],
+        "layer_fields": {
+          "0": [
+            "attention",
+            "keys",
+            "score_ring",
+            "selected",
+            "values"
+          ],
+          "17": [
+            "attention",
+            "keys",
+            "score_ring",
+            "selected",
+            "values"
+          ],
+          "35": [
+            "attention",
+            "keys",
+            "score_ring",
+            "selected",
+            "values"
+          ]
+        },
+        "tensor_rows": [
+          {
+            "path": "/0/attention",
+            "shape": [
+              1,
+              32,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4096,
+            "payload_bytes": 8192,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/0/keys",
+            "shape": [
+              2602,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 333056,
+            "payload_bytes": 666112,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/0/score_ring",
+            "shape": [
+              1,
+              8,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 1024,
+            "payload_bytes": 2048,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/0/selected",
+            "shape": [
+              8,
+              4353
+            ],
+            "dtype": "torch.bool",
+            "numel": 34824,
+            "payload_bytes": 34824,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0,
+            "true_count": 2602
+          },
+          {
+            "path": "/0/values",
+            "shape": [
+              2602,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 333056,
+            "payload_bytes": 666112,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/17/attention",
+            "shape": [
+              1,
+              32,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4096,
+            "payload_bytes": 8192,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/17/keys",
+            "shape": [
+              20205,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 2586240,
+            "payload_bytes": 5172480,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/17/score_ring",
+            "shape": [
+              1,
+              8,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 1024,
+            "payload_bytes": 2048,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/17/selected",
+            "shape": [
+              8,
+              4353
+            ],
+            "dtype": "torch.bool",
+            "numel": 34824,
+            "payload_bytes": 34824,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0,
+            "true_count": 20205
+          },
+          {
+            "path": "/17/values",
+            "shape": [
+              20205,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 2586240,
+            "payload_bytes": 5172480,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/35/attention",
+            "shape": [
+              1,
+              32,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 4096,
+            "payload_bytes": 8192,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/35/keys",
+            "shape": [
+              1560,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 199680,
+            "payload_bytes": 399360,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/35/score_ring",
+            "shape": [
+              1,
+              8,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 1024,
+            "payload_bytes": 2048,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/35/selected",
+            "shape": [
+              8,
+              4353
+            ],
+            "dtype": "torch.bool",
+            "numel": 34824,
+            "payload_bytes": 34824,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0,
+            "true_count": 1560
+          },
+          {
+            "path": "/35/values",
+            "shape": [
+              1560,
+              1,
+              128
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 199680,
+            "payload_bytes": 399360,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          },
+          {
+            "path": "/logits",
+            "shape": [
+              1,
+              1,
+              151936
+            ],
+            "dtype": "torch.bfloat16",
+            "numel": 151936,
+            "payload_bytes": 303872,
+            "equal": true,
+            "nonfinite": 0,
+            "reference_nonfinite": 0
+          }
+        ],
+        "total_live_kv_payload_bytes": 12475904,
+        "per_layer_head_position_records": {
+          "0": {
+            "keys": 2602,
+            "values": 2602
+          },
+          "17": {
+            "keys": 20205,
+            "values": 20205
+          },
+          "35": {
+            "keys": 1560,
+            "values": 1560
+          }
+        },
+        "issues": []
+      }
+    },
+    "torch": "2.10.0+cu128",
+    "cuda_context_initialized": false,
+    "selected_scope": "Sparse selected Tensor is copied from the frozen expected mask in check; the runner also checks actual state.positions and recent-slot identity against it. K/V, attention, score ring and logits are outputs of the current execution. This file readback does not rerun or independently recompute selection."
+  },
+  "source": {
+    "status": "BYTEWISE_MATCH",
+    "archive": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/code.tar.gz",
+    "archive_bytes": 766200,
+    "source_members": 227,
+    "execution_files": 227,
+    "issues": []
+  },
+  "status": "PASS"
+}

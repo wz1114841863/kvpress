@@ -1,0 +1,5131 @@
+{
+  "schema": "kvzap-streamed-raw-audit-1",
+  "path": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/request_trace_comparison/04_bench_fixed_T",
+  "event_count": 5473093,
+  "categories": {
+    "user_annotation": 47926,
+    "cpu_op": 1880945,
+    "cpu_instant_event": 1208925,
+    "overhead": 639,
+    "cuda_runtime": 586247,
+    "ac2g": 1147248,
+    "kernel": 539561,
+    "cuda_sync": 131,
+    "gpu_memcpy": 1741,
+    "gpu_memset": 18761,
+    "cuda_driver": 807,
+    "gpu_user_annotation": 40093,
+    "<none>": 68,
+    "Trace": 1
+  },
+  "event_phases": {
+    "X": 3116852,
+    "i": 1208927,
+    "f": 590135,
+    "s": 557113,
+    "M": 66
+  },
+  "invalid_activity_count": 0,
+  "invalid_activity_examples": [],
+  "memory_records": 1208925,
+  "retained_api_count": 587054,
+  "retained_gpu_count": 560063,
+  "uniquely_correlated_gpu_count": 560063,
+  "unresolved_gpu_count": 0,
+  "unresolved_examples": [],
+  "gpu_argument_key_counts": {
+    "External id": 555392,
+    "queued": 539561,
+    "device": 560063,
+    "context": 560063,
+    "stream": 560063,
+    "correlation": 560063,
+    "registers per thread": 539561,
+    "shared memory": 539561,
+    "blocks per SM": 539561,
+    "warps per SM": 539561,
+    "grid": 539561,
+    "block": 539561,
+    "est. achieved occupancy %": 539561,
+    "bytes": 20502,
+    "memory bandwidth (GB/s)": 20502
+  },
+  "host_clock": {
+    "status": "Verified",
+    "method": "record_function endpoint bracket intersection",
+    "host_clock": "perf_counter_ns",
+    "trace_clock": "Kineto exported microseconds",
+    "offset_us_interval": [
+      -11492658682629.895,
+      -11492658682626.695
+    ],
+    "anchor_intersection_consistent": true,
+    "matched_spans": 47926,
+    "checked_endpoint_brackets": 95852,
+    "failures": [],
+    "reason": null,
+    "gpu_physical_clock_calibration": "Unknown",
+    "gpu_clock_scope": "CUPTI activity/API correlation is checked separately; no calibration precision is inferred"
+  },
+  "span_count": 47926,
+  "stage_counts": {
+    "request": 1,
+    "setup": 4,
+    "prefill": 1,
+    "model_forward": 258,
+    "decoder_layer": 9288,
+    "attention": 9291,
+    "host_boundary_qkv_input_ready": 774,
+    "qkv": 774,
+    "host_boundary_cache_update_input_ready": 774,
+    "cache_update": 774,
+    "host_boundary_attention_input_ready": 3,
+    "host_boundary_output_projection_input_ready": 3,
+    "output_projection": 3,
+    "o_proj": 9288,
+    "fixed_frontend_total": 774,
+    "predictor": 3,
+    "fixed_predictor_mlp": 774,
+    "maturity": 3,
+    "post_and_commit": 3,
+    "host_boundary_native_post_ready": 3,
+    "initialize": 3,
+    "initial_selection_readback": 3,
+    "initial_paged_state": 3,
+    "cpu_init_plan": 6,
+    "cpu_init_commit": 9,
+    "init_allocate": 3,
+    "cpu_init_head": 24,
+    "init_index_upload": 24,
+    "init_gather": 24,
+    "init_table_upload": 3,
+    "init_length_upload": 3,
+    "slot_bases": 3,
+    "slot_position_allocate": 3,
+    "slot_recent_cpu": 27,
+    "slot_positions_reconstruct": 3,
+    "slot_position_upload": 24,
+    "slot_recent_upload": 3,
+    "slot_keep_allocate": 3,
+    "context_create": 3,
+    "bind_producer": 3,
+    "ffn": 9288,
+    "decode": 1,
+    "token_argmax": 257,
+    "host_boundary_current_qkv_ready": 771,
+    "step": 771,
+    "cpu_ready_check": 771,
+    "first_input_graph_setup": 3,
+    "graph_replay": 771,
+    "fixed_state_check": 771,
+    "fixed_window_update": 771,
+    "fixed_publish_tail": 771,
+    "finish": 4,
+    "host_boundary_terminal_readers_ready": 3
+  },
+  "all_model_scope_checks": {
+    "decoder_layer": {
+      "expected": 9288,
+      "observed": 9288,
+      "missing_or_duplicate": 0,
+      "examples": []
+    },
+    "attention": {
+      "expected": 9288,
+      "observed": 9291,
+      "missing_or_duplicate": 3,
+      "examples": [
+        [
+          0,
+          0
+        ],
+        [
+          17,
+          0
+        ],
+        [
+          35,
+          0
+        ]
+      ]
+    },
+    "o_proj": {
+      "expected": 9288,
+      "observed": 9288,
+      "missing_or_duplicate": 0,
+      "examples": []
+    },
+    "ffn": {
+      "expected": 9288,
+      "observed": 9288,
+      "missing_or_duplicate": 0,
+      "examples": []
+    }
+  },
+  "graph_launch_count": 771,
+  "graph_activity_multiplicity": {
+    "5": 771
+  },
+  "graph_kernel_multiplicity": {
+    "5": 771
+  },
+  "graph_launch_stages": {
+    "graph_replay": 771
+  },
+  "graph_launches_without_activity": [],
+  "graph_required_family_missing": [],
+  "family_activity": [
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 520,
+      "duration_sum_us": 4946.156999999985,
+      "activity_union_us": 4946.126953125
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7455,
+      "duration_sum_us": 42993.18800000007,
+      "activity_union_us": 42993.029296875
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "current_supply",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 940.5150000000001,
+      "activity_union_us": 940.4775390625
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66156.24200000016,
+      "activity_union_us": 66156.1806640625
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 544,
+      "duration_sum_us": 1500.879000000006,
+      "activity_union_us": 1500.8564453125
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 817.7769999999992,
+      "activity_union_us": 817.6865234375
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "mature_window",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 687.7840000000007,
+      "activity_union_us": 687.806640625
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 8250.927000000001,
+      "activity_union_us": 8250.92578125
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17029.784999999938,
+      "activity_union_us": 17029.580078125
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "predictor",
+      "device": "0",
+      "count": 1028,
+      "duration_sum_us": 5678.06299999999,
+      "activity_union_us": 5678.0869140625
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "family": "sparse_update",
+      "device": "0",
+      "count": 520,
+      "duration_sum_us": 1461.0720000000026,
+      "activity_union_us": 1461.0498046875
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8993.550999999998,
+      "activity_union_us": 8993.5439453125
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50525.623999999814,
+      "activity_union_us": 50525.4931640625
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65827.86000000009,
+      "activity_union_us": 65827.8154296875
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 819.0130000000006,
+      "activity_union_us": 818.9541015625
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10504.915999999996,
+      "activity_union_us": 10504.919921875
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17467.294999999995,
+      "activity_union_us": 17467.1396484375
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9002.289000000017,
+      "activity_union_us": 9002.27734375
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50664.11499999965,
+      "activity_union_us": 50663.958984375
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66478.86299999992,
+      "activity_union_us": 66478.81640625
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 845.6740000000003,
+      "activity_union_us": 845.626953125
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10532.764,
+      "activity_union_us": 10532.765625
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17412.803000000033,
+      "activity_union_us": 17412.6923828125
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8993.136000000008,
+      "activity_union_us": 8993.1279296875
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50420.21899999994,
+      "activity_union_us": 50420.080078125
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66059.53600000011,
+      "activity_union_us": 66059.4853515625
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 832.8980000000005,
+      "activity_union_us": 832.8427734375
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10526.276999999991,
+      "activity_union_us": 10526.28515625
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17421.440000000035,
+      "activity_union_us": 17421.36328125
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9005.143000000005,
+      "activity_union_us": 9005.1318359375
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50470.61099999952,
+      "activity_union_us": 50470.4619140625
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65975.31900000005,
+      "activity_union_us": 65975.283203125
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 830.6330000000017,
+      "activity_union_us": 830.58203125
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10439.591999999997,
+      "activity_union_us": 10439.6015625
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17432.63899999997,
+      "activity_union_us": 17432.5126953125
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8994.185000000005,
+      "activity_union_us": 8994.181640625
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50569.185999999616,
+      "activity_union_us": 50569.033203125
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66027.79400000014,
+      "activity_union_us": 66027.7412109375
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 836.428,
+      "activity_union_us": 836.3681640625
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10579.810000000005,
+      "activity_union_us": 10579.8134765625
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17388.25300000005,
+      "activity_union_us": 17388.1025390625
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9001.782999999994,
+      "activity_union_us": 9001.775390625
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50662.30999999938,
+      "activity_union_us": 50662.10546875
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65884.19900000004,
+      "activity_union_us": 65884.171875
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 824.8400000000012,
+      "activity_union_us": 824.7802734375
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10517.051,
+      "activity_union_us": 10517.05078125
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17423.271999999954,
+      "activity_union_us": 17423.189453125
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8993.609000000013,
+      "activity_union_us": 8993.6005859375
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50701.02599999976,
+      "activity_union_us": 50700.921875
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66013.2420000001,
+      "activity_union_us": 66013.2080078125
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 809.7030000000007,
+      "activity_union_us": 809.6328125
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10417.221,
+      "activity_union_us": 10417.224609375
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17439.620000000068,
+      "activity_union_us": 17439.5185546875
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9005.020000000008,
+      "activity_union_us": 9005.0087890625
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50634.64199999948,
+      "activity_union_us": 50634.4833984375
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66231.35499999997,
+      "activity_union_us": 66231.3310546875
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 831.8119999999997,
+      "activity_union_us": 831.7509765625
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10560.784999999998,
+      "activity_union_us": 10560.7919921875
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17440.15400000007,
+      "activity_union_us": 17440.095703125
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 520,
+      "duration_sum_us": 6915.960999999988,
+      "activity_union_us": 6915.970703125
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7455,
+      "duration_sum_us": 42979.2139999999,
+      "activity_union_us": 42979.126953125
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "current_supply",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 930.1860000000006,
+      "activity_union_us": 930.142578125
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65966.41800000015,
+      "activity_union_us": 65966.369140625
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 544,
+      "duration_sum_us": 1544.6910000000012,
+      "activity_union_us": 1544.7333984375
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 820.3549999999985,
+      "activity_union_us": 820.2646484375
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "mature_window",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 644.647000000001,
+      "activity_union_us": 644.619140625
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 8491.406000000003,
+      "activity_union_us": 8491.4013671875
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17297.47000000009,
+      "activity_union_us": 17297.3125
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "predictor",
+      "device": "0",
+      "count": 1028,
+      "duration_sum_us": 5732.407999999991,
+      "activity_union_us": 5732.408203125
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "family": "sparse_update",
+      "device": "0",
+      "count": 520,
+      "duration_sum_us": 1405.7430000000002,
+      "activity_union_us": 1405.7060546875
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8999.242999999995,
+      "activity_union_us": 8999.2333984375
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50712.329999999674,
+      "activity_union_us": 50712.154296875
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65944.05400000002,
+      "activity_union_us": 65944.01953125
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 825.7070000000006,
+      "activity_union_us": 825.64453125
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10539.668999999998,
+      "activity_union_us": 10539.673828125
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17441.950000000008,
+      "activity_union_us": 17441.8310546875
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8996.569000000009,
+      "activity_union_us": 8996.5556640625
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50629.35499999975,
+      "activity_union_us": 50629.259765625
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65938.41700000009,
+      "activity_union_us": 65938.3701171875
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 819.846,
+      "activity_union_us": 819.7880859375
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10624.897,
+      "activity_union_us": 10624.90234375
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17457.668999999998,
+      "activity_union_us": 17457.609375
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8997.262,
+      "activity_union_us": 8997.2607421875
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50456.83499999972,
+      "activity_union_us": 50456.7275390625
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66238.41100000005,
+      "activity_union_us": 66238.4072265625
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 835.687,
+      "activity_union_us": 835.62890625
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10647.803000000009,
+      "activity_union_us": 10647.8076171875
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17469.452000000012,
+      "activity_union_us": 17469.3330078125
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8997.624999999995,
+      "activity_union_us": 8997.6220703125
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50693.8189999999,
+      "activity_union_us": 50693.6650390625
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66092.98600000008,
+      "activity_union_us": 66092.9326171875
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 843.7199999999998,
+      "activity_union_us": 843.66796875
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10501.460999999994,
+      "activity_union_us": 10501.46484375
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17425.002999999964,
+      "activity_union_us": 17424.88671875
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8995.979000000014,
+      "activity_union_us": 8995.96875
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50542.927999999636,
+      "activity_union_us": 50542.841796875
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66192.98799999998,
+      "activity_union_us": 66192.9384765625
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 815.5230000000005,
+      "activity_union_us": 815.45703125
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10447.903,
+      "activity_union_us": 10447.912109375
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17428.809000000005,
+      "activity_union_us": 17428.73828125
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9004.492000000004,
+      "activity_union_us": 9004.4833984375
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50423.50399999948,
+      "activity_union_us": 50423.28515625
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66562.14700000008,
+      "activity_union_us": 66562.1015625
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 833.5420000000006,
+      "activity_union_us": 833.490234375
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10408.955999999993,
+      "activity_union_us": 10408.9638671875
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17362.21699999996,
+      "activity_union_us": 17362.08203125
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8998.763000000003,
+      "activity_union_us": 8998.7412109375
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50417.12599999934,
+      "activity_union_us": 50417.0087890625
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66129.01400000007,
+      "activity_union_us": 66128.97265625
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 821.448,
+      "activity_union_us": 821.3828125
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10486.705,
+      "activity_union_us": 10486.716796875
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17407.35000000007,
+      "activity_union_us": 17407.244140625
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9002.095999999998,
+      "activity_union_us": 9002.076171875
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50474.922999999566,
+      "activity_union_us": 50474.7578125
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65787.74900000003,
+      "activity_union_us": 65787.7080078125
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 845.1259999999988,
+      "activity_union_us": 845.0654296875
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10529.445000000002,
+      "activity_union_us": 10529.453125
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17448.77199999996,
+      "activity_union_us": 17448.58203125
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9007.348999999991,
+      "activity_union_us": 9007.337890625
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50635.30399999967,
+      "activity_union_us": 50635.19921875
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65748.31100000005,
+      "activity_union_us": 65748.287109375
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 828.1030000000004,
+      "activity_union_us": 828.044921875
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10604.091000000002,
+      "activity_union_us": 10604.09375
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17460.728000000006,
+      "activity_union_us": 17460.5546875
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9000.449000000019,
+      "activity_union_us": 9000.439453125
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50622.896999999786,
+      "activity_union_us": 50622.8017578125
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65784.76099999997,
+      "activity_union_us": 65784.7333984375
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 843.3669999999992,
+      "activity_union_us": 843.3095703125
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10462.849999999999,
+      "activity_union_us": 10462.8544921875
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17419.877,
+      "activity_union_us": 17419.76171875
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8995.556000000013,
+      "activity_union_us": 8995.548828125
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50454.74799999989,
+      "activity_union_us": 50454.673828125
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66592.58499999998,
+      "activity_union_us": 66592.5517578125
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 833.1280000000002,
+      "activity_union_us": 833.07421875
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10561.893999999991,
+      "activity_union_us": 10561.904296875
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17467.013999999956,
+      "activity_union_us": 17466.9140625
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9004.207999999999,
+      "activity_union_us": 9004.201171875
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50625.3749999999,
+      "activity_union_us": 50625.203125
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66091.80600000003,
+      "activity_union_us": 66091.7490234375
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 835.4680000000005,
+      "activity_union_us": 835.408203125
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10488.054999999995,
+      "activity_union_us": 10488.068359375
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17412.472999999958,
+      "activity_union_us": 17412.2978515625
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9014.65,
+      "activity_union_us": 9014.6376953125
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50446.83599999971,
+      "activity_union_us": 50446.705078125
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66050.60100000014,
+      "activity_union_us": 66050.5673828125
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 813.6070000000011,
+      "activity_union_us": 813.5400390625
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10538.101999999993,
+      "activity_union_us": 10538.0986328125
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17389.683000000026,
+      "activity_union_us": 17389.5576171875
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8993.721000000009,
+      "activity_union_us": 8993.7119140625
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50809.351999999824,
+      "activity_union_us": 50809.2392578125
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65928.82999999997,
+      "activity_union_us": 65928.7861328125
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 822.6950000000003,
+      "activity_union_us": 822.6337890625
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10567.802999999993,
+      "activity_union_us": 10567.8056640625
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17481.577999999958,
+      "activity_union_us": 17481.51171875
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9010.898999999998,
+      "activity_union_us": 9010.880859375
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50680.87599999959,
+      "activity_union_us": 50680.7109375
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65924.61800000015,
+      "activity_union_us": 65924.5546875
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 828.5480000000003,
+      "activity_union_us": 828.490234375
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10692.539999999995,
+      "activity_union_us": 10692.5390625
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17439.99300000005,
+      "activity_union_us": 17439.8798828125
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9009.456999999993,
+      "activity_union_us": 9009.443359375
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50640.75899999971,
+      "activity_union_us": 50640.6708984375
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66329.78500000008,
+      "activity_union_us": 66329.751953125
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 855.3970000000007,
+      "activity_union_us": 855.353515625
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10452.676999999992,
+      "activity_union_us": 10452.669921875
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17393.11299999995,
+      "activity_union_us": 17392.9853515625
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9009.094000000003,
+      "activity_union_us": 9009.0888671875
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50548.87699999963,
+      "activity_union_us": 50548.73828125
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66174.90099999998,
+      "activity_union_us": 66174.8583984375
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 827.1429999999999,
+      "activity_union_us": 827.080078125
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10386.888,
+      "activity_union_us": 10386.8876953125
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17415.013999999985,
+      "activity_union_us": 17414.8603515625
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9007.144999999997,
+      "activity_union_us": 9007.1474609375
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50572.71499999956,
+      "activity_union_us": 50572.638671875
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65846.51800000005,
+      "activity_union_us": 65846.4609375
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 817.3510000000014,
+      "activity_union_us": 817.2919921875
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10552.416000000005,
+      "activity_union_us": 10552.4208984375
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17463.205000000013,
+      "activity_union_us": 17463.0791015625
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 9014.659000000005,
+      "activity_union_us": 9014.6455078125
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50660.25299999948,
+      "activity_union_us": 50660.1103515625
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65981.31400000009,
+      "activity_union_us": 65981.25390625
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 831.5250000000007,
+      "activity_union_us": 831.46875
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10779.522000000004,
+      "activity_union_us": 10779.5185546875
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17421.86100000003,
+      "activity_union_us": 17421.7294921875
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 520,
+      "duration_sum_us": 4372.418000000002,
+      "activity_union_us": 4372.4384765625
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7455,
+      "duration_sum_us": 43036.12399999969,
+      "activity_union_us": 43036.0341796875
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "current_supply",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 869.7030000000013,
+      "activity_union_us": 869.6796875
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65796.6010000001,
+      "activity_union_us": 65796.556640625
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 544,
+      "duration_sum_us": 1478.157000000003,
+      "activity_union_us": 1478.1025390625
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 829.6039999999989,
+      "activity_union_us": 829.5166015625
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "mature_window",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 689.8950000000006,
+      "activity_union_us": 689.9248046875
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 8320.583999999997,
+      "activity_union_us": 8320.5888671875
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17283.14300000001,
+      "activity_union_us": 17282.9697265625
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "predictor",
+      "device": "0",
+      "count": 1028,
+      "duration_sum_us": 5736.060999999977,
+      "activity_union_us": 5736.0849609375
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "family": "sparse_update",
+      "device": "0",
+      "count": 520,
+      "duration_sum_us": 1394.1610000000005,
+      "activity_union_us": 1394.1103515625
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8999.085,
+      "activity_union_us": 8999.087890625
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50578.730999999505,
+      "activity_union_us": 50578.61328125
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66003.65900000003,
+      "activity_union_us": 66003.6162109375
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 820.2290000000006,
+      "activity_union_us": 820.173828125
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10532.792000000001,
+      "activity_union_us": 10532.802734375
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17437.866000000024,
+      "activity_union_us": 17437.6982421875
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8997.197999999993,
+      "activity_union_us": 8997.1845703125
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50635.65599999961,
+      "activity_union_us": 50635.552734375
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66264.40599999997,
+      "activity_union_us": 66264.35546875
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 851.6590000000004,
+      "activity_union_us": 851.6123046875
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10498.688999999998,
+      "activity_union_us": 10498.6923828125
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17461.654999999977,
+      "activity_union_us": 17461.5634765625
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8995.28000000001,
+      "activity_union_us": 8995.26953125
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50604.97099999939,
+      "activity_union_us": 50604.830078125
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65825.06000000007,
+      "activity_union_us": 65825.0068359375
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 834.2120000000003,
+      "activity_union_us": 834.154296875
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10581.06,
+      "activity_union_us": 10581.056640625
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17475.797999999973,
+      "activity_union_us": 17475.677734375
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8992.652000000004,
+      "activity_union_us": 8992.63671875
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50460.42099999954,
+      "activity_union_us": 50460.2744140625
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66040.91699999999,
+      "activity_union_us": 66040.87109375
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 835.049,
+      "activity_union_us": 834.9921875
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10483.624999999995,
+      "activity_union_us": 10483.625
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17360.377000000033,
+      "activity_union_us": 17360.2255859375
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8999.972000000009,
+      "activity_union_us": 8999.96484375
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50526.7649999996,
+      "activity_union_us": 50526.6181640625
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 66488.95900000008,
+      "activity_union_us": 66488.9052734375
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 831.849000000001,
+      "activity_union_us": 831.7900390625
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10631.25799999999,
+      "activity_union_us": 10631.267578125
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17483.029000000006,
+      "activity_union_us": 17482.9072265625
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 8991.594000000006,
+      "activity_union_us": 8991.578125
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 7967,
+      "duration_sum_us": 50665.89699999991,
+      "activity_union_us": 50665.7431640625
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "family": "ffn",
+      "device": "0",
+      "count": 1285,
+      "duration_sum_us": 65919.2090000001,
+      "activity_union_us": 65919.1455078125
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 514,
+      "duration_sum_us": 825.991000000001,
+      "activity_union_us": 825.9296875
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "family": "o_proj",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 10629.210000000006,
+      "activity_union_us": 10629.2099609375
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 4626,
+      "duration_sum_us": 17424.635999999977,
+      "activity_union_us": 17424.4775390625
+    },
+    {
+      "phase": "decode",
+      "layer": "None",
+      "family": "gpu_memset",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 482.75499999999965,
+      "activity_union_us": 482.763671875
+    },
+    {
+      "phase": "decode",
+      "layer": "None",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 5397,
+      "duration_sum_us": 241107.78999999908,
+      "activity_union_us": 241107.7119140625
+    },
+    {
+      "phase": "finish",
+      "layer": "None",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 9,
+      "duration_sum_us": 23.519999999999996,
+      "activity_union_us": 23.5205078125
+    },
+    {
+      "phase": "finish",
+      "layer": "None",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 9,
+      "duration_sum_us": 30.528999999999996,
+      "activity_union_us": 30.5283203125
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1453.293,
+      "activity_union_us": 1453.29296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3553.1220000000008,
+      "activity_union_us": 3553.1220703125
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8658.380000000001,
+      "activity_union_us": 8658.3798828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 29,
+      "duration_sum_us": 78.914,
+      "activity_union_us": 78.9150390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 938.504,
+      "activity_union_us": 938.50390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 40,
+      "duration_sum_us": 1574.9899999999996,
+      "activity_union_us": 1574.98828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "family": "predictor",
+      "device": "0",
+      "count": 3,
+      "duration_sum_us": 218.37099999999998,
+      "activity_union_us": 218.37109375
+    },
+    {
+      "phase": "prefill",
+      "layer": "1",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1460.973,
+      "activity_union_us": 1460.97265625
+    },
+    {
+      "phase": "prefill",
+      "layer": "1",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3552.1589999999997,
+      "activity_union_us": 3552.158203125
+    },
+    {
+      "phase": "prefill",
+      "layer": "1",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8658.701000000001,
+      "activity_union_us": 8658.701171875
+    },
+    {
+      "phase": "prefill",
+      "layer": "1",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 938.248,
+      "activity_union_us": 938.248046875
+    },
+    {
+      "phase": "prefill",
+      "layer": "1",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1476.302,
+      "activity_union_us": 1476.30078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "10",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1417.165,
+      "activity_union_us": 1417.1650390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "10",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3560.703000000001,
+      "activity_union_us": 3560.703125
+    },
+    {
+      "phase": "prefill",
+      "layer": "10",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8656.973,
+      "activity_union_us": 8656.9736328125
+    },
+    {
+      "phase": "prefill",
+      "layer": "10",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 939.368,
+      "activity_union_us": 939.3681640625
+    },
+    {
+      "phase": "prefill",
+      "layer": "10",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1476.1740000000002,
+      "activity_union_us": 1476.1728515625
+    },
+    {
+      "phase": "prefill",
+      "layer": "11",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1449.837,
+      "activity_union_us": 1449.8369140625
+    },
+    {
+      "phase": "prefill",
+      "layer": "11",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3558.6229999999987,
+      "activity_union_us": 3558.623046875
+    },
+    {
+      "phase": "prefill",
+      "layer": "11",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8658.893,
+      "activity_union_us": 8658.892578125
+    },
+    {
+      "phase": "prefill",
+      "layer": "11",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 938.44,
+      "activity_union_us": 938.4404296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "11",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1477.2939999999999,
+      "activity_union_us": 1477.29296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "12",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1455.469,
+      "activity_union_us": 1455.46875
+    },
+    {
+      "phase": "prefill",
+      "layer": "12",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3559.615,
+      "activity_union_us": 3559.6142578125
+    },
+    {
+      "phase": "prefill",
+      "layer": "12",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 6586.843000000001,
+      "activity_union_us": 6586.8427734375
+    },
+    {
+      "phase": "prefill",
+      "layer": "12",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 938.569,
+      "activity_union_us": 938.5693359375
+    },
+    {
+      "phase": "prefill",
+      "layer": "12",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1475.4679999999998,
+      "activity_union_us": 1475.4658203125
+    },
+    {
+      "phase": "prefill",
+      "layer": "13",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 990.889,
+      "activity_union_us": 990.888671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "13",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2499.0940000000005,
+      "activity_union_us": 2499.09375
+    },
+    {
+      "phase": "prefill",
+      "layer": "13",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5924.789,
+      "activity_union_us": 5924.7900390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "13",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 633.958,
+      "activity_union_us": 633.9580078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "13",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1241.964,
+      "activity_union_us": 1241.962890625
+    },
+    {
+      "phase": "prefill",
+      "layer": "14",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 989.609,
+      "activity_union_us": 989.609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "14",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2556.5350000000003,
+      "activity_union_us": 2556.537109375
+    },
+    {
+      "phase": "prefill",
+      "layer": "14",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5969.429,
+      "activity_union_us": 5969.4287109375
+    },
+    {
+      "phase": "prefill",
+      "layer": "14",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 640.997,
+      "activity_union_us": 640.9970703125
+    },
+    {
+      "phase": "prefill",
+      "layer": "14",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1246.9879999999998,
+      "activity_union_us": 1246.9892578125
+    },
+    {
+      "phase": "prefill",
+      "layer": "15",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 962.153,
+      "activity_union_us": 962.1533203125
+    },
+    {
+      "phase": "prefill",
+      "layer": "15",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2475.4429999999998,
+      "activity_union_us": 2475.4453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "15",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5763.6669999999995,
+      "activity_union_us": 5763.6669921875
+    },
+    {
+      "phase": "prefill",
+      "layer": "15",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 615.942,
+      "activity_union_us": 615.9423828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "15",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1231.435,
+      "activity_union_us": 1231.4375
+    },
+    {
+      "phase": "prefill",
+      "layer": "16",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 959.24,
+      "activity_union_us": 959.240234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "16",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2477.5589999999993,
+      "activity_union_us": 2477.5556640625
+    },
+    {
+      "phase": "prefill",
+      "layer": "16",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5762.356,
+      "activity_union_us": 5762.357421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "16",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 615.27,
+      "activity_union_us": 615.26953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "16",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1231.114,
+      "activity_union_us": 1231.1123046875
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 951.145,
+      "activity_union_us": 951.14453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2473.4610000000002,
+      "activity_union_us": 2473.4599609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5767.924,
+      "activity_union_us": 5767.923828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 29,
+      "duration_sum_us": 75.93700000000001,
+      "activity_union_us": 75.9375
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 616.87,
+      "activity_union_us": 616.8701171875
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 40,
+      "duration_sum_us": 1340.203,
+      "activity_union_us": 1340.2041015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "family": "predictor",
+      "device": "0",
+      "count": 3,
+      "duration_sum_us": 143.137,
+      "activity_union_us": 143.13671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "18",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 878.152,
+      "activity_union_us": 878.15234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "18",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2325.7169999999996,
+      "activity_union_us": 2325.716796875
+    },
+    {
+      "phase": "prefill",
+      "layer": "18",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5415.696999999999,
+      "activity_union_us": 5415.697265625
+    },
+    {
+      "phase": "prefill",
+      "layer": "18",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 573.061,
+      "activity_union_us": 573.060546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "18",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1203.4019999999998,
+      "activity_union_us": 1203.4033203125
+    },
+    {
+      "phase": "prefill",
+      "layer": "19",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 852.392,
+      "activity_union_us": 852.3916015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "19",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2327.7969999999996,
+      "activity_union_us": 2327.796875
+    },
+    {
+      "phase": "prefill",
+      "layer": "19",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5461.968999999999,
+      "activity_union_us": 5461.96875
+    },
+    {
+      "phase": "prefill",
+      "layer": "19",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 573.253,
+      "activity_union_us": 573.2529296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "19",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1202.603,
+      "activity_union_us": 1202.6044921875
+    },
+    {
+      "phase": "prefill",
+      "layer": "2",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1453.005,
+      "activity_union_us": 1453.0048828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "2",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3554.687,
+      "activity_union_us": 3554.6865234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "2",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8662.317,
+      "activity_union_us": 8662.31640625
+    },
+    {
+      "phase": "prefill",
+      "layer": "2",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 938.312,
+      "activity_union_us": 938.3115234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "2",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1478.318,
+      "activity_union_us": 1478.318359375
+    },
+    {
+      "phase": "prefill",
+      "layer": "20",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 901.672,
+      "activity_union_us": 901.671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "20",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2380.6290000000004,
+      "activity_union_us": 2380.630859375
+    },
+    {
+      "phase": "prefill",
+      "layer": "20",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5542.897,
+      "activity_union_us": 5542.896484375
+    },
+    {
+      "phase": "prefill",
+      "layer": "20",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 588.165,
+      "activity_union_us": 588.1650390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "20",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1211.723,
+      "activity_union_us": 1211.7255859375
+    },
+    {
+      "phase": "prefill",
+      "layer": "21",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 891.88,
+      "activity_union_us": 891.8798828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "21",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2382.741,
+      "activity_union_us": 2382.73828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "21",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5607.761999999999,
+      "activity_union_us": 5607.7626953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "21",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 588.357,
+      "activity_union_us": 588.357421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "21",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1213.2600000000002,
+      "activity_union_us": 1213.26171875
+    },
+    {
+      "phase": "prefill",
+      "layer": "22",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 929.609,
+      "activity_union_us": 929.609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "22",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2447.0619999999994,
+      "activity_union_us": 2447.0625
+    },
+    {
+      "phase": "prefill",
+      "layer": "22",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5683.857,
+      "activity_union_us": 5683.857421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "22",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 606.821,
+      "activity_union_us": 606.8212890625
+    },
+    {
+      "phase": "prefill",
+      "layer": "22",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1228.8120000000001,
+      "activity_union_us": 1228.8134765625
+    },
+    {
+      "phase": "prefill",
+      "layer": "23",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 961.032,
+      "activity_union_us": 961.0322265625
+    },
+    {
+      "phase": "prefill",
+      "layer": "23",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2446.3579999999997,
+      "activity_union_us": 2446.3583984375
+    },
+    {
+      "phase": "prefill",
+      "layer": "23",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5787.763,
+      "activity_union_us": 5787.763671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "23",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 607.686,
+      "activity_union_us": 607.685546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "23",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1230.06,
+      "activity_union_us": 1230.060546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "24",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 980.169,
+      "activity_union_us": 980.1689453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "24",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2499.35,
+      "activity_union_us": 2499.3505859375
+    },
+    {
+      "phase": "prefill",
+      "layer": "24",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5826.8679999999995,
+      "activity_union_us": 5826.8671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "24",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 622.95,
+      "activity_union_us": 622.9501953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "24",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1236.5549999999998,
+      "activity_union_us": 1236.5537109375
+    },
+    {
+      "phase": "prefill",
+      "layer": "25",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 989.737,
+      "activity_union_us": 989.7373046875
+    },
+    {
+      "phase": "prefill",
+      "layer": "25",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2499.0940000000005,
+      "activity_union_us": 2499.0927734375
+    },
+    {
+      "phase": "prefill",
+      "layer": "25",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5851.476000000001,
+      "activity_union_us": 5851.4765625
+    },
+    {
+      "phase": "prefill",
+      "layer": "25",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 625.574,
+      "activity_union_us": 625.57421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "25",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1238.4740000000002,
+      "activity_union_us": 1238.4755859375
+    },
+    {
+      "phase": "prefill",
+      "layer": "26",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 961.704,
+      "activity_union_us": 961.7041015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "26",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2513.08,
+      "activity_union_us": 2513.080078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "26",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5856.948,
+      "activity_union_us": 5856.9482421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "26",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 627.078,
+      "activity_union_us": 627.078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "26",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1238.2509999999997,
+      "activity_union_us": 1238.25390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "27",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 957.481,
+      "activity_union_us": 957.4814453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "27",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2518.2619999999993,
+      "activity_union_us": 2518.2626953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "27",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5853.396000000001,
+      "activity_union_us": 5853.3974609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "27",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 626.213,
+      "activity_union_us": 626.212890625
+    },
+    {
+      "phase": "prefill",
+      "layer": "27",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1238.3149999999998,
+      "activity_union_us": 1238.314453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "28",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 978.793,
+      "activity_union_us": 978.79296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "28",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2517.942,
+      "activity_union_us": 2517.9423828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "28",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5843.156000000001,
+      "activity_union_us": 5843.15625
+    },
+    {
+      "phase": "prefill",
+      "layer": "28",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 626.694,
+      "activity_union_us": 626.6943359375
+    },
+    {
+      "phase": "prefill",
+      "layer": "28",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1241.2599999999998,
+      "activity_union_us": 1241.259765625
+    },
+    {
+      "phase": "prefill",
+      "layer": "29",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 965.0,
+      "activity_union_us": 965.0
+    },
+    {
+      "phase": "prefill",
+      "layer": "29",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2487.478,
+      "activity_union_us": 2487.4775390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "29",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5783.348,
+      "activity_union_us": 5783.34765625
+    },
+    {
+      "phase": "prefill",
+      "layer": "29",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 618.918,
+      "activity_union_us": 618.91796875
+    },
+    {
+      "phase": "prefill",
+      "layer": "29",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1233.386,
+      "activity_union_us": 1233.38671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "3",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1450.061,
+      "activity_union_us": 1450.060546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "3",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3548.735999999999,
+      "activity_union_us": 3548.736328125
+    },
+    {
+      "phase": "prefill",
+      "layer": "3",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8658.253,
+      "activity_union_us": 8658.2529296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "3",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 937.704,
+      "activity_union_us": 937.7041015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "3",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1477.5179999999998,
+      "activity_union_us": 1477.5185546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "30",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 974.664,
+      "activity_union_us": 974.6640625
+    },
+    {
+      "phase": "prefill",
+      "layer": "30",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2487.9269999999997,
+      "activity_union_us": 2487.9248046875
+    },
+    {
+      "phase": "prefill",
+      "layer": "30",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5782.291,
+      "activity_union_us": 5782.291015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "30",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 619.366,
+      "activity_union_us": 619.3662109375
+    },
+    {
+      "phase": "prefill",
+      "layer": "30",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1237.932,
+      "activity_union_us": 1237.931640625
+    },
+    {
+      "phase": "prefill",
+      "layer": "31",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 984.169,
+      "activity_union_us": 984.1689453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "31",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2488.469000000001,
+      "activity_union_us": 2488.4697265625
+    },
+    {
+      "phase": "prefill",
+      "layer": "31",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5779.795,
+      "activity_union_us": 5779.794921875
+    },
+    {
+      "phase": "prefill",
+      "layer": "31",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 618.15,
+      "activity_union_us": 618.150390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "31",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1236.427,
+      "activity_union_us": 1236.42578125
+    },
+    {
+      "phase": "prefill",
+      "layer": "32",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 944.584,
+      "activity_union_us": 944.583984375
+    },
+    {
+      "phase": "prefill",
+      "layer": "32",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2485.751,
+      "activity_union_us": 2485.7509765625
+    },
+    {
+      "phase": "prefill",
+      "layer": "32",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5827.0599999999995,
+      "activity_union_us": 5827.060546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "32",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 618.246,
+      "activity_union_us": 618.24609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "32",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1235.8190000000002,
+      "activity_union_us": 1235.81640625
+    },
+    {
+      "phase": "prefill",
+      "layer": "33",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 990.377,
+      "activity_union_us": 990.376953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "33",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2516.567,
+      "activity_union_us": 2516.568359375
+    },
+    {
+      "phase": "prefill",
+      "layer": "33",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5849.076,
+      "activity_union_us": 5849.0751953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "33",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 625.669,
+      "activity_union_us": 625.6689453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "33",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1237.482,
+      "activity_union_us": 1237.482421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "34",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 964.2,
+      "activity_union_us": 964.2001953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "34",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2515.5750000000003,
+      "activity_union_us": 2515.57421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "34",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5921.717,
+      "activity_union_us": 5921.7177734375
+    },
+    {
+      "phase": "prefill",
+      "layer": "34",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 632.454,
+      "activity_union_us": 632.4541015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "34",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1245.163,
+      "activity_union_us": 1245.1611328125
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 985.705,
+      "activity_union_us": 985.705078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 2540.279,
+      "activity_union_us": 2540.2822265625
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 5714.898,
+      "activity_union_us": 5714.8974609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 29,
+      "duration_sum_us": 54.56000000000001,
+      "activity_union_us": 54.5595703125
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 634.726,
+      "activity_union_us": 634.7255859375
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 40,
+      "duration_sum_us": 1307.1810000000005,
+      "activity_union_us": 1307.1796875
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "family": "predictor",
+      "device": "0",
+      "count": 3,
+      "duration_sum_us": 147.48899999999998,
+      "activity_union_us": 147.4892578125
+    },
+    {
+      "phase": "prefill",
+      "layer": "4",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1470.541,
+      "activity_union_us": 1470.541015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "4",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3555.998,
+      "activity_union_us": 3556.0009765625
+    },
+    {
+      "phase": "prefill",
+      "layer": "4",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8657.357,
+      "activity_union_us": 8657.357421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "4",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 939.497,
+      "activity_union_us": 939.4970703125
+    },
+    {
+      "phase": "prefill",
+      "layer": "4",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1476.749,
+      "activity_union_us": 1476.7490234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "5",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1515.277,
+      "activity_union_us": 1515.27734375
+    },
+    {
+      "phase": "prefill",
+      "layer": "5",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3554.2090000000003,
+      "activity_union_us": 3554.2099609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "5",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8657.708999999999,
+      "activity_union_us": 8657.708984375
+    },
+    {
+      "phase": "prefill",
+      "layer": "5",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 938.536,
+      "activity_union_us": 938.5361328125
+    },
+    {
+      "phase": "prefill",
+      "layer": "5",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1477.038,
+      "activity_union_us": 1477.0380859375
+    },
+    {
+      "phase": "prefill",
+      "layer": "6",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1497.901,
+      "activity_union_us": 1497.9013671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "6",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3555.8079999999995,
+      "activity_union_us": 3555.80859375
+    },
+    {
+      "phase": "prefill",
+      "layer": "6",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8659.276999999998,
+      "activity_union_us": 8659.2763671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "6",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 939.017,
+      "activity_union_us": 939.0166015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "6",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1478.477,
+      "activity_union_us": 1478.478515625
+    },
+    {
+      "phase": "prefill",
+      "layer": "7",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1415.596,
+      "activity_union_us": 1415.595703125
+    },
+    {
+      "phase": "prefill",
+      "layer": "7",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3557.3759999999993,
+      "activity_union_us": 3557.376953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "7",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8657.773000000001,
+      "activity_union_us": 8657.7734375
+    },
+    {
+      "phase": "prefill",
+      "layer": "7",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 939.625,
+      "activity_union_us": 939.625
+    },
+    {
+      "phase": "prefill",
+      "layer": "7",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1477.4859999999999,
+      "activity_union_us": 1477.482421875
+    },
+    {
+      "phase": "prefill",
+      "layer": "8",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1468.205,
+      "activity_union_us": 1468.205078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "8",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3555.7760000000007,
+      "activity_union_us": 3555.7744140625
+    },
+    {
+      "phase": "prefill",
+      "layer": "8",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8658.413,
+      "activity_union_us": 8658.412109375
+    },
+    {
+      "phase": "prefill",
+      "layer": "8",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 939.176,
+      "activity_union_us": 939.17578125
+    },
+    {
+      "phase": "prefill",
+      "layer": "8",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1477.7410000000002,
+      "activity_union_us": 1477.740234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "9",
+      "family": "attention_kernel",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1436.397,
+      "activity_union_us": 1436.3974609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "9",
+      "family": "attention_module_other",
+      "device": "0",
+      "count": 31,
+      "duration_sum_us": 3551.647000000001,
+      "activity_union_us": 3551.6484375
+    },
+    {
+      "phase": "prefill",
+      "layer": "9",
+      "family": "ffn",
+      "device": "0",
+      "count": 5,
+      "duration_sum_us": 8658.060000000001,
+      "activity_union_us": 8658.060546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "9",
+      "family": "o_proj",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 937.928,
+      "activity_union_us": 937.927734375
+    },
+    {
+      "phase": "prefill",
+      "layer": "9",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 18,
+      "duration_sum_us": 1479.5659999999998,
+      "activity_union_us": 1479.5654296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "None",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 6.016,
+      "activity_union_us": 6.015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "None",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 20,
+      "duration_sum_us": 1527.246,
+      "activity_union_us": 1527.2451171875
+    },
+    {
+      "phase": "setup",
+      "layer": "None",
+      "family": "gpu_memcpy",
+      "device": "0",
+      "count": 12,
+      "duration_sum_us": 1346.732,
+      "activity_union_us": 1346.732421875
+    },
+    {
+      "phase": "setup",
+      "layer": "None",
+      "family": "other_model_or_setup",
+      "device": "0",
+      "count": 3,
+      "duration_sum_us": 9.728,
+      "activity_union_us": 9.728515625
+    }
+  ],
+  "attention_kernel_detail": [
+    {
+      "phase": "decode",
+      "layer": "0",
+      "part": "combine",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 2248.1790000000024,
+      "activity_union_us": 2248.16796875
+    },
+    {
+      "phase": "decode",
+      "layer": "0",
+      "part": "main",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 2697.9779999999987,
+      "activity_union_us": 2697.958984375
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3030.838,
+      "activity_union_us": 3030.8330078125
+    },
+    {
+      "phase": "decode",
+      "layer": "1",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5962.712999999997,
+      "activity_union_us": 5962.7109375
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3036.961999999998,
+      "activity_union_us": 3036.962890625
+    },
+    {
+      "phase": "decode",
+      "layer": "10",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5965.327000000002,
+      "activity_union_us": 5965.314453125
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3028.728999999999,
+      "activity_union_us": 3028.7294921875
+    },
+    {
+      "phase": "decode",
+      "layer": "11",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5964.406999999998,
+      "activity_union_us": 5964.3984375
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3037.465999999999,
+      "activity_union_us": 3037.4580078125
+    },
+    {
+      "phase": "decode",
+      "layer": "12",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5967.6770000000015,
+      "activity_union_us": 5967.673828125
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3028.180999999998,
+      "activity_union_us": 3028.1806640625
+    },
+    {
+      "phase": "decode",
+      "layer": "13",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5966.003999999998,
+      "activity_union_us": 5966.0009765625
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3035.2339999999954,
+      "activity_union_us": 3035.23046875
+    },
+    {
+      "phase": "decode",
+      "layer": "14",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5966.548999999999,
+      "activity_union_us": 5966.544921875
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3027.924999999999,
+      "activity_union_us": 3027.9228515625
+    },
+    {
+      "phase": "decode",
+      "layer": "15",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5965.684000000001,
+      "activity_union_us": 5965.677734375
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3038.715,
+      "activity_union_us": 3038.712890625
+    },
+    {
+      "phase": "decode",
+      "layer": "16",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5966.305000000001,
+      "activity_union_us": 5966.2958984375
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "part": "combine",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 2565.938999999998,
+      "activity_union_us": 2565.9404296875
+    },
+    {
+      "phase": "decode",
+      "layer": "17",
+      "part": "main",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 4350.022000000004,
+      "activity_union_us": 4350.0302734375
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3033.1089999999986,
+      "activity_union_us": 3033.1083984375
+    },
+    {
+      "phase": "decode",
+      "layer": "18",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5966.134000000004,
+      "activity_union_us": 5966.125
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3032.2229999999995,
+      "activity_union_us": 3032.216796875
+    },
+    {
+      "phase": "decode",
+      "layer": "19",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5964.345999999999,
+      "activity_union_us": 5964.3388671875
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3034.2309999999984,
+      "activity_union_us": 3034.2294921875
+    },
+    {
+      "phase": "decode",
+      "layer": "2",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5963.031,
+      "activity_union_us": 5963.03125
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3034.0039999999976,
+      "activity_union_us": 3034.00390625
+    },
+    {
+      "phase": "decode",
+      "layer": "20",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5963.6209999999965,
+      "activity_union_us": 5963.6181640625
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3030.5869999999995,
+      "activity_union_us": 3030.5869140625
+    },
+    {
+      "phase": "decode",
+      "layer": "21",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5965.392000000003,
+      "activity_union_us": 5965.3818359375
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3038.740999999999,
+      "activity_union_us": 3038.7373046875
+    },
+    {
+      "phase": "decode",
+      "layer": "22",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5965.751000000001,
+      "activity_union_us": 5965.74609375
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3030.773999999998,
+      "activity_union_us": 3030.763671875
+    },
+    {
+      "phase": "decode",
+      "layer": "23",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5967.989000000003,
+      "activity_union_us": 5967.9775390625
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3031.4819999999995,
+      "activity_union_us": 3031.47265625
+    },
+    {
+      "phase": "decode",
+      "layer": "24",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5970.614000000003,
+      "activity_union_us": 5970.603515625
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3034.457999999998,
+      "activity_union_us": 3034.451171875
+    },
+    {
+      "phase": "decode",
+      "layer": "25",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5972.890999999994,
+      "activity_union_us": 5972.88671875
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3030.8579999999974,
+      "activity_union_us": 3030.8525390625
+    },
+    {
+      "phase": "decode",
+      "layer": "26",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5969.591000000004,
+      "activity_union_us": 5969.5869140625
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3025.4879999999966,
+      "activity_union_us": 3025.48828125
+    },
+    {
+      "phase": "decode",
+      "layer": "27",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5970.068000000002,
+      "activity_union_us": 5970.060546875
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3031.5729999999994,
+      "activity_union_us": 3031.572265625
+    },
+    {
+      "phase": "decode",
+      "layer": "28",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5972.634999999999,
+      "activity_union_us": 5972.62890625
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3036.605999999996,
+      "activity_union_us": 3036.603515625
+    },
+    {
+      "phase": "decode",
+      "layer": "29",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5978.044000000001,
+      "activity_union_us": 5978.0341796875
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3028.9249999999984,
+      "activity_union_us": 3028.9228515625
+    },
+    {
+      "phase": "decode",
+      "layer": "3",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5964.796000000005,
+      "activity_union_us": 5964.7890625
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3031.325999999998,
+      "activity_union_us": 3031.3193359375
+    },
+    {
+      "phase": "decode",
+      "layer": "30",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5979.5729999999985,
+      "activity_union_us": 5979.5615234375
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3034.275999999999,
+      "activity_union_us": 3034.2666015625
+    },
+    {
+      "phase": "decode",
+      "layer": "31",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5975.180999999999,
+      "activity_union_us": 5975.1767578125
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3037.2119999999995,
+      "activity_union_us": 3037.2099609375
+    },
+    {
+      "phase": "decode",
+      "layer": "32",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5971.8820000000005,
+      "activity_union_us": 5971.87890625
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3033.583999999999,
+      "activity_union_us": 3033.5859375
+    },
+    {
+      "phase": "decode",
+      "layer": "33",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5973.560999999997,
+      "activity_union_us": 5973.5615234375
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3037.2369999999996,
+      "activity_union_us": 3037.2294921875
+    },
+    {
+      "phase": "decode",
+      "layer": "34",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5977.422000000001,
+      "activity_union_us": 5977.416015625
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "part": "combine",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 1833.1320000000003,
+      "activity_union_us": 1833.1572265625
+    },
+    {
+      "phase": "decode",
+      "layer": "35",
+      "part": "main",
+      "device": "0",
+      "count": 260,
+      "duration_sum_us": 2539.286,
+      "activity_union_us": 2539.28125
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3033.462999999999,
+      "activity_union_us": 3033.47265625
+    },
+    {
+      "phase": "decode",
+      "layer": "4",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5965.6219999999985,
+      "activity_union_us": 5965.615234375
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3029.2799999999993,
+      "activity_union_us": 3029.2685546875
+    },
+    {
+      "phase": "decode",
+      "layer": "5",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5967.917999999998,
+      "activity_union_us": 5967.916015625
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3033.5959999999973,
+      "activity_union_us": 3033.5947265625
+    },
+    {
+      "phase": "decode",
+      "layer": "6",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5961.684,
+      "activity_union_us": 5961.6748046875
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3024.8239999999987,
+      "activity_union_us": 3024.8212890625
+    },
+    {
+      "phase": "decode",
+      "layer": "7",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5967.828000000005,
+      "activity_union_us": 5967.8154296875
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3035.192,
+      "activity_union_us": 3035.1953125
+    },
+    {
+      "phase": "decode",
+      "layer": "8",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5964.780000000001,
+      "activity_union_us": 5964.76953125
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "part": "combine",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 3025.8450000000003,
+      "activity_union_us": 3025.837890625
+    },
+    {
+      "phase": "decode",
+      "layer": "9",
+      "part": "main",
+      "device": "0",
+      "count": 257,
+      "duration_sum_us": 5965.748999999996,
+      "activity_union_us": 5965.740234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "0",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1453.293,
+      "activity_union_us": 1453.29296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "1",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1460.973,
+      "activity_union_us": 1460.97265625
+    },
+    {
+      "phase": "prefill",
+      "layer": "10",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1417.165,
+      "activity_union_us": 1417.1650390625
+    },
+    {
+      "phase": "prefill",
+      "layer": "11",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1449.837,
+      "activity_union_us": 1449.8369140625
+    },
+    {
+      "phase": "prefill",
+      "layer": "12",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1455.469,
+      "activity_union_us": 1455.46875
+    },
+    {
+      "phase": "prefill",
+      "layer": "13",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 990.889,
+      "activity_union_us": 990.888671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "14",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 989.609,
+      "activity_union_us": 989.609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "15",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 962.153,
+      "activity_union_us": 962.1533203125
+    },
+    {
+      "phase": "prefill",
+      "layer": "16",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 959.24,
+      "activity_union_us": 959.240234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "17",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 951.145,
+      "activity_union_us": 951.14453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "18",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 878.152,
+      "activity_union_us": 878.15234375
+    },
+    {
+      "phase": "prefill",
+      "layer": "19",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 852.392,
+      "activity_union_us": 852.3916015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "2",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1453.005,
+      "activity_union_us": 1453.0048828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "20",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 901.672,
+      "activity_union_us": 901.671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "21",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 891.88,
+      "activity_union_us": 891.8798828125
+    },
+    {
+      "phase": "prefill",
+      "layer": "22",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 929.609,
+      "activity_union_us": 929.609375
+    },
+    {
+      "phase": "prefill",
+      "layer": "23",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 961.032,
+      "activity_union_us": 961.0322265625
+    },
+    {
+      "phase": "prefill",
+      "layer": "24",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 980.169,
+      "activity_union_us": 980.1689453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "25",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 989.737,
+      "activity_union_us": 989.7373046875
+    },
+    {
+      "phase": "prefill",
+      "layer": "26",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 961.704,
+      "activity_union_us": 961.7041015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "27",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 957.481,
+      "activity_union_us": 957.4814453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "28",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 978.793,
+      "activity_union_us": 978.79296875
+    },
+    {
+      "phase": "prefill",
+      "layer": "29",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 965.0,
+      "activity_union_us": 965.0
+    },
+    {
+      "phase": "prefill",
+      "layer": "3",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1450.061,
+      "activity_union_us": 1450.060546875
+    },
+    {
+      "phase": "prefill",
+      "layer": "30",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 974.664,
+      "activity_union_us": 974.6640625
+    },
+    {
+      "phase": "prefill",
+      "layer": "31",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 984.169,
+      "activity_union_us": 984.1689453125
+    },
+    {
+      "phase": "prefill",
+      "layer": "32",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 944.584,
+      "activity_union_us": 944.583984375
+    },
+    {
+      "phase": "prefill",
+      "layer": "33",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 990.377,
+      "activity_union_us": 990.376953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "34",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 964.2,
+      "activity_union_us": 964.2001953125
+    },
+    {
+      "phase": "prefill",
+      "layer": "35",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 985.705,
+      "activity_union_us": 985.705078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "4",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1470.541,
+      "activity_union_us": 1470.541015625
+    },
+    {
+      "phase": "prefill",
+      "layer": "5",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1515.277,
+      "activity_union_us": 1515.27734375
+    },
+    {
+      "phase": "prefill",
+      "layer": "6",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1497.901,
+      "activity_union_us": 1497.9013671875
+    },
+    {
+      "phase": "prefill",
+      "layer": "7",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1415.596,
+      "activity_union_us": 1415.595703125
+    },
+    {
+      "phase": "prefill",
+      "layer": "8",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1468.205,
+      "activity_union_us": 1468.205078125
+    },
+    {
+      "phase": "prefill",
+      "layer": "9",
+      "part": "main",
+      "device": "0",
+      "count": 1,
+      "duration_sum_us": 1436.397,
+      "activity_union_us": 1436.3974609375
+    }
+  ],
+  "top_kernels": [
+    {
+      "name": "ampere_bf16_s16816gemm_bf16_128x64_ldg8_f2f_stages_32x6_tn",
+      "count": 18504,
+      "duration_sum_us": 1531742.4450000005
+    },
+    {
+      "name": "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x6_tn",
+      "count": 27756,
+      "duration_sum_us": 1442673.435999992
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+      "count": 55801,
+      "duration_sum_us": 300886.684000028
+    },
+    {
+      "name": "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __nv_bfloat16, __nv_bfloat16, __nv_bfloat16, float, false, true, true, false, 7, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<__nv_bfloat16>, float>)",
+      "count": 19275,
+      "duration_sum_us": 253286.84600000017
+    },
+    {
+      "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy_vectorized<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 3, 128, 1, 16, 8>(char*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 128, 1>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+      "count": 16962,
+      "duration_sum_us": 252297.14000000115
+    },
+    {
+      "name": "void at::native::unrolled_elementwise_kernel<at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, 4, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1> >(int, at::native::direct_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda()#3}::operator()() const::{lambda()#7}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>, TrivialOffsetCalculator<1, unsigned int>, TrivialOffsetCalculator<1, unsigned int>, at::native::memory::LoadWithCast<1>, at::native::memory::StoreWithCast<1>)",
+      "count": 37668,
+      "duration_sum_us": 237125.68200000058
+    },
+    {
+      "name": "ampere_bf16_s16816gemm_bf16_128x256_ldg8_f2f_stages_64x3_tn",
+      "count": 216,
+      "duration_sum_us": 228880.18100000004
+    },
+    {
+      "name": "ampere_bf16_s16816gemm_bf16_64x64_sliced1x2_ldg8_f2f_stages_64x5_tn",
+      "count": 258,
+      "duration_sum_us": 221095.45199999987
+    },
+    {
+      "name": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4> >(at::native::ReduceOp<float, at::native::MeanOps<float, float, float, float>, unsigned int, float, 4, 4>)",
+      "count": 37410,
+      "duration_sum_us": 218640.7400000057
+    },
+    {
+      "name": "void pytorch_flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(pytorch_flash::Flash_fwd_params)",
+      "count": 8481,
+      "duration_sum_us": 196950.76899999822
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 2, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > >(at::TensorIteratorBase&, at::native::BinaryFunctor<float, float, float, at::native::binary_internal::MulFunctor<float> > const&)::{lambda(int)#1})",
+      "count": 37410,
+      "duration_sum_us": 169345.84299997883
+    },
+    {
+      "name": "void at::native::(anonymous namespace)::CatArrayBatchedCopy<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 4, 64, 64>(at::native::(anonymous namespace)::OpaqueType<2u>*, at::native::(anonymous namespace)::CatArrInputTensorMetadata<at::native::(anonymous namespace)::OpaqueType<2u>, unsigned int, 64, 64>, at::native::(anonymous namespace)::TensorSizeStride<unsigned int, 4u>, int, unsigned int)",
+      "count": 18648,
+      "duration_sum_us": 140696.66999999862
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul> >(int, at::native::CUDAFunctor_add<c10::BFloat16>, std::array<char*, 3ul>)",
+      "count": 37080,
+      "duration_sum_us": 116018.18699999744
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::pow_tensor_scalar_kernel_impl<float, float>(at::TensorIteratorBase&, float)::{lambda(float)#1}, std::array<char*, 2ul>)",
+      "count": 37410,
+      "duration_sum_us": 115606.78099999316
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::bfloat16_copy_kernel_cuda(at::TensorIteratorBase&)::{lambda(float)#1}, std::array<char*, 2ul>)",
+      "count": 37926,
+      "duration_sum_us": 111984.63699999754
+    },
+    {
+      "name": "void pytorch_flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 5, true>(pytorch_flash::Flash_fwd_params)",
+      "count": 8481,
+      "duration_sum_us": 100072.94399999971
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul> >(int, at::native::BinaryFunctor<c10::BFloat16, c10::BFloat16, c10::BFloat16, at::native::binary_internal::MulFunctor<float> >, std::array<char*, 3ul>)",
+      "count": 28049,
+      "duration_sum_us": 99463.10100000458
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul> >(int, at::native::rsqrt_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#2}::operator()() const::{lambda(float)#1}, std::array<char*, 2ul>)",
+      "count": 37410,
+      "duration_sum_us": 97789.86200001973
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul> >(int, at::native::CUDAFunctorOnSelf_add<float>, std::array<char*, 2ul>)",
+      "count": 37410,
+      "duration_sum_us": 88545.82999999967
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#9}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#9}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#9}::operator()() const::{lambda(c10::BFloat16)#1}>(at::TensorIteratorBase&, at::native::neg_kernel_cuda(at::TensorIteratorBase&)::{lambda()#2}::operator()() const::{lambda()#9}::operator()() const::{lambda(c10::BFloat16)#1} const&)::{lambda(int)#1})",
+      "count": 18576,
+      "duration_sum_us": 87258.6609999981
+    },
+    {
+      "name": "ampere_bf16_s16816gemm_bf16_256x128_ldg8_f2f_stages_64x3_tn",
+      "count": 36,
+      "duration_sum_us": 74800.885
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::(anonymous namespace)::silu_kernel(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul> >(int, at::native::(anonymous namespace)::silu_kernel(at::TensorIteratorBase&)::{lambda()#1}::operator()() const::{lambda()#6}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>)",
+      "count": 9288,
+      "duration_sum_us": 42901.589000002896
+    },
+    {
+      "name": "void pytorch_flash::flash_fwd_kernel<Flash_fwd_kernel_traits<128, 128, 64, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 128, 64, 4, cutlass::bfloat16_t> >, false, true, false, false, true, true, false, false>(pytorch_flash::Flash_fwd_params)",
+      "count": 36,
+      "duration_sum_us": 40888.07600000001
+    },
+    {
+      "name": "void flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(flash::Flash_fwd_params)",
+      "count": 780,
+      "duration_sum_us": 9587.286000000015
+    },
+    {
+      "name": "void at::native::elementwise_kernel<128, 4, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<c10::BFloat16> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<c10::BFloat16> const&)::{lambda(int)#1}>(int, at::native::gpu_kernel_impl_nocast<at::native::CUDAFunctor_add<c10::BFloat16> >(at::TensorIteratorBase&, at::native::CUDAFunctor_add<c10::BFloat16> const&)::{lambda(int)#1})",
+      "count": 72,
+      "duration_sum_us": 5330.477000000002
+    },
+    {
+      "name": "void flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 4, true>(flash::Flash_fwd_params)",
+      "count": 520,
+      "duration_sum_us": 4814.117999999992
+    },
+    {
+      "name": "void at::native::reduce_kernel<512, 1, at::native::ReduceOp<c10::BFloat16, at::native::ArgMaxOps<float>, unsigned int, long, 4, 4> >(at::native::ReduceOp<c10::BFloat16, at::native::ArgMaxOps<float>, unsigned int, long, 4, 4>)",
+      "count": 257,
+      "duration_sum_us": 4099.613999999998
+    },
+    {
+      "name": "std::enable_if<!(false), void>::type internal::gemvx::kernel<int, int, __nv_bfloat16, float, float, float, false, true, true, false, 5, false, cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<float const>, cublasGemvTensorStridedBatched<float>, float> >(cublasGemvParamsEx<int, cublasGemvTensorStridedBatched<__nv_bfloat16 const>, cublasGemvTensorStridedBatched<float const>, cublasGemvTensorStridedBatched<float>, float>)",
+      "count": 771,
+      "duration_sum_us": 3315.1140000000064
+    },
+    {
+      "name": "_fill_current",
+      "count": 780,
+      "duration_sum_us": 2740.4039999999927
+    },
+    {
+      "name": "void at::native::vectorized_elementwise_kernel<4, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#4}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul> >(int, at::native::GeluCUDAKernelImpl(at::TensorIteratorBase&, at::native::GeluType)::{lambda()#2}::operator()() const::{lambda()#4}::operator()() const::{lambda(c10::BFloat16)#1}, std::array<char*, 2ul>)",
+      "count": 774,
+      "duration_sum_us": 2580.8839999999923
+    }
+  ],
+  "warning_scope": "Captured work only; sums/unions do not establish ordinary critical-path costs or complete coverage"
+}

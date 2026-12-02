@@ -1,0 +1,95 @@
+{
+  "receipt": {
+    "status": "LAUNCHED_UNVERIFIED",
+    "server": "algorithm_new",
+    "session": "kvzap",
+    "window": "request-trace-1201-r2-gpu1",
+    "tmux_identifiers": "@149 %149 2989153",
+    "task_root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2",
+    "gpu_uuid": "GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+    "log": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/run/launch.log",
+    "retry_reason": "r1 preflight compared Torch UUID without prefix to SMI UUID with GPU- prefix; fixed formatting only; r1 preserved",
+    "scope": "Preflight and independent GPU capability before true Qwen requests; launch is not success"
+  },
+  "current_stage": "request_trace",
+  "exit_code": null,
+  "resource_conflict": null,
+  "preflight.json": {
+    "status": "PREFLIGHT_PASS",
+    "versions": {
+      "torch": "2.10.0+cu128",
+      "triton": "3.6.0",
+      "transformers": "5.0.0",
+      "flash_attn": "2.8.3.post1"
+    },
+    "python": "3.12.12 (main, Dec  9 2025, 19:02:36) [Clang 21.1.4 ]",
+    "executable": "/home/myserver/san/zsy/zsy_2/kvpress/.venv/bin/python",
+    "gpu_uuid": "GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+    "torch_gpu_uuid_raw": "1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+    "gpu_name": "NVIDIA A100-PCIE-40GB",
+    "model": "/home/myserver/san/zsy/zsy_2/Cache/HF_Cache/hub/models--Qwen--Qwen3-8B/snapshots/b968826d9c46dd6066d109eabc6255188de91218",
+    "predictor": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261116_native_r1/code/predictor",
+    "request": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261116_gather_long_r2/selected_request.jsonl",
+    "request_id": "cached_book__row000000",
+    "source_total_tokens": 57721,
+    "same_frozen_prefill_ids": true,
+    "frozen_evidence_root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261130_fixed_selection_perf_node01_r1",
+    "proofs": {
+      "full": {
+        "status": "FROZEN_GATE_VALID",
+        "jit_entries": 6
+      },
+      "fixed": {
+        "status": "FROZEN_GATE_VALID",
+        "jit_entries": 8
+      }
+    },
+    "disk_free_bytes": 6040823332864,
+    "host_available_kib": 702175940,
+    "io_pressure": "some avg10=1.09 avg60=0.25 avg300=0.44 total=57178228962\nfull avg10=1.09 avg60=0.25 avg300=0.44 total=56142569626\n",
+    "force_cudagraph_gc": false,
+    "execution_policy": {
+      "process": "independent cold process per request",
+      "request_warmup": false,
+      "first_graph": "inside request",
+      "model_loading": "outside request and separately recorded",
+      "comparison": "not combined with previous resident/preheated timing"
+    }
+  },
+  "graph_capture_gate.json": {
+    "status": "LOCAL_GRAPH_CAPABILITY_PASS",
+    "capture": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/capability_tmp/test_real_cuda_graph_trace_cap0/request_trace_capture.json",
+    "clock": {
+      "status": "Verified",
+      "method": "record_function endpoint bracket intersection",
+      "host_clock": "perf_counter_ns",
+      "trace_clock": "Kineto exported microseconds",
+      "offset_us_interval": [
+        -11492658682631.473,
+        -11492658682622.25
+      ],
+      "anchor_intersection_consistent": true,
+      "matched_spans": 10,
+      "checked_endpoint_brackets": 20,
+      "failures": [],
+      "reason": null,
+      "gpu_physical_clock_calibration": "Unknown",
+      "gpu_clock_scope": "CUPTI activity/API correlation is checked separately; no calibration precision is inferred"
+    },
+    "scope": "Small synthetic Graph only; full-model activity completeness and physical clock precision remain unverified"
+  },
+  "resource_monitor_status.json": {
+    "status": "RUNNING",
+    "monitor_pid": 2989190,
+    "gpu_uuid": "GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+    "scope": "Two-second samples and process ancestry; not proof of zero interference or Host jitter",
+    "samples": 32,
+    "last_sample_monotonic": 16768087.82823017,
+    "observed_gpu_pids": [
+      2989740
+    ]
+  },
+  "launch.log_tail": "2026-12-01T21:40:11+08:00\tgraph_capability_BEGIN\n{\"pid\": 2989740, \"start_ticks\": 1676804456, \"stage\": \"graph_capability\", \"registration\": \"REGISTERED\"}\n{\"status\": \"NO_SAMPLED_CONFLICT\", \"samples\": 19, \"scope\": \"Two-second samples and process ancestry; not proof of zero interference or Host jitter\"}\n2026-12-01T21:40:29+08:00\tgraph_capability_PASS\n{\"status\": \"NO_SAMPLED_CONFLICT\", \"samples\": 19, \"scope\": \"Two-second samples and process ancestry; not proof of zero interference or Host jitter\"}\n2026-12-01T21:40:30+08:00\tgraph_capture_gate_BEGIN\n{\"pid\": 2989984, \"start_ticks\": 1676806315, \"stage\": \"graph_capture_gate\", \"registration\": \"REGISTERED\"}\n{\"status\": \"NO_SAMPLED_CONFLICT\", \"samples\": 19, \"scope\": \"Two-second samples and process ancestry; not proof of zero interference or Host jitter\"}\n2026-12-01T21:40:30+08:00\tgraph_capture_gate_PASS\n{\"status\": \"NO_SAMPLED_CONFLICT\", \"samples\": 19, \"scope\": \"Two-second samples and process ancestry; not proof of zero interference or Host jitter\"}\n2026-12-01T21:40:31+08:00\trequest_trace_BEGIN\n{\"pid\": 2990007, \"start_ticks\": 1676806424, \"stage\": \"request_trace\", \"registration\": \"REGISTERED\"}",
+  "request_trace.log_tail": "{\"stage\": \"request_begin\", \"index\": 0, \"action\": \"check\", \"variant\": \"full\", \"mode\": \"T\"}",
+  "pane": "2989153 bash 0"
+}

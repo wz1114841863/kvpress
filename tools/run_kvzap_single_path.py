@@ -427,6 +427,7 @@ def run(args, *, resident=None):
     score_execution = getattr(args, 'score_execution', 'post')
     branched_score = score_execution != 'post'
     score_diagnostics = getattr(args, 'score_diagnostics', False)
+    trace_enabled = getattr(args, 'request_trace', False)
     selection_reference = getattr(args, 'selection_reference', None)
     if score_execution not in {'post', 'pre_serial', 'pre_aux'}:
         raise ValueError('unknown score execution mode')
@@ -440,6 +441,11 @@ def run(args, *, resident=None):
         raise ValueError('selection reference is only for score branch validate/check')
     outer_enabled = getattr(args, 'outer_diagnostics', False)
     boundary_enabled = getattr(args, 'boundary_diagnostics', False)
+    if trace_enabled and (args.action not in {'check', 'bench'} or args.path not in {'full', 'sparse'}
+            or args.selected_cache != 'backend' or score_execution != 'post'
+            or (args.path == 'sparse' and not fixed_selection)
+            or outer_enabled or boundary_enabled or score_diagnostics):
+        raise ValueError('request trace requires separate check/bench Full or fixed post Sparse/backend')
     if outer_enabled and boundary_enabled:
         raise ValueError('choose Host outer or boundary-only observation, not both')
     if (outer_enabled or boundary_enabled) and (args.action not in {'check', 'bench'} or args.steps < 2):
@@ -484,6 +490,10 @@ def run(args, *, resident=None):
         dtype='bf16', consumer='sdpa' if args.path == 'native' else 'flash_attn_with_kvcache',
         layout='native_dynamic' if args.path == 'native' else 'full_capacity_and_c_slot_reuse',
         input_supply='real_current_only', native_cache_retained=True)
+    properties = torch.cuda.get_device_properties(args.device)
+    device_identity = dict(name=properties.name,
+                           uuid=str(getattr(properties, 'uuid', 'Unknown')),
+                           logical_device=str(args.device))
     if args.selected_cache == 'backend':
         contract.update(native_cache_retained=False, selected_cache_ownership='backend_after_prefill')
     if fixed_selection:
@@ -507,7 +517,7 @@ def run(args, *, resident=None):
     initial_jit = jit_entries()
     if args.action == 'first_jit' and initial_jit:
         raise ValueError('first_jit needs an empty path-specific Triton cache')
-    if args.action in {'bench', 'profile', 'memory'}:
+    if args.action in {'bench', 'profile', 'memory'} or trace_enabled:
         if args.jit_proof is None:
             raise ValueError('measurement needs separate --jit-proof')
         jit = json.loads(args.jit_proof.read_text())
@@ -539,6 +549,9 @@ def run(args, *, resident=None):
             raise AssertionError('resident model bindings were not reset before request')
     modules = {i: model.model.layers[i].self_attn for i in args.layers}
     diagnostics = AsyncDiagnostics(args.profile_calls) if args.action == 'profile' else None
+    timeline = (load_research('sparse_kv_timeline').RequestTrace(args.output)
+                if trace_enabled else None)
+    recorder = timeline if timeline is not None else diagnostics
     pairs, adapters, frontends, handles, positions = {}, {}, {}, [], {}
     score_frontends_to_close = {}
     press, selector_posts = None, 0
@@ -558,11 +571,14 @@ def run(args, *, resident=None):
     def phase(name, function):
         t = time.perf_counter_ns()
         events[0].record(owner)
-        result = function()
+        result = (function() if timeline is None else
+                  timeline.call(None, None, 'request', name, function))
         events[1].record(owner)
         events[1].synchronize()
-        timing[name] = dict(wall_us=(time.perf_counter_ns()-t)/1000,
-                            event_us=events[0].elapsed_time(events[1])*1000)
+        end = time.perf_counter_ns()
+        timing[name] = dict(wall_us=(end-t)/1000,
+                            event_us=events[0].elapsed_time(events[1])*1000,
+                            start_perf_ns=t, end_perf_ns=end)
         return result
 
     def selected_post(module, inputs, kwargs, output):
@@ -587,9 +603,9 @@ def run(args, *, resident=None):
                 # Construct fixed selection with the same ordinary binding;
                 # profile-only wrappers are attached after its static checks.
                 pair = (SingleSparse(layer, args.context_tokens, args.capacity, validate,
-                                     None if fixed_selection else diagnostics)
+                                     None if fixed_selection else recorder)
                         if args.path == 'sparse' else SingleFull(layer, args.context_tokens, args.capacity,
-                                                               validate, diagnostics, native=args.path == 'native'))
+                                                               validate, recorder, native=args.path == 'native'))
                 pairs[layer] = pair
                 if args.path != 'native' or diagnostics:
                     adapters[layer] = producer_module.Qwen3ProducerAdapter(modules[layer], pair,
@@ -613,11 +629,11 @@ def run(args, *, resident=None):
                         handles.append(modules[layer].register_forward_pre_hook(
                             frontends[layer].forward_pre_hook, with_kwargs=True))
                     hook = frontends[layer].forward_hook if fixed_selection else press.forward_hook
-                    if fixed_selection and diagnostics is not None:
-                        hook = instrument_fixed_frontend(frontends[layer], diagnostics)
-                    elif diagnostics is not None:
+                    if fixed_selection and recorder is not None:
+                        hook = instrument_fixed_frontend(frontends[layer], recorder)
+                    elif recorder is not None:
                         def measured_generic_hook(module, inputs, kwargs, output, *, pair=pair, original_hook=hook):
-                            return diagnostics.call(pair.layer, pair.call, 'selector', 'generic_frontend_total',
+                            return recorder.call(pair.layer, pair.call, 'selector', 'generic_frontend_total',
                                                     lambda: original_hook(module, inputs, kwargs, output))
                         hook = measured_generic_hook
                     if outer is not None:
@@ -625,6 +641,8 @@ def run(args, *, resident=None):
                     handles.append(modules[layer].register_forward_hook(hook, with_kwargs=True))
                 else:
                     handles.append(modules[layer].register_forward_hook(selected_post, with_kwargs=True))
+                if timeline is not None:
+                    timeline.register_pair(layer, pair, frontends.get(layer))
         if press is not None:
             press.selection_frontends.update(frontends)
             def callback(**event):
@@ -635,12 +653,12 @@ def run(args, *, resident=None):
                 if layer in press.compression_ratios:
                     raise AssertionError('mask-free Sparse must not compute native ratio')
             press.device_callback = callback
-            if diagnostics:
+            if recorder:
                 def stage(layer, name, edge):
                     if edge == 'begin':
-                        diagnostics.begin(layer, pairs[layer].call, 'selector', name)
+                        recorder.begin(layer, pairs[layer].call, 'selector', name)
                     else:
-                        diagnostics.end()
+                        recorder.end()
                 press.stage_callback = stage
         if pairs:
             def observer(original):
@@ -662,13 +680,22 @@ def run(args, *, resident=None):
             for name, function in original_attention.items():
                 ALL_ATTENTION_FUNCTIONS[name] = observer(function)
 
-    request_start = time.perf_counter_ns()
+    trace_report = None
     try:
+        if timeline is not None:
+            timeline.start(model)
+            timeline.begin(None, None, 'request', 'request')
+        request_start = time.perf_counter_ns()
         with torch.inference_mode():
             phase('setup', setup)
             def prefill():
                 nonlocal cache_handoff
-                result = model(input_ids=ids.to(args.device), use_cache=True, logits_to_keep=1)
+                if timeline is None:
+                    result = model(input_ids=ids.to(args.device), use_cache=True, logits_to_keep=1)
+                else:
+                    timeline.call_index = 0
+                    result = timeline.call(None, 0, 'model', 'model_forward',
+                        lambda: model(input_ids=ids.to(args.device), use_cache=True, logits_to_keep=1))
                 if args.selected_cache == 'backend':
                     t = time.perf_counter_ns()
                     cache_handoff = sys.modules['sparse_kv_producer'].handoff_selected_cache(
@@ -686,10 +713,19 @@ def run(args, *, resident=None):
                 for call in range(1, args.steps+1):
                     if call == 2 and outer is not None:
                         outer.begin_decode_span()
-                    token = output.logits[:, -1].argmax(-1, keepdim=True)
-                    generated.append(token)
-                    output = model(input_ids=token, past_key_values=output.past_key_values,
-                                   use_cache=True, logits_to_keep=1)
+                    if timeline is None:
+                        token = output.logits[:, -1].argmax(-1, keepdim=True)
+                        generated.append(token)
+                        output = model(input_ids=token, past_key_values=output.past_key_values,
+                                       use_cache=True, logits_to_keep=1)
+                    else:
+                        timeline.call_index = call
+                        with timeline.scope('model_forward', call=call):
+                            with timeline.scope('token_argmax', call=call):
+                                token = output.logits[:, -1].argmax(-1, keepdim=True)
+                            generated.append(token)
+                            output = model(input_ids=token, past_key_values=output.past_key_values,
+                                           use_cache=True, logits_to_keep=1)
                     if validate:
                         generation_checks.append(bool(torch.isfinite(output.logits).all()))
                 if outer is not None:
@@ -716,7 +752,11 @@ def run(args, *, resident=None):
                 for frontend in frontends.values():
                     frontend_reports.append(frontend.report())
             phase('finish', finish)
-            request_wall_us = (time.perf_counter_ns()-request_start)/1000
+            request_end = time.perf_counter_ns()
+            request_wall_us = (request_end-request_start)/1000
+            if timeline is not None:
+                timeline.end()  # Request scope; phase fences/drain already completed.
+                timeline.stop()
             # All verification below is outside the measured/drained request.
             if fixed_selection:
                 selector_posts += sum(f.decode_posts for f in frontends.values())
@@ -765,26 +805,44 @@ def run(args, *, resident=None):
                     compare_terminal(terminal, reference_terminal, 'frozen selection')
                     del reference_terminal
                 torch.save(terminal, args.output/'terminal.pt')
+            if timeline is not None:
+                trace_report = timeline.export(request_start=request_start, request_end=request_end)
     finally:
+        request_error = sys.exc_info()[1]
         reset_start = time.perf_counter_ns()
+        cleanup_errors = []
         for handle in handles:
-            handle.remove()
-        try:
-            close_score_frontends(score_frontends_to_close)
-        finally:
             try:
-                close_adapters(adapters)
-            finally:
-                for name, function in original_attention.items():
-                    ALL_ATTENTION_FUNCTIONS[name] = function
+                handle.remove()
+            except BaseException as error:
+                cleanup_errors.append(error)
+        for closer, objects in ((close_score_frontends, score_frontends_to_close),
+                                (close_adapters, adapters)):
+            try:
+                closer(objects)
+            except BaseException as error:
+                cleanup_errors.append(error)
+        for name, function in original_attention.items():
+            ALL_ATTENTION_FUNCTIONS[name] = function
+        if timeline is not None:
+            try:
+                timeline.close(request_error or (cleanup_errors[0] if cleanup_errors else None))
+            except BaseException as error:
+                cleanup_errors.append(error)
         reset_host_us = (time.perf_counter_ns()-reset_start)/1000
+        if cleanup_errors:
+            if request_error is None:
+                raise cleanup_errors[0]
+            if hasattr(request_error, 'add_note'):
+                for error in cleanup_errors:
+                    request_error.add_note(f'Request cleanup also failed: {error}')
     if resident is not None:
         if (model_bindings(model) != resident['bindings'] or
                 dict(ALL_ATTENTION_FUNCTIONS.items()) != resident['attention']):
             raise AssertionError('resident hooks/forward/Attention registry not restored')
         resident['_request_refs'] = request_weakrefs(pairs, frontends, press, output.past_key_values)
     final_jit = jit_entries()
-    if args.action in {'bench', 'profile', 'memory'} and final_jit != initial_jit:
+    if (args.action in {'bench', 'profile', 'memory'} or trace_enabled) and final_jit != initial_jit:
         raise AssertionError('new compilation during measurement')
     summary = dict(schema=SCHEMA, status='PASS', action=args.action, contract=contract, steps=args.steps,
         token_ids=token_ids, results=results, adapters=adapter_reports, frontends=frontend_reports,
@@ -793,6 +851,9 @@ def run(args, *, resident=None):
         model_tokenizer_setup_us=model_setup_us, process_model_plus_request_us=model_setup_us+request_wall_us,
         jit_entries_before=initial_jit, jit_entries_after=final_jit, memory=memory,
         cache_handoff=cache_handoff, cache_state=cache_state,
+        device_identity=device_identity,
+        request_clock=dict(start_perf_ns=request_start, end_perf_ns=request_end),
+        request_trace=trace_report,
         outer_diagnostics=None if outer is None else outer.finish(),
         score_diagnostics=({str(layer): frontend.finish_diagnostics() for layer, frontend in frontends.items()}
                            if score_diagnostics else None),
@@ -845,6 +906,8 @@ def build_parser():
                    help='check/bench only: symmetric Host-only selection timing and continuous Decode 2..N event span')
     p.add_argument('--boundary-diagnostics', action='store_true',
                    help='check/bench only: continuous Decode events without frontend Host observation')
+    p.add_argument('--request-trace', action='store_true',
+                   help='Full/fixed post backend check/bench only: one continuous request trace; separate from O')
     for name in ('model', 'predictor', 'input-jsonl', 'output'):
         p.add_argument('--'+name, type=Path, required=True)
     p.add_argument('--request-id')

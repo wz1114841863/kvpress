@@ -1,0 +1,2565 @@
+{
+  "schema": "kvzap-capture-enqueue-review-1",
+  "runs": [
+    {
+      "run": "05_bench_full_T",
+      "event_categories": {
+        "user_annotation": 43882,
+        "cpu_op": 1860645,
+        "cpu_instant_event": 1203575,
+        "overhead": 1067,
+        "cuda_runtime": 581306,
+        "ac2g": 1136634,
+        "kernel": 536414,
+        "cuda_sync": 44,
+        "gpu_memcpy": 61,
+        "gpu_memset": 18761,
+        "cuda_driver": 48,
+        "gpu_user_annotation": 38460,
+        "null": 68,
+        "Trace": 1
+      },
+      "capture_api_records": [
+        {
+          "index": 3119686,
+          "name": "cudaStreamBeginCapture",
+          "start_us": 5276997077738.44,
+          "end_us": 5276997077742.86,
+          "pid": 3012703,
+          "tid": 3012703,
+          "args": {
+            "cbid": 315,
+            "correlation": 29962
+          }
+        },
+        {
+          "index": 3119726,
+          "name": "cudaStreamEndCapture",
+          "start_us": 5276997078866.009,
+          "end_us": 5276997078869.999,
+          "pid": 3012703,
+          "tid": 3012703,
+          "args": {
+            "cbid": 319,
+            "correlation": 30044
+          }
+        },
+        {
+          "index": 3124087,
+          "name": "cudaStreamBeginCapture",
+          "start_us": 5276997148366.835,
+          "end_us": 5276997148369.186,
+          "pid": 3012703,
+          "tid": 3012703,
+          "args": {
+            "cbid": 315,
+            "correlation": 42587
+          }
+        },
+        {
+          "index": 3124127,
+          "name": "cudaStreamEndCapture",
+          "start_us": 5276997148790.955,
+          "end_us": 5276997148792.695,
+          "pid": 3012703,
+          "tid": 3012703,
+          "args": {
+            "cbid": 319,
+            "correlation": 42669
+          }
+        },
+        {
+          "index": 3128721,
+          "name": "cudaStreamBeginCapture",
+          "start_us": 5276997183655.188,
+          "end_us": 5276997183656.988,
+          "pid": 3012703,
+          "tid": 3012703,
+          "args": {
+            "cbid": 315,
+            "correlation": 55924
+          }
+        },
+        {
+          "index": 3128761,
+          "name": "cudaStreamEndCapture",
+          "start_us": 5276997184191.108,
+          "end_us": 5276997184192.748,
+          "pid": 3012703,
+          "tid": 3012703,
+          "args": {
+            "cbid": 319,
+            "correlation": 56006
+          }
+        }
+      ],
+      "capture_intervals": 3,
+      "unmatched_capture_api_records": [],
+      "launch_api_count": 551399,
+      "unbacked_launch_count": 18,
+      "unbacked_launches": [
+        {
+          "launch": {
+            "index": 3119690,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997077864.78,
+            "end_us": 5276997077873.38,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 29973
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3119686,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997077738.44,
+                "end_us": 5276997077742.86,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 29962
+                }
+              },
+              "end": {
+                "index": 3119726,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997078866.009,
+                "end_us": 5276997078869.999,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 30044
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 195,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3119692,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997077921.33,
+            "end_us": 5276997077925.2705,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 29979
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3119686,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997077738.44,
+                "end_us": 5276997077742.86,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 29962
+                }
+              },
+              "end": {
+                "index": 3119726,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997078866.009,
+                "end_us": 5276997078869.999,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 30044
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 195,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3119694,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997077958.91,
+            "end_us": 5276997077961.61,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 29985
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3119686,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997077738.44,
+                "end_us": 5276997077742.86,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 29962
+                }
+              },
+              "end": {
+                "index": 3119726,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997078866.009,
+                "end_us": 5276997078869.999,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 30044
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 195,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3119696,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997077991.77,
+            "end_us": 5276997077994.01,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 29990
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3119686,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997077738.44,
+                "end_us": 5276997077742.86,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 29962
+                }
+              },
+              "end": {
+                "index": 3119726,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997078866.009,
+                "end_us": 5276997078869.999,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 30044
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 195,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3119722,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276997078778.439,
+            "end_us": 5276997078785.92,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 211,
+              "correlation": 30037
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3119686,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997077738.44,
+                "end_us": 5276997077742.86,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 29962
+                }
+              },
+              "end": {
+                "index": 3119726,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997078866.009,
+                "end_us": 5276997078869.999,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 30044
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 195,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3119724,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276997078788.499,
+            "end_us": 5276997078791.949,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 211,
+              "correlation": 30039
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3119686,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997077738.44,
+                "end_us": 5276997077742.86,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 29962
+                }
+              },
+              "end": {
+                "index": 3119726,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997078866.009,
+                "end_us": 5276997078869.999,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 30044
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 195,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3124091,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997148417.706,
+            "end_us": 5276997148421.215,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 42598
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3124087,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997148366.835,
+                "end_us": 5276997148369.186,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 42587
+                }
+              },
+              "end": {
+                "index": 3124127,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997148790.955,
+                "end_us": 5276997148792.695,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 42669
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 272,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3124093,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997148440.535,
+            "end_us": 5276997148442.295,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 42604
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3124087,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997148366.835,
+                "end_us": 5276997148369.186,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 42587
+                }
+              },
+              "end": {
+                "index": 3124127,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997148790.955,
+                "end_us": 5276997148792.695,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 42669
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 272,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3124095,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997148455.795,
+            "end_us": 5276997148461.346,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 42610
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3124087,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997148366.835,
+                "end_us": 5276997148369.186,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 42587
+                }
+              },
+              "end": {
+                "index": 3124127,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997148790.955,
+                "end_us": 5276997148792.695,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 42669
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 272,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3124097,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997148474.566,
+            "end_us": 5276997148475.547,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 42615
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3124087,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997148366.835,
+                "end_us": 5276997148369.186,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 42587
+                }
+              },
+              "end": {
+                "index": 3124127,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997148790.955,
+                "end_us": 5276997148792.695,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 42669
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 272,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3124123,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276997148754.995,
+            "end_us": 5276997148757.675,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 211,
+              "correlation": 42662
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3124087,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997148366.835,
+                "end_us": 5276997148369.186,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 42587
+                }
+              },
+              "end": {
+                "index": 3124127,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997148790.955,
+                "end_us": 5276997148792.695,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 42669
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 272,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3124125,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276997148758.665,
+            "end_us": 5276997148762.705,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 211,
+              "correlation": 42664
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3124087,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997148366.835,
+                "end_us": 5276997148369.186,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 42587
+                }
+              },
+              "end": {
+                "index": 3124127,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997148790.955,
+                "end_us": 5276997148792.695,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 42669
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 272,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3128725,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997183704.268,
+            "end_us": 5276997183706.817,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 55935
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3128721,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997183655.188,
+                "end_us": 5276997183656.988,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 55924
+                }
+              },
+              "end": {
+                "index": 3128761,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997184191.108,
+                "end_us": 5276997184192.748,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 56006
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 353,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3128727,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997183726.038,
+            "end_us": 5276997183727.498,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 55941
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3128721,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997183655.188,
+                "end_us": 5276997183656.988,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 55924
+                }
+              },
+              "end": {
+                "index": 3128761,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997184191.108,
+                "end_us": 5276997184192.748,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 56006
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 353,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3128729,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997183740.978,
+            "end_us": 5276997183749.048,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 55947
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3128721,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997183655.188,
+                "end_us": 5276997183656.988,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 55924
+                }
+              },
+              "end": {
+                "index": 3128761,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997184191.108,
+                "end_us": 5276997184192.748,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 56006
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 353,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3128731,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276997183762.098,
+            "end_us": 5276997183762.928,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 652,
+              "correlation": 55952
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3128721,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997183655.188,
+                "end_us": 5276997183656.988,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 55924
+                }
+              },
+              "end": {
+                "index": 3128761,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997184191.108,
+                "end_us": 5276997184192.748,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 56006
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 353,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3128757,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276997184158.188,
+            "end_us": 5276997184160.879,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 211,
+              "correlation": 55999
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3128721,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997183655.188,
+                "end_us": 5276997183656.988,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 55924
+                }
+              },
+              "end": {
+                "index": 3128761,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997184191.108,
+                "end_us": 5276997184192.748,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 56006
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 353,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3128759,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276997184161.848,
+            "end_us": 5276997184162.828,
+            "pid": 3012703,
+            "tid": 3012703,
+            "args": {
+              "cbid": 211,
+              "correlation": 56001
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3128721,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276997183655.188,
+                "end_us": 5276997183656.988,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 55924
+                }
+              },
+              "end": {
+                "index": 3128761,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276997184191.108,
+                "end_us": 5276997184192.748,
+                "pid": 3012703,
+                "tid": 3012703,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 56006
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 353,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        }
+      ],
+      "explained_capture_enqueues": 18,
+      "gpu_correlation_identity_conflicts": [],
+      "duplicate_api_correlations": 0,
+      "duplicate_graph_launch_correlations": 0,
+      "graph_launch_count": 771,
+      "graph_launches_without_replay_scope": [],
+      "replay_resources": [
+        {
+          "layer": "0",
+          "family": "attention_combine",
+          "count": 257,
+          "duration_us": 2681.271999999998
+        },
+        {
+          "layer": "0",
+          "family": "attention_main_or_other_flash",
+          "count": 257,
+          "duration_us": 5827.760999999996
+        },
+        {
+          "layer": "0",
+          "family": "current_supply",
+          "count": 257,
+          "duration_us": 613.6040000000006
+        },
+        {
+          "layer": "0",
+          "family": "full_append",
+          "count": 514,
+          "duration_us": 1078.9210000000005
+        },
+        {
+          "layer": "0",
+          "family": "full_commit",
+          "count": 257,
+          "duration_us": 497.69899999999944
+        },
+        {
+          "layer": "17",
+          "family": "attention_combine",
+          "count": 257,
+          "duration_us": 2704.473999999995
+        },
+        {
+          "layer": "17",
+          "family": "attention_main_or_other_flash",
+          "count": 257,
+          "duration_us": 5919.631999999996
+        },
+        {
+          "layer": "17",
+          "family": "current_supply",
+          "count": 257,
+          "duration_us": 614.3409999999999
+        },
+        {
+          "layer": "17",
+          "family": "full_append",
+          "count": 514,
+          "duration_us": 1077.8970000000002
+        },
+        {
+          "layer": "17",
+          "family": "full_commit",
+          "count": 257,
+          "duration_us": 463.3950000000004
+        },
+        {
+          "layer": "35",
+          "family": "attention_combine",
+          "count": 257,
+          "duration_us": 2691.0319999999965
+        },
+        {
+          "layer": "35",
+          "family": "attention_main_or_other_flash",
+          "count": 257,
+          "duration_us": 5907.381999999992
+        },
+        {
+          "layer": "35",
+          "family": "current_supply",
+          "count": 257,
+          "duration_us": 629.4800000000008
+        },
+        {
+          "layer": "35",
+          "family": "full_append",
+          "count": 514,
+          "duration_us": 1078.8520000000005
+        },
+        {
+          "layer": "35",
+          "family": "full_commit",
+          "count": 257,
+          "duration_us": 461.8310000000005
+        },
+        {
+          "layer": "all",
+          "family": "attention_combine",
+          "count": 771,
+          "duration_us": 8076.777999999965
+        },
+        {
+          "layer": "all",
+          "family": "attention_main_or_other_flash",
+          "count": 771,
+          "duration_us": 17654.77500000002
+        },
+        {
+          "layer": "all",
+          "family": "current_supply",
+          "count": 771,
+          "duration_us": 1857.4250000000068
+        },
+        {
+          "layer": "all",
+          "family": "full_append",
+          "count": 1542,
+          "duration_us": 3235.6699999999937
+        },
+        {
+          "layer": "all",
+          "family": "full_commit",
+          "count": 771,
+          "duration_us": 1422.9249999999963
+        }
+      ],
+      "replay_kernel_names": [
+        {
+          "layer": 0,
+          "kernel": "_fill_current",
+          "count": 257,
+          "duration_us": 613.6040000000006
+        },
+        {
+          "layer": 0,
+          "kernel": "_full_append",
+          "count": 514,
+          "duration_us": 1078.9210000000005
+        },
+        {
+          "layer": 0,
+          "kernel": "_full_commit",
+          "count": 257,
+          "duration_us": 497.69899999999944
+        },
+        {
+          "layer": 0,
+          "kernel": "void flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 5, true>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 2681.271999999998
+        },
+        {
+          "layer": 0,
+          "kernel": "void flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 5827.760999999996
+        },
+        {
+          "layer": 17,
+          "kernel": "_fill_current",
+          "count": 257,
+          "duration_us": 614.3409999999999
+        },
+        {
+          "layer": 17,
+          "kernel": "_full_append",
+          "count": 514,
+          "duration_us": 1077.8970000000002
+        },
+        {
+          "layer": 17,
+          "kernel": "_full_commit",
+          "count": 257,
+          "duration_us": 463.3950000000004
+        },
+        {
+          "layer": 17,
+          "kernel": "void flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 5, true>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 2704.473999999995
+        },
+        {
+          "layer": 17,
+          "kernel": "void flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 5919.631999999996
+        },
+        {
+          "layer": 35,
+          "kernel": "_fill_current",
+          "count": 257,
+          "duration_us": 629.4800000000008
+        },
+        {
+          "layer": 35,
+          "kernel": "_full_append",
+          "count": 514,
+          "duration_us": 1078.8520000000005
+        },
+        {
+          "layer": 35,
+          "kernel": "_full_commit",
+          "count": 257,
+          "duration_us": 461.8310000000005
+        },
+        {
+          "layer": 35,
+          "kernel": "void flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 5, true>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 2691.0319999999965
+        },
+        {
+          "layer": 35,
+          "kernel": "void flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 5907.381999999992
+        }
+      ],
+      "replay_call_count": 771,
+      "replay_call_family_count_patterns": {
+        "{'current_supply': 1, 'full_append': 2, 'full_commit': 1, 'attention_main_or_other_flash': 1, 'attention_combine': 1}": 771
+      },
+      "scope": "Captured GPU kernel duration sums linked to real cuda/cuGraphLaunch within graph_replay scopes only; excludes warmups and capture-definition calls",
+      "limitations": [
+        "Capture Runtime/Driver records may omit stream/context identity; absence is retained, not guessed",
+        "Host/thread containment plus source capture body identifies recording calls, not full graph topology",
+        "Explaining these no-activity calls does not prove all other activity was captured",
+        "Kernel duration sums are resource work, not additive request latency or measured HBM traffic"
+      ]
+    },
+    {
+      "run": "04_bench_fixed_T",
+      "event_categories": {
+        "user_annotation": 47926,
+        "cpu_op": 1880945,
+        "cpu_instant_event": 1208925,
+        "overhead": 639,
+        "cuda_runtime": 586247,
+        "ac2g": 1147248,
+        "kernel": 539561,
+        "cuda_sync": 131,
+        "gpu_memcpy": 1741,
+        "gpu_memset": 18761,
+        "cuda_driver": 807,
+        "gpu_user_annotation": 40093,
+        "null": 68,
+        "Trace": 1
+      },
+      "capture_api_records": [
+        {
+          "index": 3149933,
+          "name": "cudaStreamBeginCapture",
+          "start_us": 5276720764004.977,
+          "end_us": 5276720764009.387,
+          "pid": 3009684,
+          "tid": 3009684,
+          "args": {
+            "cbid": 315,
+            "correlation": 32622
+          }
+        },
+        {
+          "index": 3149971,
+          "name": "cudaStreamEndCapture",
+          "start_us": 5276720765105.176,
+          "end_us": 5276720765108.906,
+          "pid": 3009684,
+          "tid": 3009684,
+          "args": {
+            "cbid": 319,
+            "correlation": 32708
+          }
+        },
+        {
+          "index": 3154397,
+          "name": "cudaStreamBeginCapture",
+          "start_us": 5276720997104.845,
+          "end_us": 5276720997108.835,
+          "pid": 3009684,
+          "tid": 3009684,
+          "args": {
+            "cbid": 315,
+            "correlation": 45421
+          }
+        },
+        {
+          "index": 3154435,
+          "name": "cudaStreamEndCapture",
+          "start_us": 5276720997891.594,
+          "end_us": 5276720997894.354,
+          "pid": 3009684,
+          "tid": 3009684,
+          "args": {
+            "cbid": 319,
+            "correlation": 45507
+          }
+        },
+        {
+          "index": 3159100,
+          "name": "cudaStreamBeginCapture",
+          "start_us": 5276721037008.758,
+          "end_us": 5276721037010.378,
+          "pid": 3009684,
+          "tid": 3009684,
+          "args": {
+            "cbid": 315,
+            "correlation": 58935
+          }
+        },
+        {
+          "index": 3159138,
+          "name": "cudaStreamEndCapture",
+          "start_us": 5276721037430.508,
+          "end_us": 5276721037432.058,
+          "pid": 3009684,
+          "tid": 3009684,
+          "args": {
+            "cbid": 319,
+            "correlation": 59021
+          }
+        }
+      ],
+      "capture_intervals": 3,
+      "unmatched_capture_api_records": [],
+      "launch_api_count": 556994,
+      "unbacked_launch_count": 15,
+      "unbacked_launches": [
+        {
+          "launch": {
+            "index": 3149937,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276720764131.707,
+            "end_us": 5276720764140.027,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 32635
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3149933,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720764004.977,
+                "end_us": 5276720764009.387,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 32622
+                }
+              },
+              "end": {
+                "index": 3149971,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720765105.176,
+                "end_us": 5276720765108.906,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 32708
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 382,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3149939,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276720764203.437,
+            "end_us": 5276720764207.427,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 32648
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3149933,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720764004.977,
+                "end_us": 5276720764009.387,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 32622
+                }
+              },
+              "end": {
+                "index": 3149971,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720765105.176,
+                "end_us": 5276720765108.906,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 32708
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 382,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3149941,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276720764244.357,
+            "end_us": 5276720764247.018,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 32654
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3149933,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720764004.977,
+                "end_us": 5276720764009.387,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 32622
+                }
+              },
+              "end": {
+                "index": 3149971,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720765105.176,
+                "end_us": 5276720765108.906,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 32708
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 382,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3149967,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276720765028.836,
+            "end_us": 5276720765034.766,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 211,
+              "correlation": 32701
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3149933,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720764004.977,
+                "end_us": 5276720764009.387,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 32622
+                }
+              },
+              "end": {
+                "index": 3149971,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720765105.176,
+                "end_us": 5276720765108.906,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 32708
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 382,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3149969,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276720765036.766,
+            "end_us": 5276720765039.405,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 211,
+              "correlation": 32703
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3149933,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720764004.977,
+                "end_us": 5276720764009.387,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 32622
+                }
+              },
+              "end": {
+                "index": 3149971,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720765105.176,
+                "end_us": 5276720765108.906,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 32708
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 382,
+              "layer": 0,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3154401,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276720997194.255,
+            "end_us": 5276720997200.465,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 45434
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3154397,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720997104.845,
+                "end_us": 5276720997108.835,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 45421
+                }
+              },
+              "end": {
+                "index": 3154435,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720997891.594,
+                "end_us": 5276720997894.354,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 45507
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 464,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3154403,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276720997245.955,
+            "end_us": 5276720997248.975,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 45447
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3154397,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720997104.845,
+                "end_us": 5276720997108.835,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 45421
+                }
+              },
+              "end": {
+                "index": 3154435,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720997891.594,
+                "end_us": 5276720997894.354,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 45507
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 464,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3154405,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276720997274.305,
+            "end_us": 5276720997283.965,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 45453
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3154397,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720997104.845,
+                "end_us": 5276720997108.835,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 45421
+                }
+              },
+              "end": {
+                "index": 3154435,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720997891.594,
+                "end_us": 5276720997894.354,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 45507
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 464,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3154431,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276720997829.894,
+            "end_us": 5276720997834.264,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 211,
+              "correlation": 45500
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3154397,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720997104.845,
+                "end_us": 5276720997108.835,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 45421
+                }
+              },
+              "end": {
+                "index": 3154435,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720997891.594,
+                "end_us": 5276720997894.354,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 45507
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 464,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3154433,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276720997835.794,
+            "end_us": 5276720997843.063,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 211,
+              "correlation": 45502
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3154397,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276720997104.845,
+                "end_us": 5276720997108.835,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 45421
+                }
+              },
+              "end": {
+                "index": 3154435,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276720997891.594,
+                "end_us": 5276720997894.354,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 45507
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 464,
+              "layer": 17,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3159104,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276721037059.429,
+            "end_us": 5276721037061.929,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 58948
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3159100,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276721037008.758,
+                "end_us": 5276721037010.378,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 58935
+                }
+              },
+              "end": {
+                "index": 3159138,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276721037430.508,
+                "end_us": 5276721037432.058,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 59021
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 550,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3159106,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276721037088.449,
+            "end_us": 5276721037089.89,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 58961
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3159100,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276721037008.758,
+                "end_us": 5276721037010.378,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 58935
+                }
+              },
+              "end": {
+                "index": 3159138,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276721037430.508,
+                "end_us": 5276721037432.058,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 59021
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 550,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3159108,
+            "name": "cuLaunchKernelEx",
+            "start_us": 5276721037104.558,
+            "end_us": 5276721037110.269,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 652,
+              "correlation": 58967
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3159100,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276721037008.758,
+                "end_us": 5276721037010.378,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 58935
+                }
+              },
+              "end": {
+                "index": 3159138,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276721037430.508,
+                "end_us": 5276721037432.058,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 59021
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 550,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3159134,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276721037391.948,
+            "end_us": 5276721037400.778,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 211,
+              "correlation": 59014
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3159100,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276721037008.758,
+                "end_us": 5276721037010.378,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 58935
+                }
+              },
+              "end": {
+                "index": 3159138,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276721037430.508,
+                "end_us": 5276721037432.058,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 59021
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 550,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        },
+        {
+          "launch": {
+            "index": 3159136,
+            "name": "cudaLaunchKernel",
+            "start_us": 5276721037401.698,
+            "end_us": 5276721037402.758,
+            "pid": 3009684,
+            "tid": 3009684,
+            "args": {
+              "cbid": 211,
+              "correlation": 59016
+            }
+          },
+          "capture_intervals": [
+            {
+              "begin": {
+                "index": 3159100,
+                "name": "cudaStreamBeginCapture",
+                "start_us": 5276721037008.758,
+                "end_us": 5276721037010.378,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 315,
+                  "correlation": 58935
+                }
+              },
+              "end": {
+                "index": 3159138,
+                "name": "cudaStreamEndCapture",
+                "start_us": 5276721037430.508,
+                "end_us": 5276721037432.058,
+                "pid": 3009684,
+                "tid": 3009684,
+                "args": {
+                  "cbid": 319,
+                  "correlation": 59021
+                }
+              },
+              "stream": null,
+              "context": null,
+              "stream_match": "Unknown",
+              "context_match": "Unknown"
+            }
+          ],
+          "enclosing_setup_scopes": [
+            {
+              "id": 550,
+              "layer": 35,
+              "call": 1,
+              "stage": "first_input_graph_setup"
+            }
+          ],
+          "classification": "CAPTURE_DEFINITION_ENQUEUE",
+          "basis": "same CPU thread; launch fully after capture-begin return and before capture-end entry; source build Graph body",
+          "gpu_activity_with_this_correlation": 0
+        }
+      ],
+      "explained_capture_enqueues": 15,
+      "gpu_correlation_identity_conflicts": [],
+      "duplicate_api_correlations": 0,
+      "duplicate_graph_launch_correlations": 0,
+      "graph_launch_count": 771,
+      "graph_launches_without_replay_scope": [],
+      "replay_resources": [
+        {
+          "layer": "0",
+          "family": "attention_combine",
+          "count": 257,
+          "duration_us": 2210.3540000000016
+        },
+        {
+          "layer": "0",
+          "family": "attention_main_or_other_flash",
+          "count": 257,
+          "duration_us": 2655.065999999999
+        },
+        {
+          "layer": "0",
+          "family": "current_supply",
+          "count": 257,
+          "duration_us": 929.5710000000003
+        },
+        {
+          "layer": "0",
+          "family": "sparse_publish",
+          "count": 257,
+          "duration_us": 571.8770000000011
+        },
+        {
+          "layer": "0",
+          "family": "sparse_write",
+          "count": 257,
+          "duration_us": 865.4510000000014
+        },
+        {
+          "layer": "17",
+          "family": "attention_combine",
+          "count": 257,
+          "duration_us": 2523.3469999999975
+        },
+        {
+          "layer": "17",
+          "family": "attention_main_or_other_flash",
+          "count": 257,
+          "duration_us": 4290.1820000000025
+        },
+        {
+          "layer": "17",
+          "family": "current_supply",
+          "count": 257,
+          "duration_us": 916.9070000000006
+        },
+        {
+          "layer": "17",
+          "family": "sparse_publish",
+          "count": 257,
+          "duration_us": 566.6970000000008
+        },
+        {
+          "layer": "17",
+          "family": "sparse_write",
+          "count": 257,
+          "duration_us": 814.8220000000003
+        },
+        {
+          "layer": "35",
+          "family": "attention_combine",
+          "count": 257,
+          "duration_us": 1801.0040000000004
+        },
+        {
+          "layer": "35",
+          "family": "attention_main_or_other_flash",
+          "count": 257,
+          "duration_us": 2498.038
+        },
+        {
+          "layer": "35",
+          "family": "current_supply",
+          "count": 257,
+          "duration_us": 856.7110000000013
+        },
+        {
+          "layer": "35",
+          "family": "sparse_publish",
+          "count": 257,
+          "duration_us": 551.2380000000013
+        },
+        {
+          "layer": "35",
+          "family": "sparse_write",
+          "count": 257,
+          "duration_us": 818.8280000000011
+        },
+        {
+          "layer": "all",
+          "family": "attention_combine",
+          "count": 771,
+          "duration_us": 6534.704999999987
+        },
+        {
+          "layer": "all",
+          "family": "attention_main_or_other_flash",
+          "count": 771,
+          "duration_us": 9443.286000000011
+        },
+        {
+          "layer": "all",
+          "family": "current_supply",
+          "count": 771,
+          "duration_us": 2703.188999999993
+        },
+        {
+          "layer": "all",
+          "family": "sparse_publish",
+          "count": 771,
+          "duration_us": 1689.8120000000067
+        },
+        {
+          "layer": "all",
+          "family": "sparse_write",
+          "count": 771,
+          "duration_us": 2499.1009999999887
+        }
+      ],
+      "replay_kernel_names": [
+        {
+          "layer": 0,
+          "kernel": "_fill_current",
+          "count": 257,
+          "duration_us": 929.5710000000003
+        },
+        {
+          "layer": 0,
+          "kernel": "_publish",
+          "count": 257,
+          "duration_us": 571.8770000000011
+        },
+        {
+          "layer": 0,
+          "kernel": "_write",
+          "count": 257,
+          "duration_us": 865.4510000000014
+        },
+        {
+          "layer": 0,
+          "kernel": "void flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 4, true>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 2210.3540000000016
+        },
+        {
+          "layer": 0,
+          "kernel": "void flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 2655.065999999999
+        },
+        {
+          "layer": 17,
+          "kernel": "_fill_current",
+          "count": 257,
+          "duration_us": 916.9070000000006
+        },
+        {
+          "layer": 17,
+          "kernel": "_publish",
+          "count": 257,
+          "duration_us": 566.6970000000008
+        },
+        {
+          "layer": 17,
+          "kernel": "_write",
+          "count": 257,
+          "duration_us": 814.8220000000003
+        },
+        {
+          "layer": 17,
+          "kernel": "void flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 4, true>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 2523.3469999999975
+        },
+        {
+          "layer": 17,
+          "kernel": "void flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 4290.1820000000025
+        },
+        {
+          "layer": 35,
+          "kernel": "_fill_current",
+          "count": 257,
+          "duration_us": 856.7110000000013
+        },
+        {
+          "layer": 35,
+          "kernel": "_publish",
+          "count": 257,
+          "duration_us": 551.2380000000013
+        },
+        {
+          "layer": 35,
+          "kernel": "_write",
+          "count": 257,
+          "duration_us": 818.8280000000011
+        },
+        {
+          "layer": 35,
+          "kernel": "void flash::flash_fwd_splitkv_combine_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, 4, 3, true>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 1801.0040000000004
+        },
+        {
+          "layer": 35,
+          "kernel": "void flash::flash_fwd_splitkv_kernel<Flash_fwd_kernel_traits<128, 64, 128, 4, false, false, cutlass::bfloat16_t, Flash_kernel_traits<128, 64, 128, 4, cutlass::bfloat16_t> >, false, false, false, false, true, false, true, false>(flash::Flash_fwd_params)",
+          "count": 257,
+          "duration_us": 2498.038
+        }
+      ],
+      "replay_call_count": 771,
+      "replay_call_family_count_patterns": {
+        "{'current_supply': 1, 'sparse_write': 1, 'sparse_publish': 1, 'attention_main_or_other_flash': 1, 'attention_combine': 1}": 771
+      },
+      "scope": "Captured GPU kernel duration sums linked to real cuda/cuGraphLaunch within graph_replay scopes only; excludes warmups and capture-definition calls",
+      "limitations": [
+        "Capture Runtime/Driver records may omit stream/context identity; absence is retained, not guessed",
+        "Host/thread containment plus source capture body identifies recording calls, not full graph topology",
+        "Explaining these no-activity calls does not prove all other activity was captured",
+        "Kernel duration sums are resource work, not additive request latency or measured HBM traffic"
+      ]
+    }
+  ],
+  "source_basis": {
+    "files": [
+      {
+        "file": "kvpress/research/sparse_kv_streaming.py",
+        "lines": "118-139"
+      },
+      {
+        "file": "kvpress/research/sparse_kv_slot_reuse.py",
+        "lines": "176-198"
+      },
+      {
+        "file": "kvpress/research/sparse_kv_live.py",
+        "lines": "154-169"
+      }
+    ],
+    "cuda_reference": "https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html#stream-capture",
+    "behavior": "three warmups/restores precede with torch.cuda.graph(...): self._device_step(); later Graph.replay executes recorded operations"
+  },
+  "verdict": "Unbacked-launch findings are classified individually; global coverage remains unverified"
+}

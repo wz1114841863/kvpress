@@ -1,0 +1,12 @@
+{
+  "status": "LAUNCHED_UNVERIFIED",
+  "server": "algorithm_new",
+  "session": "kvzap",
+  "window": "request-trace-1201-r2-gpu1",
+  "tmux_identifiers": "@149 %149 2989153",
+  "task_root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2",
+  "gpu_uuid": "GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+  "log": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r2/run/launch.log",
+  "retry_reason": "r1 preflight compared Torch UUID without prefix to SMI UUID with GPU- prefix; fixed formatting only; r1 preserved",
+  "scope": "Preflight and independent GPU capability before true Qwen requests; launch is not success"
+}

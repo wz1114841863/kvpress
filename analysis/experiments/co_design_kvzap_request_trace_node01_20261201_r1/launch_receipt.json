@@ -1,0 +1,11 @@
+{
+  "status": "LAUNCHED_UNVERIFIED",
+  "server": "algorithm_new",
+  "session": "kvzap",
+  "window": "request-trace-1201-gpu1",
+  "tmux_identifiers": "@148 %148 2987464",
+  "task_root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r1",
+  "gpu_uuid": "GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552",
+  "log": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261201_request_trace_node01_r1/run/launch.log",
+  "scope": "Staged preflight and GPU capability gates before real Qwen check and O/Trace; no success claim from launch"
+}
