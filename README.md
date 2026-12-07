@@ -2,11 +2,24 @@
 
 本项目基于 NVIDIA 的 KVPress 框架，研究论文 **KVzap: Fast, Adaptive, and Faithful KV Cache Pruning** 的稀疏行为，以及如何将保留的 KV 组织成适合后续读取的存储与执行方式。当前重点是弄清算法、软件管理和硬件各自需要承担什么，并评估 packing、调度与资源管理的成本。
 
-**当前进度（2026-12-02）：** 已完成真实Qwen3三层接管的完整请求O/Trace采集与制品审查。
+**当前停止点（2026-12-07）：** r19普通性能与r21机制观测已复核，当前只整理、保存并同步研究记录，等待用户与GPT讨论后决定下一步。Graph相对原deferred有改善证据；FFN先入队实现了部分实际交叠，但尚无可靠净收益。保留fixed基线、全部失败及Unknown，不自动继续优化或启动实验。详见[讨论交接§16.32](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1632-当前尝试的作用与讨论交接2026-12-07)。
+
+**当前结果（2026-12-07，r21最小O/M/T完整复核）：** GPU3于15:43:03正常结束103阶段、120请求；113份实际终态共1760个Tensor与冻结参考逐值一致，原数值/无oracle/14次重置检查通过。监视器正常STOPPED，1546样本/3092查询，无gap/query failure/foreign，207次gate通过；467份制品约1.77GB已取回。12份Trace/108个中心点从SQLite复算一致：deferred与辅助Graph无主stream Kernel交叠，FFN先入队与组合分别有8/18、16/18点与FFN交叠；四路辅助72/72点的评分/成熟均早于下一同层消费者到达下界约47—54ms结束。Graph显著缩短M中的Predictor提交窗口，同stream Graph也呈O改善方向，支持提交组织收益；组合实际交叠仍未带来O净收益。每路仅2次O，Full为首尾锚点；T完整请求扰动+72.5%—82.2%，不能替代r19普通配对结果。精确消费者stall、资源竞争和完整因果成本仍Unknown，本轮未启动新实验。详见[系统报告§16.31](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1631-r21完成复核graph提交收益与真实重叠的分离)。
+
+**前次结果（2026-12-07，r19已复核）：** GPU3的r18完整功能验证通过后，r19六路普通配对性能已正常完成；12份实际终态180个Tensor exact，120次请求的原门槛及资源监视通过。Predictor MLP Graph相对原deferred的Decode改善138.111ms、完整请求改善119.102ms，六组均改善；但相对fixed的请求差异区间跨零，相对Full仍慢1.880%。所有Sparse完整请求均0/6组相对Full回本，FFN先入队及组合尚无可靠收益。完整制品已取回，统计复算一致；保留fixed基线，历史GPU4数值故障和机制归因仍Unknown，没有启动新实验。见[结果§16.29](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1629-r19结果graph改善原deferred尚未取得相对full的净收益)。
+
+**历史定位状态（2026-12-03）：** r8四个teacher-prefix诊断正常完成，但U181—186的7506项Tensor比较全exact，未捕获首差。r9随后在自然P捕获U182漂移，局部收窄为L0 QKV/Graph一致、native L1新KV已不同；fixed自身也失败，整请求CONTROL_UNMATCHED。r10与r11未复现该局部差异。r12因解包路径错误在smoke导入前停止；独立r13修正部署后GPU复制smoke通过，首P完成48×257端点Trace且NO_TRIGGER，但请求后资源门槛发现外部PID891934而停止，fixed未运行，整轮不完整。尚无具体首算子或模型修复，完整六路验证未完成，性能保持关闭。见[定位记录§16.8起](analysis/co_design/03_system_research_convergence_and_timeline_review.md#168-r8复核连续六调用未捕获差异不能宣布修复)。
+
+**此前完成（2026-12-02）：** 有界post辅助分支四路实验已完成并取回复核，111份摘要、23份终态/344个Tensor和运行源码完整一致；真实三层选择及生效边界保持。
+六组普通请求中延后汇合比立即汇合多30.944ms，名义95%配对区间[1.147,60.741]ms；相对fixed无改善证据，相对Full慢2.441%、0/6请求回本。
+随后按新授权完成并行原因调查，46个请求的736个终态Tensor一致，两份执行源码快照各自与对应启动归档一致。真实Kernel捕获的54个中心选点均是前端已结束、后继模型才开始Host提交；两种较小完成探针各36点共同支持提交组织限制。
+当前Host仍在原hook内逐算子提交完整评分/成熟再推进模型，换Stream和延后join没有形成预期重叠，却新增复制和事件交接。Nsight局部扰动44%—59%，不能推广为所有普通步零重叠；旧30.944ms的精确归因仍未闭合。
+保留fixed与原普通统计，未开发新调度优化；完整证据及研究判断见[系统研究报告§14.4—14.8](analysis/co_design/03_system_research_convergence_and_timeline_review.md#144-完成情况功能复核与证据位置)。
+此前已完成真实Qwen3三层接管的完整请求O/Trace采集与制品审查。
 六请求、四套Trace、终态及源码一致；独立冷进程单次O的Full／fixed post请求为9761.967／11276.806ms，
 存在Host背景差异，不能与旧常驻预热结果混算。Trace扰动较大但仍可支持机制与资源分析；
 三层KV池减少69.37%、真实Replay活动减少，普通请求的完整因果成本账本尚未闭合。
-保留fixed基线；后续优化、实验和RTL不自动启动。
+保留fixed基线；本轮范围之外的优化、实验和RTL不自动启动。
 新对话先读[项目总览](analysis/project_overview_20261111.md)及[系统研究收敛与结果审查§12](analysis/co_design/03_system_research_convergence_and_timeline_review.md#12-r2完成制品审查与系统结果分析2026-12-01)；
 [后续研究报告§31—33](analysis/co_design/02_streaming_execution_and_system_followup.md#31-成本与收益联合判断选定层cache所有权的有界验证)保留此前常驻预热与评分分支证据。
 下文历史进展中的“影子”“未来表”“待实施”等按当时章节理解，不作为当前状态或执行授权。

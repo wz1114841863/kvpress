@@ -1,0 +1,1014 @@
+{
+  "status": "PASS",
+  "original_paired_analysis_exact": true,
+  "request_counts": {
+    "check": 12,
+    "warmup": 36,
+    "formal": 72
+  },
+  "actual_terminal_requests": 12,
+  "exact_tensor_fields": 180,
+  "all_sparse_terminal_equal_common_fixed": true,
+  "actual_terminal_scope": "Only twelve check requests save actual tensor terminals. Ordinary requests retain original frozen token/lifecycle/selection/JIT/reset gates, without per-step tensor oracle.",
+  "phases_ms": {
+    "full": {
+      "setup": 9.158575916666667,
+      "prefill": 406.80520291666664,
+      "decode": 8367.120021333332,
+      "finish": 0.20380233333333334,
+      "request": 8783.371826666667,
+      "request_plus_reset": 8928.368192833334,
+      "unassigned_phase_gaps": 0.08422416666871868,
+      "predictor_load": 0.0,
+      "frontend_graph_setup": 0.0
+    },
+    "fixed": {
+      "setup": 79.15814941666666,
+      "prefill": 415.0494004166667,
+      "decode": 8485.693134833333,
+      "finish": 0.59836625,
+      "request": 8980.588298499999,
+      "request_plus_reset": 9123.614723083332,
+      "unassigned_phase_gaps": 0.08924758333341742,
+      "predictor_load": 54.63241983333333,
+      "frontend_graph_setup": 0.0
+    },
+    "post_aux_deferred": {
+      "setup": 78.19644258333334,
+      "prefill": 414.62172025,
+      "decode": 8573.575850166666,
+      "finish": 1.1161693333333333,
+      "request": 9067.622656916667,
+      "request_plus_reset": 9223.112805166667,
+      "unassigned_phase_gaps": 0.11247458333309623,
+      "predictor_load": 54.185613000000004,
+      "frontend_graph_setup": 0.0
+    },
+    "post_aux_after_ffn": {
+      "setup": 80.54393908333333,
+      "prefill": 415.443711,
+      "decode": 8541.395759083334,
+      "finish": 1.1070508333333333,
+      "request": 9038.6029035,
+      "request_plus_reset": 9181.007581166667,
+      "unassigned_phase_gaps": 0.11244349999833503,
+      "predictor_load": 53.45181908333333,
+      "frontend_graph_setup": 0.0
+    },
+    "post_aux_graph": {
+      "setup": 94.9790185,
+      "prefill": 416.79639141666667,
+      "decode": 8435.46506475,
+      "finish": 1.18239825,
+      "request": 8948.521040416666,
+      "request_plus_reset": 9098.702131083333,
+      "unassigned_phase_gaps": 0.09816750000027241,
+      "predictor_load": 54.64684066666667,
+      "frontend_graph_setup": 13.148669416666666
+    },
+    "post_aux_after_ffn_graph": {
+      "setup": 97.51482575,
+      "prefill": 420.30102716666664,
+      "decode": 8526.967615666666,
+      "finish": 1.2010824166666667,
+      "request": 9046.08344325,
+      "request_plus_reset": 9198.392601666666,
+      "unassigned_phase_gaps": 0.09889225000006263,
+      "predictor_load": 54.48009758333333,
+      "frontend_graph_setup": 14.12924475
+    }
+  },
+  "reset_objects": [
+    {
+      "variant": "full",
+      "index": 0,
+      "tracked_objects": 22
+    },
+    {
+      "variant": "fixed",
+      "index": 1,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_deferred",
+      "index": 2,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_after_ffn",
+      "index": 3,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_graph",
+      "index": 4,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_after_ffn_graph",
+      "index": 5,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_after_ffn_graph",
+      "index": 6,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_graph",
+      "index": 7,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_after_ffn",
+      "index": 8,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "post_aux_deferred",
+      "index": 9,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "fixed",
+      "index": 10,
+      "tracked_objects": 30
+    },
+    {
+      "variant": "full",
+      "index": 11,
+      "tracked_objects": 22
+    }
+  ],
+  "resource": {
+    "samples": 657,
+    "queries": 1314,
+    "stages": 10,
+    "gates": 21,
+    "status": "STOPPED",
+    "observed_model_pids": [
+      1330576,
+      1334205,
+      1339066,
+      1343966,
+      1348808,
+      1353714,
+      1358623
+    ],
+    "max_sample_end_gap_seconds": 2.61136646,
+    "request_coverage_min": 3,
+    "request_coverage_max": 5
+  },
+  "request_coverage": [
+    {
+      "stage": "reset_check",
+      "index": 0,
+      "variant": "full",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 1,
+      "variant": "fixed",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 2,
+      "variant": "post_aux_deferred",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 3,
+      "variant": "post_aux_after_ffn",
+      "role": "check",
+      "complete_samples": 5
+    },
+    {
+      "stage": "reset_check",
+      "index": 4,
+      "variant": "post_aux_graph",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 5,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 6,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 7,
+      "variant": "post_aux_graph",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 8,
+      "variant": "post_aux_after_ffn",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 9,
+      "variant": "post_aux_deferred",
+      "role": "check",
+      "complete_samples": 5
+    },
+    {
+      "stage": "reset_check",
+      "index": 10,
+      "variant": "fixed",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "reset_check",
+      "index": 11,
+      "variant": "full",
+      "role": "check",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 0,
+      "variant": "full",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 1,
+      "variant": "fixed",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 2,
+      "variant": "post_aux_deferred",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 3,
+      "variant": "post_aux_after_ffn",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 4,
+      "variant": "post_aux_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 5,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 6,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 7,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 8,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 9,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 3
+    },
+    {
+      "stage": "block_0",
+      "index": 10,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 11,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 12,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 13,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 14,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_0",
+      "index": 15,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 16,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_0",
+      "index": 17,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 0,
+      "variant": "fixed",
+      "role": "warmup",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_1",
+      "index": 1,
+      "variant": "post_aux_deferred",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 2,
+      "variant": "post_aux_after_ffn",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 3,
+      "variant": "post_aux_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 4,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "warmup",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_1",
+      "index": 5,
+      "variant": "full",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 6,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 7,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 8,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 9,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_1",
+      "index": 10,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 11,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 12,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 13,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 14,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 15,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 16,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_1",
+      "index": 17,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 0,
+      "variant": "post_aux_deferred",
+      "role": "warmup",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_2",
+      "index": 1,
+      "variant": "post_aux_after_ffn",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 2,
+      "variant": "post_aux_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 3,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 4,
+      "variant": "full",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 5,
+      "variant": "fixed",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 6,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 7,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 8,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_2",
+      "index": 9,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 10,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 11,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_2",
+      "index": 12,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 13,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 14,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 15,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_2",
+      "index": 16,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_2",
+      "index": 17,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 0,
+      "variant": "post_aux_after_ffn",
+      "role": "warmup",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_3",
+      "index": 1,
+      "variant": "post_aux_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 2,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 3,
+      "variant": "full",
+      "role": "warmup",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_3",
+      "index": 4,
+      "variant": "fixed",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 5,
+      "variant": "post_aux_deferred",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 6,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 7,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 8,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 9,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 10,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 11,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 12,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 13,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 14,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 15,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 16,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_3",
+      "index": 17,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 0,
+      "variant": "post_aux_graph",
+      "role": "warmup",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_4",
+      "index": 1,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 2,
+      "variant": "full",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 3,
+      "variant": "fixed",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 4,
+      "variant": "post_aux_deferred",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 5,
+      "variant": "post_aux_after_ffn",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 6,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 7,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 8,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 9,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 10,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 11,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_4",
+      "index": 12,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 13,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 14,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 15,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_4",
+      "index": 16,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_4",
+      "index": 17,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 0,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "warmup",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_5",
+      "index": 1,
+      "variant": "full",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 2,
+      "variant": "fixed",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 3,
+      "variant": "post_aux_deferred",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 4,
+      "variant": "post_aux_after_ffn",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 5,
+      "variant": "post_aux_graph",
+      "role": "warmup",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 6,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 7,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 8,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 9,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 10,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 11,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_5",
+      "index": 12,
+      "variant": "post_aux_graph",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 13,
+      "variant": "post_aux_after_ffn",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_5",
+      "index": 14,
+      "variant": "post_aux_deferred",
+      "role": "formal",
+      "complete_samples": 5
+    },
+    {
+      "stage": "block_5",
+      "index": 15,
+      "variant": "fixed",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 16,
+      "variant": "full",
+      "role": "formal",
+      "complete_samples": 4
+    },
+    {
+      "stage": "block_5",
+      "index": 17,
+      "variant": "post_aux_after_ffn_graph",
+      "role": "formal",
+      "complete_samples": 4
+    }
+  ],
+  "cuda_initialized": false,
+  "artifact_files": 308,
+  "artifact_bytes": 248866645,
+  "execution_code": {
+    "files": 230,
+    "remote_mismatches": [],
+    "archive_equal_r18": true
+  },
+  "analysis_gate_snapshot_note": "Original analysis used history[-2] (656 samples), final resource_gate.json is history[-1] (657); rerun uses original historical snapshot. No measurement/gate change.",
+  "scope": "CPU review of completed artifacts only; frozen compare_terminal and paired analysis reused with path mapping and output capture. No model execution, no modified numerical gates, no performance rerun."
+}

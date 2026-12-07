@@ -265,6 +265,57 @@ class FixedSingleKVzapFrontend(SameStreamKVzapFrontend):
                     decode_posts=self.decode_posts, fused_maturity_launches=self.decode_posts)
 
 
+class FixedGraphKVzapFrontend(FixedSingleKVzapFrontend):
+    """Same-stream MLP Graph control; retain the complete fixed post transition.
+
+    Only the one-token MLP is captured. The ring cursor remains a dynamic
+    argument to the original mature launch. Capture uses a temporary stream
+    during charged Setup; every Decode copy/replay/mature runs on the owner.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        start = time.perf_counter_ns()
+        self.mlp = self.predictor
+        self.hidden_input = torch.zeros((1, 1, self.input_dim), device=self.device, dtype=self.dtype)
+        capture_stream = torch.cuda.Stream(device=self.device)
+        capture_stream.wait_stream(self.owner)
+        with torch.cuda.stream(capture_stream):
+            for _ in range(3):
+                self.mlp(self.hidden_input)
+        capture_stream.synchronize()
+        self.predictor_graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(self.predictor_graph, stream=capture_stream):
+            self.graph_scores = self.mlp(self.hidden_input)
+        capture_stream.synchronize()
+        self.frontend_graph_setup_wall_us = (time.perf_counter_ns() - start) / 1000
+        self.frontend_graph_replays = self.hidden_input_copies = 0
+        self.predictor = self._graph_predictor
+
+    def _graph_predictor(self, hidden):
+        if self.pair.call == 0:
+            return self.mlp(hidden)  # Original full-length Prefill scoring.
+        self.hidden_input.copy_(hidden)
+        self.hidden_input_copies += 1
+        return self._predict_scores()
+
+    def _predict_scores(self):
+        # Invoked by the unchanged fixed hook after its owner/lifecycle checks.
+        self.predictor_graph.replay()
+        self.frontend_graph_replays += 1
+        return self.graph_scores
+
+    def report(self):
+        return dict(super().report(), score_execution="post_graph",
+            hidden_input_bytes=self.hidden_input.numel() * self.hidden_input.element_size(),
+            hidden_input_copies=self.hidden_input_copies,
+            frontend_graph_replays=self.frontend_graph_replays,
+            frontend_graph_builds=1, frontend_graph_warmups=3,
+            frontend_graph_setup_wall_us=self.frontend_graph_setup_wall_us,
+            frontend_graph_setup_in_request=True, runtime_same_stream=True,
+            functional_event_records=0, functional_stream_waits=0)
+
+
 class BranchedScoreKVzapFrontend(FixedSingleKVzapFrontend):
     """Decode-only early scoring, consumed by the unchanged fixed post hook.
 
@@ -423,6 +474,313 @@ class BranchedScoreKVzapFrontend(FixedSingleKVzapFrontend):
                     scope="Selected instrumented device spans, not pure kernel activity or ordinary latency. "
                           "Overlap of spans does not prove concurrent kernels. Join includes submission gaps; "
                           "first Graph setup can drain the score stream. Functional events remain in ordinary mode.")
+
+
+class PostAuxKVzapFrontend(FixedSingleKVzapFrontend):
+    """Bounded post branch, optionally submitted after FFN or with an MLP Graph.
+
+    The owner copies the original hidden into one persistent input slot after
+    o_proj. Its fork therefore also fences the current Graph's old-DROP read.
+    The auxiliary stream runs the unchanged MLP and fused W128 update. The next
+    same-layer consumer waits before its Graph; no result is applied to U(t).
+    One fixed input slot avoids retaining one native hidden for every Host
+    submission that is still queued on the GPU.
+    """
+
+    def __init__(self, *args, mode, score_stream, observe_calls=(), **kwargs):
+        if mode not in {"post_aux_join", "post_aux_deferred", "post_aux_after_ffn",
+                        "post_aux_graph", "post_aux_after_ffn_graph"}:
+            raise ValueError("unknown post auxiliary execution mode")
+        self.after_ffn = mode in {"post_aux_after_ffn", "post_aux_after_ffn_graph"}
+        self.graph_mlp = mode in {"post_aux_graph", "post_aux_after_ffn_graph"}
+        super().__init__(*args, **kwargs)
+        start = time.perf_counter_ns()
+        if score_stream == self.owner or torch.device(score_stream.device) != self.window.device:
+            raise ValueError("post branch requires a shared auxiliary stream on the same device")
+        self.mode, self.score_stream = mode, score_stream
+        self.hidden_input = torch.empty((1, 1, self.input_dim), device=self.device, dtype=self.dtype)
+        self.input_ready, self.score_ready = (torch.cuda.Event() for _ in range(2))
+        self.input_ready.record(self.owner)
+        self.score_ready.record(self.owner)
+        self.score_stream.wait_stream(self.owner)
+        self.pending_call = self.prepared_call = None
+        self.post_prepare_calls = self.decoder_submit_calls = self.deferred_submit_calls = 0
+        self.predictor_graph = self.graph_scores = None
+        self.frontend_graph_replays = self.frontend_graph_builds = self.frontend_graph_warmups = 0
+        self.frontend_graph_setup_wall_us = 0.
+        self.last_consumer_call = self.joined_call = 0
+        self.score_launches = self.score_joins = 0
+        self.post_joins = self.consumer_joins = self.terminal_joins = 0
+        self.hidden_input_copies = self.validation_ready_waits = 0
+        self.closed = self.drained = False
+        self._observations = {}
+        names = ("fork", "branch_start", "score_done", "branch_done",
+                 "consumer_arrival", "consumer_ready", "post_join_arrival", "post_join_ready",
+                 "drain_arrival", "drain_ready")
+        for call in sorted(set(observe_calls)):
+            if 0 < call <= self.pair.capacity:
+                events = {name: torch.cuda.Event(enable_timing=True) for name in names}
+                for event in events.values():
+                    event.record(self.owner)
+                self._observations[call] = dict(events=events, branch_complete=False,
+                                                consumer_complete=False, terminal_only=False)
+        if self.graph_mlp:
+            graph_start = time.perf_counter_ns()
+            self.hidden_input.zero_()
+            self.score_stream.wait_stream(self.owner)
+            with torch.cuda.stream(self.score_stream):
+                for _ in range(3):
+                    self.predictor(self.hidden_input)
+                    self.frontend_graph_warmups += 1
+            self.score_stream.synchronize()
+            self.predictor_graph = torch.cuda.CUDAGraph()
+            with torch.cuda.graph(self.predictor_graph, stream=self.score_stream):
+                self.graph_scores = self.predictor(self.hidden_input).transpose(1, 2)
+            self.score_stream.synchronize()
+            self.frontend_graph_builds = 1
+            self.frontend_graph_setup_wall_us = (time.perf_counter_ns() - graph_start) / 1000
+        self.owner.synchronize()  # Request setup only; ordinary posts add no CPU fence.
+        self.score_setup_wall_us = (time.perf_counter_ns() - start) / 1000
+
+    def _join(self, call, kind):
+        if self.pending_call != call or call != self.joined_call + 1:
+            raise ValueError("post branch join requires the next recorded result generation")
+        row = self._observations.get(call)
+        prefix = {"post": "post_join", "terminal": "drain"}.get(kind)
+        if row is not None and prefix is not None:
+            row["events"][prefix + "_arrival"].record(self.owner)
+        # wait_event binds this generation before score_ready can be re-recorded.
+        self.owner.wait_event(self.score_ready)
+        if row is not None and prefix is not None:
+            row["events"][prefix + "_ready"].record(self.owner)
+        if row is not None and kind == "terminal":
+            row["terminal_only"] = True
+        self.pending_call = None
+        self.joined_call = call
+        self.score_joins += 1
+        if kind == "post":
+            self.post_joins += 1
+        elif kind == "consumer":
+            self.consumer_joins += 1
+        else:
+            self.terminal_joins += 1
+
+    def before_consumer(self, call):
+        """Called after current QKV publication, before pair.before_attention."""
+        self.producer.owner_check()
+        c, p = self.consumer, self.producer
+        if (self.closed or self.drained or c is None or call != self.last_consumer_call + 1
+                or call != self.pair.call + 1 or not 0 < call <= c.capacity
+                or p.current_call != call or p.post_call != call - 1
+                or self.post_call != call - 1 or c.phase != "ready"
+                or c.published_call != call - 1):
+            raise ValueError("post branch requires the next consumer and its submitted predecessor")
+        row = self._observations.get(call - 1)
+        start = time.perf_counter_ns() if row is not None else None
+        if row is not None:
+            row["events"]["consumer_arrival"].record(self.owner)
+        if call > 1 and self.mode != "post_aux_join":
+            self._join(call - 1, "consumer")
+        elif self.pending_call is not None or self.joined_call != call - 1:
+            raise ValueError("immediate post result has not been joined")
+        if row is not None:
+            row["events"]["consumer_ready"].record(self.owner)
+            row["consumer_complete"] = True
+            row["consumer_submit_host_us"] = (time.perf_counter_ns() - start) / 1000
+        self.last_consumer_call = call
+
+    def forward_hook(self, module, inputs, kwargs, output):
+        if self.closed or self.drained:
+            raise ValueError("post branch is closed or already drained")
+        if self.pair.call == 0:
+            return super().forward_hook(module, inputs, kwargs, output)
+        hidden, call = kwargs["hidden_states"], self.pair.call
+        self._check_decode(module, hidden)
+        if (self.last_consumer_call != call or self.pending_call is not None
+                or self.joined_call != call - 1):
+            raise ValueError("post branch input cannot overwrite an unconsumed generation")
+        row = self._observations.get(call)
+        start = time.perf_counter_ns() if row is not None else None
+        self.pending_call = self.prepared_call = call  # Preserve storage on failure.
+        self.post_prepare_calls += 1
+        if row is not None:
+            row["post_prepare_start_ns"] = start
+        # Previous ready was waited before U(call); this next write cannot
+        # overwrite hidden_input while the preceding auxiliary MLP reads it.
+        self.hidden_input.copy_(hidden)
+        self.hidden_input_copies += 1
+        if row is not None:
+            row["events"]["fork"].record(self.owner)
+        self.input_ready.record(self.owner)
+        if self.after_ffn:
+            if self.validate and not torch.equal(self.hidden_input, hidden):
+                raise AssertionError("post input copy differs from the original hidden")
+            return output
+        self._submit_post(hidden, call)
+        return output
+
+    def after_decoder_hook(self, module, inputs, output):
+        """Submit only after this decoder's residual/FFN work has been queued."""
+        if (not self.after_ffn or getattr(module, "self_attn", None) is not self.module
+                or self.closed or self.drained):
+            raise ValueError("post submission requires its own live decoder")
+        if self.pair.call == 0:
+            if self.prepared_call is not None:
+                raise ValueError("Prefill must not prepare a Decode branch")
+            return output
+        call = self.pair.call
+        if self.prepared_call != call:
+            raise ValueError("decoder submission requires its prepared generation")
+        self._check_decode(self.module, self.hidden_input)
+        self._submit_post(self.hidden_input, call)
+        self.decoder_submit_calls += 1
+        self.deferred_submit_calls += 1
+        return output
+
+    def _predict_scores(self):
+        if self.predictor_graph is None:
+            return self.predictor(self.hidden_input).transpose(1, 2)
+        self.predictor_graph.replay()
+        self.frontend_graph_replays += 1
+        return self.graph_scores
+
+    def _submit_post(self, hidden, call):
+        if self.prepared_call != call or self.pending_call != call or call != self.pair.call:
+            raise ValueError("post submission requires its prepared generation")
+        row = self._observations.get(call)
+        self.score_stream.wait_event(self.input_ready)
+        with torch.cuda.stream(self.score_stream):
+            if row is not None:
+                row["events"]["branch_start"].record(self.score_stream)
+            scores = self._predict_scores()
+            if row is not None:
+                row["events"]["score_done"].record(self.score_stream)
+            self.update_window(self.window, scores, self.mature_score, self.drop, self.cursor)
+            if row is not None:
+                row["events"]["branch_done"].record(self.score_stream)
+            self.score_ready.record(self.score_stream)
+        self.score_launches += 1
+        self.cursor = (self.cursor + 1) % 128
+        if self.mode == "post_aux_join":
+            self._join(call, "post")
+        if self.validate:
+            # Validation alone introduces this extra wait and CPU-visible
+            # comparisons. Ordinary execution retains no per-call score tensor.
+            self.owner.wait_event(self.score_ready)
+            self.validation_ready_waits += 1
+            scores.record_stream(self.owner)
+            reference = self.press.press.score(self.module, hidden, *self.producer.qkv[1:], None, {})
+            if not torch.equal(scores, reference):
+                raise AssertionError("post auxiliary MLP differs from the original hidden score")
+            self.score_exact_checks += 1
+            self._validate_window(scores, self.mature_score, self.drop)
+        # These Host scalars mean submitted, not GPU-complete. before_consumer
+        # provides the corresponding device wait before the next actual read.
+        c = self.consumer
+        mature_start = self.pair.initial_tokens + call - 129
+        c.pending_drop_cuda = self.drop
+        c.pending_mature_position = mature_start
+        c.published_call = call
+        c.post_version, c.phase = 2 * call + 1, "ready"
+        self.producer.post_call = self.post_call = call
+        self.decode_posts += 1
+        if self.validate:
+            self.pair.observe_post(dict(cache_len=self.pair.initial_tokens + call, prefilling=False,
+                q_len=1, matured_start=mature_start, matured_drop_mask=self.drop, score_buffer_length=128))
+        if row is not None:
+            row["branch_complete"] = True
+            row["post_submit_host_us"] = (time.perf_counter_ns() - row["post_prepare_start_ns"]) / 1000
+        self.prepared_call = None
+
+    def drain(self):
+        """Charge the final unconsumed post to Finish; never fabricate U(N+1)."""
+        self.producer.owner_check()
+        if self.closed:
+            raise ValueError("cannot drain a closed post branch")
+        if self.drained:
+            return
+        if self.pending_call is not None:
+            if self.pending_call != self.post_call or self.last_consumer_call != self.post_call:
+                raise ValueError("cannot finish a partially submitted post branch")
+            self._join(self.pending_call, "terminal")
+        if self.joined_call != self.post_call:
+            raise ValueError("post branch has an unjoined final generation")
+        # Shared stream: the first layer's drain may also finish other layers.
+        # Its Host duration must not be attributed solely to this layer's work.
+        self.score_stream.synchronize()
+        self.drained = True
+
+    def close(self):
+        if self.closed:
+            return
+        # Also safe if submission failed before ready was recorded or post was
+        # published. Cleanup must not invent a successful join in that case.
+        if not self.drained:
+            self.score_stream.synchronize()
+        self.owner.synchronize()
+        self.pending_call = self.prepared_call = None
+        self.closed = True
+
+    def report(self):
+        return dict(super().report(), score_execution=self.mode,
+                    prepared_call=self.prepared_call, post_prepare_calls=self.post_prepare_calls,
+                    decoder_submit_calls=self.decoder_submit_calls,
+                    deferred_submit_calls=self.deferred_submit_calls,
+                    frontend_graph_replays=self.frontend_graph_replays,
+                    frontend_graph_builds=self.frontend_graph_builds,
+                    frontend_graph_warmups=self.frontend_graph_warmups,
+                    frontend_graph_setup_wall_us=self.frontend_graph_setup_wall_us,
+                    frontend_graph_setup_in_request=True,
+                    score_launches=self.score_launches, score_joins=self.score_joins,
+                    pending_score=self.pending_call is not None,
+                    post_joins=self.post_joins, consumer_joins=self.consumer_joins,
+                    terminal_joins=self.terminal_joins, last_consumer_call=self.last_consumer_call,
+                    joined_call=self.joined_call, score_branch_drained=self.drained,
+                    score_branch_closed=self.closed, score_setup_wall_us=self.score_setup_wall_us,
+                    hidden_input_bytes=self.hidden_input.numel() * self.hidden_input.element_size(),
+                    hidden_input_copies=self.hidden_input_copies, shared_score_stream=True,
+                    functional_event_records=2 * self.score_launches,
+                    functional_stream_waits=self.score_launches + self.score_joins,
+                    validation_ready_waits=self.validation_ready_waits,
+                    score_output_allocation=("fixed original-MLP Graph output on auxiliary stream" if self.graph_mlp
+                                             else "original MLP output, produced and consumed on auxiliary stream"),
+                    functional_counter_scope="Decode plus final ready wait in Finish; setup records excluded",
+                    bounded_storage_scope="one fixed hidden input, W128 ring and DROP per layer; "
+                                          "auxiliary temporaries require allocator measurement")
+
+    def finish_diagnostics(self):
+        if not self.closed or not self.drained:
+            raise ValueError("post branch diagnostics require successful request drain")
+        rows = []
+        for call, row in self._observations.items():
+            if call > self.score_launches:
+                continue
+            if not row["branch_complete"]:
+                raise AssertionError("incomplete post branch observation")
+            events = row["events"]
+            names = ["fork", "branch_start", "score_done", "branch_done"]
+            if row["consumer_complete"]:
+                names += ["consumer_arrival", "consumer_ready"]
+            if self.mode == "post_aux_join":
+                names += ["post_join_arrival", "post_join_ready"]
+            if row["terminal_only"]:
+                names += ["drain_arrival", "drain_ready"]
+            offsets = {name: events["fork"].elapsed_time(events[name]) * 1000 for name in names}
+            for name in events:
+                offsets.setdefault(name, None)
+            margin = (offsets["consumer_arrival"] - offsets["branch_done"]
+                      if row["consumer_complete"] else None)
+            rows.append(dict(call=call, offsets_us=offsets,
+                next_consumer_call=call + 1 if row["consumer_complete"] else None,
+                terminal_only=not row["consumer_complete"],
+                observed_completion_margin_us=margin,
+                ready_late_at_consumer_us=None if margin is None else max(0., -margin),
+                post_submit_host_us=row["post_submit_host_us"],
+                consumer_submit_host_us=row.get("consumer_submit_host_us")))
+        return dict(mode=self.mode, rows=rows, diagnostic_events=10 * len(self._observations),
+                    scope="Selected event spans, not kernel concurrency or ordinary latency. "
+                          "Consumer-ready span includes wait/marker/queue gaps. The final post has no "
+                          "next consumer; shared-stream Finish drain remains charged to the request.")
 
 
 class FixedProducerSlots:

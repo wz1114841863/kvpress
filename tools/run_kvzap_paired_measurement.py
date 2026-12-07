@@ -4,8 +4,11 @@
 O keeps ordinary phase timing, E adds only the continuous Decode boundary
 events, and H adds the existing complete-hook Host observation. A block shares
 model weights while every request creates its own predictor, cache and Graph.
-The optional score comparison uses four paths and ordinary-only symmetric
-blocks; its stream diagnostics and independent memory runs are separate.
+The optional score comparisons use four paths and ordinary-only symmetric
+blocks; stream diagnostics and independent memory runs are separate. The post
+auxiliary comparison also reports Decode plus Finish, including the final drain.
+The six-path Host-submit comparison crosses after-FFN submission with an MLP
+Graph, preserving ordinary timing and complete request preparation costs.
 """
 from __future__ import annotations
 
@@ -32,6 +35,14 @@ SCORE_ORDERS = (
     ("pre_serial", "fixed", "pre_aux"), ("pre_aux", "fixed", "pre_serial"),
     ("pre_serial", "pre_aux", "fixed"), ("fixed", "pre_aux", "pre_serial"),
 )
+POST_AUX_VARIANTS = ("full", "fixed", "post_aux_join", "post_aux_deferred")
+POST_AUX_ORDERS = tuple(tuple({"fixed": "fixed", "pre_serial": "post_aux_join",
+                              "pre_aux": "post_aux_deferred"}[variant] for variant in order)
+                        for order in SCORE_ORDERS)
+HOST_SUBMIT_VARIANTS = ("full", "fixed", "post_aux_deferred", "post_aux_after_ffn",
+                        "post_aux_graph", "post_aux_after_ffn_graph")
+HOST_SUBMIT_ORDERS = tuple(HOST_SUBMIT_VARIANTS[i:] + HOST_SUBMIT_VARIANTS[:i] for i in range(6))
+POST_BRANCH_VARIANTS = (*POST_AUX_VARIANTS[2:], *HOST_SUBMIT_VARIANTS[3:])
 ORDERS = (
     ("full", "generic", "fixed"), ("fixed", "generic", "full"),
     ("generic", "full", "fixed"), ("fixed", "full", "generic"),
@@ -60,16 +71,29 @@ def reset_check_schedule():
             + [("check", v, "O") for v in reversed(VARIANTS)])
 
 
-def score_schedule(block=None):
+def score_schedule(block=None, *, post_aux=False):
     """Four paths, ordinary only; symmetric pairs have the same mean position."""
+    variants = POST_AUX_VARIANTS if post_aux else SCORE_VARIANTS
+    orders = POST_AUX_ORDERS if post_aux else SCORE_ORDERS
     if block is None:
-        return [("check", v, "O") for v in (*SCORE_VARIANTS, *reversed(SCORE_VARIANTS))]
+        return [("check", v, "O") for v in (*variants, *reversed(variants))]
     if block not in range(6):
         raise ValueError("exactly six score-comparison blocks")
-    sparse = SCORE_ORDERS[block]
+    sparse = orders[block]
     order = ("full", *sparse, *reversed(sparse), "full")
     return ([("warmup", v, "O") for v in ("full", *sparse)]
             + [("formal", v, "O") for v in order])
+
+
+def host_submit_schedule(block=None):
+    """Six rotated paths, each repeated in reverse order within every block."""
+    if block is None:
+        return [("check", v, "O") for v in (*HOST_SUBMIT_VARIANTS, *reversed(HOST_SUBMIT_VARIANTS))]
+    if block not in range(6):
+        raise ValueError("exactly six Host-submit blocks")
+    order = HOST_SUBMIT_ORDERS[block]
+    return ([("warmup", v, "O") for v in order]
+            + [("formal", v, "O") for v in (*order, *reversed(order))])
 
 
 def request_trace_schedule():
@@ -91,6 +115,7 @@ def validate_request_trace_pair(ordinary, traced, reference, jit_entries):
                 or sample.get('outer_diagnostics') is not None
                 or sample.get('score_diagnostics') is not None
                 or sample.get('memory') is not None
+                or sample.get('launch_observation') is not None
                 or sample['jit_entries_before'] != sample['jit_entries_after']
                 or sample['jit_entries_after'] != jit_entries
                 or any(row['checks'] for row in sample['results'])
@@ -153,7 +178,8 @@ def validate_request_trace_pair(ordinary, traced, reference, jit_entries):
 def run_request_trace_comparison(base, *, task_root, evidence_root):
     """Six bounded child requests; no statistical or trace-quality PASS inferred."""
     if (getattr(base, 'request_trace', False) or base.outer_diagnostics or base.boundary_diagnostics
-            or base.score_diagnostics or base.score_execution != 'post'):
+            or base.score_diagnostics or base.score_execution != 'post'
+            or getattr(base, 'launch_observation', 'none') != 'none'):
         raise ValueError('request comparison owns its O/Trace options and requires post scoring')
     task_root, evidence_root = task_root.resolve(), evidence_root.resolve()
     references, entries = _compact_references(evidence_root, ('full', 'fixed'))
@@ -242,20 +268,29 @@ def _write_new(path, value):
         f.write("\n")
 
 
-def run_sequence(base_args, *, task_root, evidence_root, block=None, score_comparison=False):
+def run_sequence(base_args, *, task_root, evidence_root, block=None, score_comparison=False,
+                 post_aux_comparison=False, host_submit_comparison=False):
     from tools.run_kvzap_single_path import run
 
     if getattr(base_args, 'request_trace', False):
         raise ValueError('resident O/E/H blocks cannot contain request Trace; use request-trace mode')
+    if getattr(base_args, 'launch_observation', 'none') != 'none':
+        raise ValueError('launch observation must stay separate from ordinary paired blocks')
     sequence_start = time.perf_counter_ns()
     is_check = block is None
-    schedule = (score_schedule(block) if score_comparison else
-                reset_check_schedule() if is_check else block_schedule(block))
+    if sum((score_comparison, post_aux_comparison, host_submit_comparison)) > 1:
+        raise ValueError('choose one score comparison')
+    comparison = score_comparison or post_aux_comparison or host_submit_comparison
+    if host_submit_comparison:
+        variants, schedule = HOST_SUBMIT_VARIANTS, host_submit_schedule(block)
+    else:
+        variants = POST_AUX_VARIANTS if post_aux_comparison else SCORE_VARIANTS if score_comparison else VARIANTS
+        schedule = (score_schedule(block, post_aux=post_aux_comparison) if comparison else
+                    reset_check_schedule() if is_check else block_schedule(block))
     output = task_root / ("reset_check" if is_check else f"block_{block}")
     output.mkdir(parents=True, exist_ok=False)
     prepare_start = time.perf_counter_ns()
-    references, frozen_jit_entries = _compact_references(
-        evidence_root, SCORE_VARIANTS if score_comparison else VARIANTS)
+    references, frozen_jit_entries = _compact_references(evidence_root, variants)
     evidence_prepare_us = (time.perf_counter_ns()-prepare_start)/1000
     metadata = dict(schema="kvzap-paired-sequence-1", block=block,
         evidence_root=str(evidence_root.resolve()), task_root=str(task_root.resolve()),
@@ -264,6 +299,8 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
               "Warmups, model load and inter-request cleanup are separately retained; "
               "formal request wall still includes setup, Prefill, all Decode and finish.",
         schedule=[dict(role=r, variant=v, mode=m) for r, v, m in schedule])
+    if host_submit_comparison:
+        metadata.update(comparison='host_submit', variants=list(variants))
     _write_new(output / "schedule.json", metadata)
     resident, rows = {}, []
     for index, (role, variant, mode) in enumerate(schedule):
@@ -272,9 +309,9 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
         args = copy.copy(base_args)
         args.action = "check" if is_check else "bench"
         args.path = "full" if variant == "full" else "sparse"
-        args.selection_dispatch = "fixed" if variant in {"fixed", "pre_serial", "pre_aux"} else "generic"
-        if score_comparison:
-            args.score_execution = variant if variant in {"pre_serial", "pre_aux"} else "post"
+        args.selection_dispatch = "fixed" if variant != "full" and variant != "generic" else "generic"
+        if comparison:
+            args.score_execution = variant if variant not in {"full", "fixed"} else "post"
             args.score_diagnostics = False
             args.selection_reference = None
         args.outer_diagnostics, args.boundary_diagnostics = mode == "H", mode == "E"
@@ -310,7 +347,7 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
                   "Cleanup is outside Decode but included in request_plus_reset_wall_us.")
         summary["request_plus_reset_wall_us"] = summary["request_wall_us"] + reset_host_us + cleanup_us
         _validate_sample(summary, variant, mode, references[variant], action=args.action,
-                         jit_entries=frozen_jit_entries[variant])
+                         jit_entries=frozen_jit_entries[variant], host_submit=host_submit_comparison)
         if summary["resident_model_reused"] != (index > 0):
             raise AssertionError("model reuse differs from the request sequence")
         if index > 0 and summary["model_tokenizer_setup_us"] != 0:
@@ -366,7 +403,23 @@ def _compact_references(evidence_root, variants=VARIANTS):
     return references, entries
 
 
-def _validate_sample(summary, variant, mode, reference, *, action, jit_entries):
+def _validate_sample(summary, variant, mode, reference, *, action, jit_entries, host_submit=False,
+                     launch_observation=None):
+    # Explicit opt-in for the separate O/M/T driver. Ordinary callers continue
+    # to reject all launch observation, including marker-only requests.
+    observation = summary.get('launch_observation')
+    if launch_observation is not None:
+        if launch_observation not in {'nvtx', 'nsys'} or mode != 'O' or observation is None:
+            raise AssertionError('invalid separate launch observation contract')
+        counts = observation.get('counts', {})
+        profiled = int(launch_observation == 'nsys')
+        if (observation.get('schema') != 'kvzap-launch-observation-1'
+                or observation.get('mode') != launch_observation or observation.get('window') != [124, 132]
+                or counts.get('decode_steps') != 9 or not counts.get('nvtx_push')
+                or counts.get('nvtx_push') != counts.get('nvtx_pop')
+                or any(counts.get(key) != profiled for key in
+                       ('cuda_profiler_start', 'cuda_profiler_stop', 'device_synchronize'))):
+            raise AssertionError('launch observation window, markers or synchronization differs')
     if (summary["status"] != "PASS" or summary["action"] != action
             or summary["contract"] != reference["contract"]
             or summary["token_ids"] != reference["token_ids"]
@@ -377,7 +430,8 @@ def _validate_sample(summary, variant, mode, reference, *, action, jit_entries):
             or not summary.get("resident_request")
             or summary.get("resident_reset", {}).get("status") != "PASS"
             or summary["diagnostics"] or summary["memory"] is not None
-            or summary.get('request_trace') is not None):
+            or summary.get('request_trace') is not None
+            or (launch_observation is None and observation is not None)):
         raise AssertionError(f"contract, trajectory, JIT or reset gate failed: {variant}/{mode}")
     reset = summary["resident_reset"]
     if reset["tracked_objects"] < 1 or reset["dead_objects"] != reset["tracked_objects"]:
@@ -415,14 +469,46 @@ def _validate_sample(summary, variant, mode, reference, *, action, jit_entries):
         if (front["validation_oracle"] or front["score_exact_checks"] or front["window_exact_checks"]
                 or front["future_score_table_bytes"] or front["post_call"] != 257 or front["cursor"] != 1):
             raise AssertionError("selection lifecycle or oracle gate failed")
-        if variant in {"fixed", "pre_serial", "pre_aux"} and (
+        if variant == 'fixed_graph':
+            from tools.run_kvzap_single_path import check_fixed_graph_report
+            check_fixed_graph_report(front, 257)
+        if variant in ("fixed", "pre_serial", "pre_aux", *POST_BRANCH_VARIANTS) and (
                 front["decode_posts"] != 257 or front["fused_maturity_launches"] != 257):
             raise AssertionError("fixed selection count differs")
-        if variant in {"pre_serial", "pre_aux"} and (
+        if variant in ("pre_serial", "pre_aux", *POST_BRANCH_VARIANTS) and (
                 front.get("score_execution") != variant or front.get("score_launches") != 257
                 or front.get("score_joins") != 257 or front.get("pending_score") is not False
                 or front.get("score_branch_closed") is not True):
             raise AssertionError("score branch did not complete its request")
+        if variant in POST_BRANCH_VARIANTS:
+            deferred = variant != "post_aux_join"
+            if (front.get("hidden_input_bytes") != 8192 or front.get("hidden_input_copies") != 257
+                    or front.get("score_branch_drained") is not True
+                    or front.get("shared_score_stream") is not True
+                    or front.get("validation_ready_waits") != 0
+                    or front.get("post_joins") != (0 if deferred else 257)
+                    or front.get("consumer_joins") != (256 if deferred else 0)
+                    or front.get("terminal_joins") != (1 if deferred else 0)
+                    or front.get("last_consumer_call") != 257 or front.get("joined_call") != 257
+                    or front.get("functional_event_records") != 514
+                    or front.get("functional_stream_waits") != 514):
+                raise AssertionError("post auxiliary bounded input or consumer/terminal handoff gate failed")
+        if variant in HOST_SUBMIT_VARIANTS[3:] or (host_submit and variant == 'post_aux_deferred'):
+            after_ffn = variant in {'post_aux_after_ffn', 'post_aux_after_ffn_graph'}
+            graph = variant in {'post_aux_graph', 'post_aux_after_ffn_graph'}
+            if (front.get('post_prepare_calls') != 257
+                    or front.get('decoder_submit_calls') != (257 if after_ffn else 0)
+                    or front.get('deferred_submit_calls') != (257 if after_ffn else 0)
+                    or 'prepared_call' not in front or front['prepared_call'] is not None
+                    or front.get('frontend_graph_replays') != (257 if graph else 0)
+                    or front.get('frontend_graph_builds') != (1 if graph else 0)
+                    or front.get('frontend_graph_warmups') != (3 if graph else 0)
+                    or front.get('frontend_graph_setup_in_request') is not True):
+                raise AssertionError('Host-submit preparation, decoder publication or MLP Graph gate failed')
+            setup_us = front.get('frontend_graph_setup_wall_us')
+            if (not isinstance(setup_us, (int, float)) or not math.isfinite(setup_us)
+                    or setup_us < 0 or (not graph and setup_us != 0)):
+                raise AssertionError('MLP Graph setup cost is missing, invalid or assigned to a non-Graph path')
     outer = summary["outer_diagnostics"]
     if mode == "O":
         if outer is not None or summary.get("score_diagnostics") is not None:
@@ -529,17 +615,33 @@ def analyze(task_root, evidence_root):
     return report
 
 
-def analyze_score(task_root, evidence_root):
+def host_submit_contrasts(block_means):
+    """Paired cost contrasts for after-FFN submission crossed with an MLP Graph."""
+    base, after, graph, both = HOST_SUBMIT_VARIANTS[2:]
+    values = {
+        'after_ffn_without_graph': [m[after]-m[base] for m in block_means],
+        'after_ffn_with_graph': [m[both]-m[graph] for m in block_means],
+        'graph_at_post': [m[graph]-m[base] for m in block_means],
+        'graph_after_ffn': [m[both]-m[after] for m in block_means],
+        'after_ffn_x_graph_interaction': [m[both]-m[after]-m[graph]+m[base] for m in block_means],
+    }
+    return {name: paired_stats(differences) for name, differences in values.items()}
+
+
+def analyze_score(task_root, evidence_root, *, post_aux=False, host_submit=False):
     """Ordinary six-block evidence; no automated follow-up or diagnostic pooling."""
-    references, entries = _compact_references(evidence_root, SCORE_VARIANTS)
+    if post_aux and host_submit:
+        raise ValueError('choose one score comparison')
+    variants = HOST_SUBMIT_VARIANTS if host_submit else POST_AUX_VARIANTS if post_aux else SCORE_VARIANTS
+    references, entries = _compact_references(evidence_root, variants)
     blocks, bills = [], []
     for block in (None, *range(6)):
         folder = "reset_check" if block is None else f"block_{block}"
         record = _read(task_root / folder / "sequence_summary.json")
-        schedule = score_schedule(block)
+        schedule = host_submit_schedule(block) if host_submit else score_schedule(block, post_aux=post_aux)
         if record["status"] != "PASS" or len(record["rows"]) != len(schedule):
             raise AssertionError(f"incomplete score sequence: {folder}")
-        samples = {v: [] for v in SCORE_VARIANTS}
+        samples = {v: [] for v in variants}
         warmup_us = 0.
         for row, expected in zip(record["rows"], schedule):
             if (row["role"], row["variant"], row["mode"]) != expected:
@@ -547,7 +649,7 @@ def analyze_score(task_root, evidence_root):
             s = _read(Path(row["summary"]))
             v = row["variant"]
             _validate_sample(s, v, "O", references[v], action="check" if block is None else "bench",
-                             jit_entries=entries[v])
+                             jit_entries=entries[v], host_submit=host_submit)
             if s["resident_model_reused"] != (row["index"] > 0) or (
                     row["index"] > 0 and s["model_tokenizer_setup_us"] != 0):
                 raise AssertionError("resident model reuse or loading changed")
@@ -565,27 +667,51 @@ def analyze_score(task_root, evidence_root):
             warmup_request_ms=warmup_us/1000, inter_request_gc_ms=record["cleanup_gc_us"]/1000,
             sequence_wall_ms=record["sequence_wall_us"]/1000))
     metrics = {}
-    for metric in ("decode", "decode_event", "request", "request_plus_reset"):
+    metric_names = (("decode", "decode_finish", "request", "request_plus_reset") if host_submit else
+                    ("decode", "decode_event", "decode_finish", "request", "request_plus_reset") if post_aux else
+                    ("decode", "decode_event", "request", "request_plus_reset"))
+    for metric in metric_names:
         def value(sample):
+            if metric == "decode_finish":
+                return sum(sample["timing"][name]["wall_us"] for name in ("decode", "finish"))/1000
             if metric.startswith("decode"):
                 return sample["timing"]["decode"]["event_us" if metric.endswith("event") else "wall_us"]/1000
             return sample[f"{metric}_wall_us"]/1000
         means = [{v: statistics.mean(value(s) for s in rows) for v, rows in b.items()} for b in blocks]
-        comparisons = {f"{a}_minus_{b}": paired_stats([m[a]-m[b] for m in means]) for a, b in (
-            ("pre_serial", "fixed"), ("pre_aux", "fixed"), ("pre_aux", "pre_serial"),
-            ("fixed", "full"), ("pre_serial", "full"), ("pre_aux", "full"))}
+        if host_submit:
+            pairs = [(a, b) for a in variants[2:] for b in ('fixed', 'full')]
+            pairs += [(a, 'post_aux_deferred') for a in variants[3:]] + [('fixed', 'full')]
+        else:
+            immediate, deferred = variants[2:]
+            pairs = ((immediate, "fixed"), (deferred, "fixed"), (deferred, immediate),
+                     ("fixed", "full"), (immediate, "full"), (deferred, "full"))
+        comparisons = {f"{a}_minus_{b}": paired_stats([m[a]-m[b] for m in means]) for a, b in pairs}
         metrics[metric] = dict(block_means_ms=means, comparisons=comparisons,
             ordinary_repeat_second_minus_first={v: paired_stats([
-                value(b[v][1])-value(b[v][0]) for b in blocks]) for v in SCORE_VARIANTS})
+                value(b[v][1])-value(b[v][0]) for b in blocks]) for v in variants})
+        if host_submit:
+            metrics[metric]['factorial_contrasts'] = host_submit_contrasts(means)
     resource = _read(task_root / "run/resource_gate.json")
     if resource["status"] != "PASS":
         raise AssertionError("resource gate failed")
-    report = dict(status="PASS", schema="kvzap-score-paired-analysis-1", blocks=6,
-        correctness_requests=8, formal_requests=48, warmup_requests=24, metrics=metrics,
+    schema = ('kvzap-host-submit-paired-analysis-1' if host_submit else
+              'kvzap-post-aux-paired-analysis-1' if post_aux else 'kvzap-score-paired-analysis-1')
+    report = dict(status="PASS", schema=schema, blocks=6,
+        correctness_requests=2*len(variants), formal_requests=12*len(variants),
+        warmup_requests=6*len(variants), metrics=metrics,
         separate_process_and_warmup_bills=bills, resource_gate=resource,
         scope="Resident model, fresh request state and Graph; initialization and first Graph included. "
               "Decode event spans include submission gaps, not pure kernel time. Diagnostics and isolated "
-              "memory runs remain separate. No outlier deletion, added blocks or automatic follow-up.")
+              "memory runs remain separate. No outlier deletion, added blocks or automatic follow-up."
+              + (" Post auxiliary final work is drained in Finish; judge Decode plus Finish and the full request, "
+                 "not a reduction in Decode alone." if post_aux or host_submit else ""))
+    if host_submit:
+        report.update(variants=list(variants),
+            factorial_scope='Base=post_aux_deferred; after-FFN submission and MLP Graph form a 2x2 comparison. '
+                'Graph preparation remains inside each request. Contrasts are costs: negative is faster. '
+                'Interaction=(both-after_ffn)-(graph-base); negative indicates a larger combined cost reduction '
+                'than the sum of the two individual reductions. These are paired six-block contrasts, not '
+                'token-level replication or pure module-cost attribution.')
     _write_new(task_root / "paired_analysis.json", report)
     return report
 
@@ -598,12 +724,19 @@ def main():
     p.add_argument("--evidence-root", type=Path, required=True)
     p.add_argument("--score-comparison", action="store_true",
                    help="Six ordinary Full/fixed/pre_serial/pre_aux blocks, without O/E/H crossover")
+    p.add_argument("--post-aux-comparison", action="store_true",
+                   help="Six ordinary Full/fixed/post_aux_join/post_aux_deferred blocks, with terminal drain charged")
+    p.add_argument("--host-submit-comparison", action="store_true",
+                   help="Six ordinary six-path blocks crossing after-FFN submission with an MLP Graph")
     args, remaining = p.parse_known_args()
+    if sum((args.score_comparison, args.post_aux_comparison, args.host_submit_comparison)) > 1:
+        p.error('choose only one comparison flag')
     if args.mode == "analyze":
         if remaining or args.block is not None:
             p.error("analyze accepts only task/evidence roots")
-        if args.score_comparison:
-            report = analyze_score(args.task_root, args.evidence_root)
+        if args.score_comparison or args.post_aux_comparison or args.host_submit_comparison:
+            report = analyze_score(args.task_root, args.evidence_root, post_aux=args.post_aux_comparison,
+                                   host_submit=args.host_submit_comparison)
             print(json.dumps(dict(status=report["status"], automatic_followup=False)), flush=True)
             return
         report = analyze(args.task_root, args.evidence_root)
@@ -616,8 +749,8 @@ def main():
     base = build_parser().parse_args(["check" if args.mode == "check" else "bench",
         "--path", "full", "--output", str(args.task_root / "unused"), *remaining])
     if args.mode == 'request-trace':
-        if args.score_comparison:
-            p.error('request-trace observes only Full/fixed post; omit --score-comparison')
+        if args.score_comparison or args.post_aux_comparison or args.host_submit_comparison:
+            p.error('request-trace observes only Full/fixed post; omit score comparison flags')
         if base.layers != [0, 17, 35] or base.selected_cache != 'backend':
             p.error('request-trace requires layers 0/17/35 and backend cache ownership')
         run_request_trace_comparison(base, task_root=args.task_root, evidence_root=args.evidence_root)
@@ -625,7 +758,8 @@ def main():
     if base.steps != 257 or base.context_tokens != 4096 or base.layers != [0, 17, 35] or base.selected_cache != "backend":
         p.error("this bounded comparison requires 4K/257 steps, layers 0/17/35, backend cache ownership")
     run_sequence(base, task_root=args.task_root, evidence_root=args.evidence_root, block=args.block,
-                 score_comparison=args.score_comparison)
+                 score_comparison=args.score_comparison, post_aux_comparison=args.post_aux_comparison,
+                 host_submit_comparison=args.host_submit_comparison)
 
 
 if __name__ == "__main__":

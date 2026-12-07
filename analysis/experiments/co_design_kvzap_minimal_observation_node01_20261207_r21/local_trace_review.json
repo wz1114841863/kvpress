@@ -1,0 +1,251 @@
+{
+  "status": "PASS",
+  "captures": 12,
+  "focus_cases": 108,
+  "backend_graph_replays": 108,
+  "predictor_graph_replays": 54,
+  "cases_with_next_consumer": 108,
+  "reports": [
+    {
+      "path": "g0_fixed_graph_trace/01_measured_fixed_graph_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19379,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17263814764602411,
+          -17263814764601832
+        ],
+        "matched_spans": 198,
+        "checked_brackets": 396,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g0_fixed_trace/01_measured_fixed_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19460,
+      "gpu_activity_count": 19530,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17263704785365582,
+          -17263704785365005
+        ],
+        "matched_spans": 198,
+        "checked_brackets": 396,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_trace/01_measured_post_aux_after_ffn_graph_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19595,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264258852700132,
+          -17264258852699557
+        ],
+        "matched_spans": 279,
+        "checked_brackets": 558,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g0_post_aux_after_ffn_trace/01_measured_post_aux_after_ffn_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19703,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264036847644633,
+          -17264036847644045
+        ],
+        "matched_spans": 279,
+        "checked_brackets": 558,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g0_post_aux_deferred_trace/01_measured_post_aux_deferred_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19703,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17263925376833529,
+          -17263925376832972
+        ],
+        "matched_spans": 252,
+        "checked_brackets": 504,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g0_post_aux_graph_trace/01_measured_post_aux_graph_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19595,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264147182649534,
+          -17264147182648954
+        ],
+        "matched_spans": 252,
+        "checked_brackets": 504,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g1_fixed_graph_trace/01_measured_fixed_graph_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19379,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264772857931422,
+          -17264772857930862
+        ],
+        "matched_spans": 198,
+        "checked_brackets": 396,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g1_fixed_trace/01_measured_fixed_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19460,
+      "gpu_activity_count": 19530,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264885398063466,
+          -17264885398062887
+        ],
+        "matched_spans": 198,
+        "checked_brackets": 396,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_trace/01_measured_post_aux_after_ffn_graph_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19595,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264322239438279,
+          -17264322239437670
+        ],
+        "matched_spans": 279,
+        "checked_brackets": 558,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g1_post_aux_after_ffn_trace/01_measured_post_aux_after_ffn_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19703,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264549257633587,
+          -17264549257633009
+        ],
+        "matched_spans": 279,
+        "checked_brackets": 558,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g1_post_aux_deferred_trace/01_measured_post_aux_deferred_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19703,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264663223020118,
+          -17264663223019532
+        ],
+        "matched_spans": 252,
+        "checked_brackets": 504,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    },
+    {
+      "path": "g1_post_aux_graph_trace/01_measured_post_aux_graph_nsys",
+      "status": "REVIEWED_CAPTURE_NOT_ORDINARY_ATTRIBUTION",
+      "cases": 9,
+      "api_count": 19595,
+      "gpu_activity_count": 19557,
+      "clock": {
+        "status": "Verified",
+        "method": "Nsight NVTX endpoint bracket intersection; integer nanoseconds",
+        "offset_ns_interval": [
+          -17264436187939496,
+          -17264436187938951
+        ],
+        "matched_spans": 252,
+        "checked_brackets": 504,
+        "failures": [],
+        "sqlite_host_gpu_axis": "Nsight-provided CUDA API/activity association",
+        "gpu_physical_calibration_precision": "Unknown"
+      }
+    }
+  ],
+  "scope": "Recomputed from Nsight SQLite with executed source. Activity intervals do not establish ordinary overlap or zero loss; exact ready-event time and GPU stall remain Unknown."
+}

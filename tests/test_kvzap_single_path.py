@@ -3,6 +3,7 @@ import sys
 import weakref
 import copy
 import gc
+import json
 from collections import Counter
 from types import SimpleNamespace
 
@@ -138,10 +139,127 @@ def test_score_selection_reference_rejects_exact_terminal_changes(field):
         single.compare_terminal(changed, expected, 'serial reference')
 
 
-def test_score_branch_proof_requires_each_launch_join_and_frozen_selection():
+@pytest.mark.parametrize('actual,reference,expected', [
+    ([[1, 2]], [[1, 2]], None),
+    ([[1, 8, 3]], [[1, 2, 3]], dict(batch_1based=1, token_1based=2, actual=8, reference=2)),
+    ([[1, 2]], [[1, 2, 3]], dict(batch_1based=1, token_1based=3, actual=None, reference=3)),
+    ([[1, 2]], [[1]], dict(batch_1based=1, token_1based=2, actual=2, reference=None)),
+    ([[1], [2, 8]], [[1], [2, 3]], dict(batch_1based=2, token_1based=2, actual=8, reference=3)),
+])
+def test_failure_first_token_difference_uses_generated_one_based_index(actual, reference, expected):
+    assert single.first_token_difference(actual, reference) == expected
+
+
+def test_failure_snapshot_uses_actual_positions_without_borrowing_reference_selection():
+    physical = torch.tensor([40., 0., 20., 30., 10.]).reshape(-1, 1, 1)
+    positions = (torch.tensor([4, 0, 2]), torch.tensor([3, 1]))
+    state = SimpleNamespace(heads=2, total_tokens=5, positions=positions,
+                            materialize=lambda: (physical, physical + 1))
+    pair = SimpleNamespace(contexts={'sparse': SimpleNamespace(state=state, graph_output=torch.ones(1))})
+    frontend = SimpleNamespace(window=torch.arange(8).reshape(1, 2, 4),
+                               mature_score=torch.tensor([[[2], [3]]]),
+                               drop=torch.tensor([[[False], [True]]]))
+    result = single.capture_failure_terminal(path='sparse', layers=[0], pairs={0: pair},
+        frontends={0: frontend}, output=None, final_logits=torch.tensor([1., 2.]))
+    row = result['0']
+    assert torch.equal(row['keys'].flatten(), torch.tensor([0., 20., 40., 10., 30.]))
+    assert torch.equal(row['values'], row['keys'] + 1)
+    assert all(torch.equal(a, b) for a, b in zip(row['physical_positions'], positions))
+    assert torch.equal(row['selected'], torch.tensor([[True, False, True, False, True],
+                                                     [False, True, False, True, False]]))
+    assert torch.equal(row['score_ring'], frontend.window)
+    assert torch.equal(row['pending_drop'], frontend.drop)
+
+
+def failure_context_for_test():
+    return dict(action='validate', contract=dict(path='sparse', layers=[0], seed=42),
+                request_clock=dict(start_perf_ns=100, end_perf_ns=200),
+                timing=dict(decode=dict(wall_us=1.)),
+                results=[dict(layer=0, posts=[dict(call=1, post_version=3,
+                    matured_start=0, drop_bits=[False, True])], checks=[dict(lengths=[2, 3])])],
+                frontends=[dict(layer=0, score_launches=2)], adapters=[dict(layer=0, backend_calls=2)])
+
+
+def test_failure_trajectory_artifacts_preserve_tokens_state_reports_and_pass_files(tmp_path):
+    reference = tmp_path/'reference'
+    reference.mkdir()
+    reference_terminal = {'logits': torch.tensor([1., 2.]), '0': {'keys': torch.tensor([3.])}}
+    torch.save(reference_terminal, reference/'terminal.pt')
+    output = tmp_path/'failed'
+    output.mkdir()
+    (output/'summary.json').write_text('existing summary must remain unchanged')
+    (output/'terminal.pt').write_bytes(b'existing terminal must remain unchanged')
+    actual = {'logits': torch.tensor([1., 3.]), '0': {'keys': torch.tensor([4.])}}
+    context = failure_context_for_test()
+    with pytest.raises(AssertionError, match='score scheduling changed the frozen fixed selection trajectory'):
+        try:
+            raise AssertionError('score scheduling changed the frozen fixed selection trajectory')
+        except AssertionError as error:
+            single.record_validation_failure(output, kind='selection_trajectory', error=error,
+                token_ids=[[7, 8]], reference_tokens=[[7, 9]],
+                reference_path=reference/'summary.json', context=context, terminal_factory=lambda: actual)
+            raise
+    report = json.loads((output/'failure.json').read_text())
+    assert report['status'] == 'FAIL' and report['kind'] == 'selection_trajectory'
+    assert report['actual_token_ids'] == [[7, 8]] and report['reference_token_ids'] == [[7, 9]]
+    assert report['first_differing_token_1based'] == 2
+    for key, value in context.items():
+        assert report[key] == value
+    saved = torch.load(output/'failure_terminal.pt', map_location='cpu', weights_only=True)
+    assert torch.equal(saved['actual']['logits'], actual['logits'])
+    assert torch.equal(saved['reference']['0']['keys'], reference_terminal['0']['keys'])
+    assert {x['field'] for x in report['common_tensor_mismatches']} == {'/logits', '/0/keys'}
+    assert (output/'summary.json').read_text() == 'existing summary must remain unchanged'
+    assert (output/'terminal.pt').read_bytes() == b'existing terminal must remain unchanged'
+
+
+def test_failure_terminal_comparison_retains_compared_actual_and_original_assertion(tmp_path):
+    actual = {'logits': torch.tensor([1.]), '0': {'selected': torch.tensor([True, False])}}
+    expected = {'logits': torch.tensor([1.]), '0': {'selected': torch.tensor([False, True])}}
+    with pytest.raises(AssertionError, match='frozen selection terminal state differs at 0'):
+        try:
+            single.compare_terminal(actual, expected, 'frozen selection')
+        except AssertionError as error:
+            single.record_validation_failure(tmp_path, kind='selection_terminal', error=error,
+                token_ids=[[1]], reference_tokens=[[1]], reference_path=tmp_path/'reference/summary.json',
+                context=failure_context_for_test(), terminal_factory=lambda: actual,
+                reference_terminal=expected, compared_terminal=actual)
+            raise
+    report = json.loads((tmp_path/'failure.json').read_text())
+    assert report['first_difference'] is None and report['first_differing_token_1based'] is None
+    assert report['common_tensor_mismatches'][0]['field'] == '/0/selected'
+    saved = torch.load(tmp_path/'failure_terminal.pt', map_location='cpu', weights_only=True)
+    assert torch.equal(saved['compared_actual']['0']['selected'], actual['0']['selected'])
+    assert torch.equal(saved['reference']['0']['selected'], expected['0']['selected'])
+    assert not (tmp_path/'terminal.pt').exists() and not (tmp_path/'summary.json').exists()
+
+
+def test_failure_snapshot_error_is_recorded_without_replacing_original_assertion(tmp_path):
+    original = AssertionError('score scheduling changed the frozen fixed selection trajectory')
+
+    def cannot_snapshot():
+        raise RuntimeError('simulated snapshot read failure')
+
+    with pytest.raises(AssertionError, match='score scheduling changed the frozen fixed selection trajectory'):
+        try:
+            raise original
+        except AssertionError as error:
+            single.record_validation_failure(tmp_path, kind='selection_trajectory', error=error,
+                token_ids=[[1, 2]], reference_tokens=[[1, 3]], reference_path=None,
+                context=failure_context_for_test(), terminal_factory=cannot_snapshot)
+            raise
+    report = json.loads((tmp_path/'failure.json').read_text())
+    assert report['actual_token_ids'] == [[1, 2]] and report['first_differing_token_1based'] == 2
+    assert 'simulated snapshot read failure' in report['snapshot_error']
+    assert any('simulated snapshot read failure' in note for note in original.__notes__)
+    assert not (tmp_path/'summary.json').exists()
+
+
+@pytest.mark.parametrize('mode', ['pre_aux', 'post_aux_join', 'post_aux_deferred'])
+def test_score_branch_proof_requires_each_launch_join_and_frozen_selection(mode):
     steps = 2
     contract = dict(path='sparse', layers=[0], selection_dispatch='fixed_single_fused_w128_v1',
-                    score_execution='pre_aux')
+                    score_execution=mode)
     proof = dict(schema=single.SCHEMA, contract=contract, status='PASS', action='validate', steps=steps,
         generation_checks=[True] * (steps + 1), selector_posts=steps + 1,
         results=[dict(completed_calls=steps, checks=[dict(finite=True, copied_kv_exact=True,
@@ -152,15 +270,31 @@ def test_score_branch_proof_requires_each_launch_join_and_frozen_selection():
                        native_decode=0, native_prefill=1, readers=1)],
         frontends=[dict(score_exact_checks=steps+1, window_exact_checks=steps+1,
                        selection_dispatch=contract['selection_dispatch'], decode_posts=steps,
-                       fused_maturity_launches=steps, score_execution='pre_aux',
+                       fused_maturity_launches=steps, score_execution=mode,
                        score_launches=steps, score_joins=steps, pending_score=False)],
         selection_reference={'status': 'PASS'})
+    if mode.startswith('post_aux_'):
+        deferred = mode == 'post_aux_deferred'
+        proof['frontends'][0].update(hidden_input_copies=steps, hidden_input_bytes=8192,
+            score_branch_closed=True, post_joins=0 if deferred else steps,
+            consumer_joins=steps-1 if deferred else 0, terminal_joins=1 if deferred else 0,
+            score_branch_drained=True, shared_score_stream=True,
+            last_consumer_call=steps, joined_call=steps, functional_event_records=2*steps,
+            functional_stream_waits=2*steps, validation_ready_waits=steps)
     single.check_gate(proof, contract, steps)
     for field, value in (('score_launches', steps-1), ('score_joins', steps-1), ('pending_score', True)):
         changed = copy.deepcopy(proof)
         changed['frontends'][0][field] = value
         with pytest.raises(ValueError, match='score branch'):
             single.check_gate(changed, contract, steps)
+    if mode.startswith('post_aux_'):
+        for field, value in (('hidden_input_copies', steps-1), ('hidden_input_bytes', 16384),
+                             ('score_branch_closed', False), ('terminal_joins', 2),
+                             ('consumer_joins', steps), ('post_joins', steps+1)):
+            changed = copy.deepcopy(proof)
+            changed['frontends'][0][field] = value
+            with pytest.raises(ValueError, match='post auxiliary'):
+                single.check_gate(changed, contract, steps)
     proof.pop('selection_reference')
     with pytest.raises(ValueError, match='score branch'):
         single.check_gate(proof, contract, steps)
@@ -443,27 +577,204 @@ def test_paired_measurement_has_fixed_blocks_balanced_ordinary_repeats_and_modes
         block_schedule(6)
 
 
-def test_score_comparison_balances_all_paths_and_never_mixes_diagnostics():
-    from tools.run_kvzap_paired_measurement import SCORE_VARIANTS, score_schedule
+@pytest.mark.parametrize('post_aux', [False, True])
+def test_score_comparison_balances_all_paths_and_never_mixes_diagnostics(post_aux):
+    from tools.run_kvzap_paired_measurement import SCORE_VARIANTS, POST_AUX_VARIANTS, score_schedule
+    variants = POST_AUX_VARIANTS if post_aux else SCORE_VARIANTS
     total, warmups, sparse_orders = Counter(), Counter(), set()
     for block in range(6):
-        schedule = score_schedule(block)
+        schedule = score_schedule(block, post_aux=post_aux)
         assert len(schedule) == 12 and all(m == 'O' for _, _, m in schedule)
         assert [r for r, _, _ in schedule] == ['warmup'] * 4 + ['formal'] * 8
         warmups.update(v for r, v, _ in schedule if r == 'warmup')
         formal = [v for r, v, _ in schedule if r == 'formal']
         assert formal == formal[::-1] and formal[0] == 'full'
-        assert Counter(formal) == Counter({v: 2 for v in SCORE_VARIANTS})
-        assert {sum(i for i, v in enumerate(formal) if v == path) for path in SCORE_VARIANTS} == {7}
+        assert Counter(formal) == Counter({v: 2 for v in variants})
+        assert {sum(i for i, v in enumerate(formal) if v == path) for path in variants} == {7}
         sparse_orders.add(tuple(formal[1:4]))
         total.update(formal)
     assert len(sparse_orders) == 6 and sum(total.values()) == 48
-    assert warmups == Counter({v: 6 for v in SCORE_VARIANTS})
-    reset = score_schedule()
-    assert [v for _, v, _ in reset] == [*SCORE_VARIANTS, *reversed(SCORE_VARIANTS)]
+    assert warmups == Counter({v: 6 for v in variants})
+    reset = score_schedule(post_aux=post_aux)
+    assert [v for _, v, _ in reset] == [*variants, *reversed(variants)]
     assert all(r == 'check' and m == 'O' for r, _, m in reset)
     with pytest.raises(ValueError, match='six score-comparison'):
-        score_schedule(6)
+        score_schedule(6, post_aux=post_aux)
+
+
+def test_host_submit_comparison_balances_six_paths_and_preserves_ordinary_only_requests():
+    from tools.run_kvzap_paired_measurement import HOST_SUBMIT_VARIANTS, host_submit_schedule
+    totals, warmups = Counter(), Counter()
+    positions = {variant: Counter() for variant in HOST_SUBMIT_VARIANTS}
+    for block in range(6):
+        schedule = host_submit_schedule(block)
+        assert len(schedule) == 18 and all(mode == 'O' for _, _, mode in schedule)
+        assert [role for role, _, _ in schedule] == ['warmup'] * 6 + ['formal'] * 12
+        warmups.update(variant for role, variant, _ in schedule if role == 'warmup')
+        formal = [variant for role, variant, _ in schedule if role == 'formal']
+        assert formal == formal[::-1]
+        assert Counter(formal) == Counter({variant: 2 for variant in HOST_SUBMIT_VARIANTS})
+        assert {sum(index for index, variant in enumerate(formal) if variant == path)
+                for path in HOST_SUBMIT_VARIANTS} == {11}
+        for index, variant in enumerate(formal[:6]):
+            positions[variant][index] += 1
+        totals.update(formal)
+    assert sum(totals.values()) == 72 and sum(warmups.values()) == 36
+    assert warmups == Counter({variant: 6 for variant in HOST_SUBMIT_VARIANTS})
+    assert all(counts == Counter(range(6)) for counts in positions.values())
+    reset = host_submit_schedule()
+    assert [variant for _, variant, _ in reset] == [*HOST_SUBMIT_VARIANTS, *reversed(HOST_SUBMIT_VARIANTS)]
+    assert all(role == 'check' and mode == 'O' for role, _, mode in reset)
+    with pytest.raises(ValueError, match='six Host-submit'):
+        host_submit_schedule(6)
+
+
+def test_host_submit_factorial_cost_contrasts_use_six_paired_blocks():
+    from tools.run_kvzap_paired_measurement import host_submit_contrasts
+    blocks = [dict(post_aux_deferred=100.+offset, post_aux_after_ffn=90.+offset,
+                   post_aux_graph=80.+offset, post_aux_after_ffn_graph=65.+offset)
+              for offset in range(6)]
+    contrasts = host_submit_contrasts(blocks)
+    expected = dict(after_ffn_without_graph=-10., after_ffn_with_graph=-15.,
+                    graph_at_post=-20., graph_after_ffn=-25., after_ffn_x_graph_interaction=-5.)
+    for name, cost in expected.items():
+        assert contrasts[name]['mean_ms'] == cost
+        assert contrasts[name]['block_differences_ms'] == [cost] * 6
+        assert contrasts[name]['ci95_ms'] == [cost, cost]
+        assert contrasts[name]['n_independent_process_blocks'] == 6
+    with pytest.raises(ValueError, match='six process-block'):
+        host_submit_contrasts(blocks[:5])
+
+
+def host_submit_sample(variant):
+    """Ordinary receipt with complete handoff and request-plus-reset accounting."""
+    graph = variant in {'post_aux_graph', 'post_aux_after_ffn_graph'}
+    after_ffn = variant in {'post_aux_after_ffn', 'post_aux_after_ffn_graph'}
+    front = dict(validation_oracle=False, score_exact_checks=0, window_exact_checks=0,
+        future_score_table_bytes=0, post_call=257, cursor=1, decode_posts=257,
+        fused_maturity_launches=257, score_execution=variant, score_launches=257,
+        score_joins=257, pending_score=False, score_branch_closed=True,
+        hidden_input_bytes=8192, hidden_input_copies=257, score_branch_drained=True,
+        shared_score_stream=True, validation_ready_waits=0, post_joins=0,
+        consumer_joins=256, terminal_joins=1, last_consumer_call=257, joined_call=257,
+        functional_event_records=514, functional_stream_waits=514,
+        post_prepare_calls=257, decoder_submit_calls=257 if after_ffn else 0,
+        deferred_submit_calls=257 if after_ffn else 0, prepared_call=None,
+        frontend_graph_replays=257 if graph else 0, frontend_graph_builds=1 if graph else 0,
+        frontend_graph_warmups=3 if graph else 0, frontend_graph_setup_in_request=True,
+        frontend_graph_setup_wall_us=15. if graph else 0.)
+    summary = dict(status='PASS', action='bench', contract=dict(path='sparse', context_tokens=4096,
+        layers=[0, 17, 35], score_execution=variant), token_ids=[[1]], steps=257,
+        jit_entries_before=['compiled'], jit_entries_after=['compiled'],
+        resident_request=True, resident_reset=dict(status='PASS', tracked_objects=8,
+            dead_objects=8, cleanup_wall_us=2.), diagnostics=[], memory=None,
+        request_trace=None, launch_observation=None, request_wall_us=8.,
+        resident_reset_host_us=1., request_plus_reset_wall_us=11., model_tokenizer_setup_us=0.,
+        cache_state=[], cache_handoff={}, selector_posts=258, generation_checks=[],
+        timing={phase: dict(wall_us=1., event_us=.5) for phase in ('setup', 'prefill', 'decode', 'finish')},
+        results=[dict(completed_calls=257, checks=[], terminal={'sparse': dict(phase='closed',
+            call=257, post_version=515, accounting=dict(registered_future_input_views=0,
+            decision_tape_bytes=0))}) for _ in range(3)],
+        adapters=[dict(backend_calls=257, native_prefill=1, native_decode=0, readers=1,
+            qkv_exact=0, projection_exact=0) for _ in range(3)],
+        frontends=[dict(front) for _ in range(3)], outer_diagnostics=None, score_diagnostics=None)
+    reference = {key: copy.deepcopy(summary[key]) for key in
+                 ('contract', 'token_ids', 'cache_state', 'cache_handoff', 'selector_posts')}
+    return summary, reference
+
+
+@pytest.mark.parametrize('variant', ['post_aux_deferred', 'post_aux_after_ffn',
+                                    'post_aux_graph', 'post_aux_after_ffn_graph'])
+def test_host_submit_sample_gate_accepts_completed_preparation_and_graph_lifecycle(variant):
+    from tools.run_kvzap_paired_measurement import _validate_sample
+    sample, reference = host_submit_sample(variant)
+    _validate_sample(sample, variant, 'O', reference, action='bench', jit_entries=['compiled'], host_submit=True)
+
+
+@pytest.mark.parametrize('field,value', [
+    ('post_prepare_calls', 256), ('decoder_submit_calls', 0), ('deferred_submit_calls', 256),
+    ('prepared_call', 257), ('frontend_graph_replays', 256), ('frontend_graph_builds', 0),
+    ('frontend_graph_warmups', 2), ('frontend_graph_setup_in_request', False),
+    ('frontend_graph_setup_wall_us', -1.), ('frontend_graph_setup_wall_us', float('nan')),
+    ('terminal_joins', 0), ('validation_ready_waits', 1), ('functional_event_records', 515),
+])
+def test_host_submit_sample_gate_rejects_incomplete_handoff_or_unbilled_graph(field, value):
+    from tools.run_kvzap_paired_measurement import _validate_sample
+    variant = 'post_aux_after_ffn_graph'
+    sample, reference = host_submit_sample(variant)
+    sample['frontends'][0][field] = value
+    with pytest.raises(AssertionError):
+        _validate_sample(sample, variant, 'O', reference, action='bench', jit_entries=['compiled'], host_submit=True)
+
+
+def test_host_submit_new_gates_do_not_reject_historical_deferred_reports():
+    from tools.run_kvzap_paired_measurement import _validate_sample
+    sample, reference = host_submit_sample('post_aux_deferred')
+    for front in sample['frontends']:
+        for key in tuple(front):
+            if key.startswith('frontend_graph_') or key in {
+                    'post_prepare_calls', 'decoder_submit_calls', 'deferred_submit_calls', 'prepared_call'}:
+                del front[key]
+    _validate_sample(sample, 'post_aux_deferred', 'O', reference, action='bench', jit_entries=['compiled'])
+    with pytest.raises(AssertionError, match='Host-submit'):
+        _validate_sample(sample, 'post_aux_deferred', 'O', reference, action='bench',
+                         jit_entries=['compiled'], host_submit=True)
+    complete, reference = host_submit_sample('post_aux_deferred')
+    complete['frontends'][0]['frontend_graph_setup_wall_us'] = 1.
+    with pytest.raises(AssertionError, match='MLP Graph setup cost'):
+        _validate_sample(complete, 'post_aux_deferred', 'O', reference, action='bench',
+                         jit_entries=['compiled'], host_submit=True)
+
+
+def test_host_submit_analysis_keeps_all_request_bills_and_factorial_comparisons(tmp_path, monkeypatch):
+    from tools import run_kvzap_paired_measurement as paired
+    references, entries, receipts = {}, {}, {}
+    variants = paired.HOST_SUBMIT_VARIANTS
+    for variant in variants:
+        template, reference = host_submit_sample(variant)
+        if variant == 'full':
+            template['contract']['path'] = 'full'
+            template['frontends'] = []
+            for result in template['results']:
+                result['terminal']['full'] = result['terminal'].pop('sparse')
+        reference['contract'] = copy.deepcopy(template['contract'])
+        references[variant], entries[variant] = reference, ['compiled']
+        receipts[variant] = template
+    records = {}
+    for block in (None, *range(6)):
+        folder = 'reset_check' if block is None else f'block_{block}'
+        rows = []
+        for index, (role, variant, mode) in enumerate(paired.host_submit_schedule(block)):
+            sample = copy.deepcopy(receipts[variant])
+            sample.update(action='check' if block is None else 'bench',
+                resident_model_reused=index > 0, model_tokenizer_setup_us=0. if index else 5.)
+            # A distinct Finish cost verifies that delayed final work remains billed.
+            sample['timing']['decode']['wall_us'] = 10. + variants.index(variant)
+            sample['timing']['finish']['wall_us'] = 3.
+            sample['request_wall_us'] = 100. + variants.index(variant)
+            sample['request_plus_reset_wall_us'] = sample['request_wall_us'] + 3.
+            location = tmp_path / folder / f'{index:02d}_{variant}.json'
+            records[location] = sample
+            rows.append(dict(index=index, role=role, variant=variant, mode=mode, summary=str(location)))
+        records[tmp_path / folder / 'sequence_summary.json'] = dict(status='PASS', rows=rows,
+            model_setup_us=5., measurement_evidence_prepare_us=2., cleanup_gc_us=2.*len(rows),
+            sequence_wall_us=1000.)
+    records[tmp_path / 'run/resource_gate.json'] = dict(status='PASS')
+    monkeypatch.setattr(paired, '_compact_references', lambda root, paths: (references, entries))
+    monkeypatch.setattr(paired, '_read', lambda path: records[path])
+    report = paired.analyze_score(tmp_path, tmp_path, host_submit=True)
+    assert report['schema'] == 'kvzap-host-submit-paired-analysis-1'
+    assert (report['blocks'], report['formal_requests'], report['warmup_requests'],
+            report['correctness_requests']) == (6, 72, 36, 12)
+    assert set(report['metrics']) == {'decode', 'decode_finish', 'request', 'request_plus_reset'}
+    assert len(report['separate_process_and_warmup_bills']) == 6
+    for metric in report['metrics'].values():
+        assert len(metric['comparisons']) == 12
+        assert len(metric['factorial_contrasts']) == 5
+        assert len(metric['block_means_ms']) == 6
+    assert report['metrics']['decode_finish']['block_means_ms'][0]['full'] == .013
+    assert report['metrics']['request_plus_reset']['block_means_ms'][0]['full'] == .103
+    assert (tmp_path / 'paired_analysis.json').is_file()
 
 
 def test_paired_statistics_requires_process_blocks_and_does_not_force_a_sign():
@@ -864,3 +1175,156 @@ def test_score_branch_rejects_missing_pre_and_drains_pending_on_abort(monkeypatc
         finally:
             frontend.close()
             pair.producer.close()
+
+
+@requires_cuda
+@pytest.mark.parametrize('mode', ['post_aux_join', 'post_aux_deferred'])
+def test_post_aux_matches_serial_reader_without_per_step_host_wait(monkeypatch, mode):
+    """Actual asynchronous MLP/ring/Graph with input reuse and two wrap boundaries.
+
+    The old serial frontend is the independent score-window/decision reference.
+    Test-only witnesses are copied on each producer stream and compared after
+    draining; no per-step equality check may accidentally hide a missing wait.
+    The data-sensitive reader is a stub, so this is no real-model timing proof.
+    """
+    DMSPress, KVzapPress = single.native_modules()
+    from kvpress.presses.kvzap_press import KVzapConfig, KVzapModel
+    monkeypatch.setitem(sys.modules, 'flash_attn', SimpleNamespace(flash_attn_with_kvcache=current_reader))
+    producer = single.load_research('sparse_kv_producer')
+    torch.manual_seed(97)
+    scorer = KVzapPress()
+    scorer.kvzap_model = KVzapModel(KVzapConfig(input_dim=16, hidden_dim=32, output_dim=8, n_modules=1))
+    with torch.no_grad():
+        scorer.kvzap_model.layers[0][-1].bias.fill_(-4)
+        scorer.kvzap_model.layers[0][-1].weight[0].zero_()  # equality must remain KEEP
+    with torch.cuda.stream(torch.cuda.Stream()), torch.inference_mode():
+        steps, initial = 258, 192
+        owner = torch.cuda.current_stream()
+        auxiliary = torch.cuda.Stream()
+        rng = torch.Generator(device='cuda').manual_seed(101)
+        raw = tuple(torch.randn(1, 8, initial, 128, generator=rng, device='cuda',
+                                dtype=torch.bfloat16) / 16 for _ in range(2))
+        hidden = torch.randn(1, initial, 16, generator=rng, device='cuda', dtype=torch.bfloat16)
+        query = torch.zeros(1, 32, initial, 128, device='cuda', dtype=torch.bfloat16)
+        backing = [raw]
+        monkeypatch.setattr(sys.modules['kvpress.presses.dms_press'], 'extract_keys_and_values',
+                            lambda *_: backing[0])
+        arms = []
+        for asynchronous in (False, True):
+            pair = single.SingleSparse(0, initial, steps, False, None)
+            pair.producer = producer.FixedProducerSlots(device='cuda:0', initial_tokens=initial, capacity=steps)
+            press = DMSPress(press=copy.deepcopy(scorer), threshold=-4., decoding=True,
+                             native_mask_disabled_layers={0})
+            module = SimpleNamespace(layer_idx=0, masked_key_indices=None)
+            frontend = (producer.PostAuxKVzapFrontend(pair, press, device='cuda:0', dtype=torch.bfloat16,
+                                                     mode=mode, score_stream=auxiliary)
+                        if asynchronous else producer.SameStreamKVzapFrontend(
+                            pair, press, device='cuda:0', dtype=torch.bfloat16))
+            press.selection_frontends[0] = frontend
+            press.device_callback = lambda pair=pair, **event: pair.post(event)
+            pair.before_attention(query, *raw, 128**-.5)
+            hook = frontend.forward_hook if asynchronous else press.forward_hook
+            hook(module, (), dict(hidden_states=hidden, past_key_values=None), ())
+            pair.current_only = True
+            arms.append((pair, frontend, module, hook))
+        witnesses = [[], []]
+        for call in range(1, steps + 1):
+            q, k, v, _ = produce_current(call)
+            hidden = torch.randn(1, 1, 16, generator=rng, device='cuda', dtype=torch.bfloat16)
+            for index, (pair, frontend, module, hook) in enumerate(arms):
+                with monkeypatch.context() as guard:
+                    for name in ('cpu', 'item', 'tolist', 'nonzero'):
+                        original = getattr(torch.Tensor, name)
+                        def no_readback(tensor, *args, _original=original, **kwargs):
+                            if tensor.is_cuda:
+                                raise AssertionError('ordinary post branch read back GPU data')
+                            return _original(tensor, *args, **kwargs)
+                        guard.setattr(torch.Tensor, name, no_readback)
+                    if call > 1:  # Graph setup legitimately drains warmup on the first call.
+                        guard.setattr(torch.cuda.Stream, 'synchronize', lambda *args: pytest.fail(
+                            'ordinary post branch synchronized a CUDA stream on the Host'))
+                    p = pair.producer
+                    p.begin_current(call)
+                    for slot, source in zip(p.qkv, (q, k, v)):
+                        slot.copy_(source)
+                    p.publish_current(call)
+                    if index:
+                        frontend.before_consumer(call)
+                    output = pair.before_attention(q, k, v, 128**-.5).clone()
+                    backing[0] = p.qkv[1:]
+                    hook(module, (), dict(hidden_states=hidden, past_key_values=None), ())
+                    # Preserve branch state on its own stream, rather than
+                    # synchronizing the main stream with the branch to inspect it.
+                    with torch.cuda.stream(auxiliary if index else owner):
+                        state = tuple(t.clone() for t in (frontend.window, frontend.mature_score, p.drop))
+                    witnesses[index].append((output, state))
+            # Both arms have copied/scored this input. A delayed branch must
+            # still use the original values, even if the caller reuses hidden.
+            hidden.fill_(float('nan'))
+        frontend = arms[1][1]
+        assert frontend.report()['hidden_input_copies'] == steps
+        if mode == 'post_aux_deferred':
+            assert frontend.report()['pending_score'] is True
+            assert frontend.report()['consumer_joins'] == steps - 1
+        frontend.drain()
+        owner.synchronize()
+        for expected, actual in zip(*witnesses):
+            assert torch.equal(expected[0], actual[0])
+            assert all(torch.equal(a, b) for a, b in zip(expected[1], actual[1]))
+        report = frontend.report()
+        assert report['score_launches'] == report['score_joins'] == steps
+        assert report['hidden_input_bytes'] == 16 * 2
+        assert report['pending_score'] is False
+        assert report['post_joins'] == (steps if mode == 'post_aux_join' else 0)
+        assert report['terminal_joins'] == (1 if mode == 'post_aux_deferred' else 0)
+        for pair, _, _, _ in arms:
+            pair.finish()
+        expected_state = arms[0][0].contexts['sparse'].state
+        actual_state = arms[1][0].contexts['sparse'].state
+        assert all(torch.equal(a, b) for a, b in zip(expected_state.positions, actual_state.positions))
+        assert all(torch.equal(a, b) for a, b in zip(expected_state.materialize(), actual_state.materialize()))
+        frontend.close()
+        frontend.close()
+        for pair, _, _, _ in arms:
+            pair.producer.close()
+
+
+def test_same_stream_graph_gate_requires_full_charging_without_auxiliary_handoff():
+    from tools.run_kvzap_paired_measurement import _validate_sample
+    sample, _ = host_submit_sample('post_aux_graph')
+    sample['contract']['score_execution'] = 'post_graph'
+    for front in sample['frontends']:
+        for key in ('score_launches', 'score_joins', 'pending_score', 'score_branch_closed',
+                    'score_branch_drained', 'shared_score_stream', 'validation_ready_waits', 'post_joins',
+                    'consumer_joins', 'terminal_joins', 'last_consumer_call', 'joined_call',
+                    'post_prepare_calls', 'decoder_submit_calls', 'deferred_submit_calls', 'prepared_call'):
+            front.pop(key)
+        front.update(score_execution='post_graph', runtime_same_stream=True,
+                     functional_event_records=0, functional_stream_waits=0)
+    reference = {key: copy.deepcopy(sample[key]) for key in
+                 ('contract', 'token_ids', 'cache_state', 'cache_handoff', 'selector_posts')}
+    def check(s):
+        _validate_sample(s, 'fixed_graph', 'O', reference, action='bench', jit_entries=['compiled'])
+    check(sample)
+    for defect in ({'functional_stream_waits': 1}, {'frontend_graph_replays': 256},
+                   {'frontend_graph_setup_wall_us': float('nan')}, {'hidden_input_copies': 0},
+                   {'consumer_joins': 0}):
+        wrong = copy.deepcopy(sample)
+        wrong['frontends'][0].update(defect)
+        with pytest.raises(ValueError, match='same-stream MLP Graph'):
+            check(wrong)
+
+
+def test_launch_sample_gate_requires_explicit_mode_and_end_drain_accounting():
+    from tools.run_kvzap_paired_measurement import _validate_sample
+    sample, reference = host_submit_sample('post_aux_graph')
+    sample['launch_observation'] = dict(schema='kvzap-launch-observation-1', mode='nsys', window=[124, 132],
+        counts=dict(decode_steps=9, nvtx_push=20, nvtx_pop=20, cuda_profiler_start=1,
+                    cuda_profiler_stop=1, device_synchronize=1))
+    kwargs = dict(action='bench', jit_entries=['compiled'])
+    with pytest.raises(AssertionError, match='contract'):
+        _validate_sample(sample, 'post_aux_graph', 'O', reference, **kwargs)
+    _validate_sample(sample, 'post_aux_graph', 'O', reference, launch_observation='nsys', **kwargs)
+    sample['launch_observation']['counts']['device_synchronize'] = 0
+    with pytest.raises(AssertionError, match='synchronization'):
+        _validate_sample(sample, 'post_aux_graph', 'O', reference, launch_observation='nsys', **kwargs)

@@ -1,0 +1,2079 @@
+{
+  "status": "PASS",
+  "schema": "kvzap-host-submit-paired-analysis-1",
+  "blocks": 6,
+  "correctness_requests": 12,
+  "formal_requests": 72,
+  "warmup_requests": 36,
+  "metrics": {
+    "decode": {
+      "block_means_ms": [
+        {
+          "full": 8300.0987555,
+          "fixed": 8396.975155,
+          "post_aux_deferred": 8509.1728955,
+          "post_aux_after_ffn": 8535.472717,
+          "post_aux_graph": 8442.2301595,
+          "post_aux_after_ffn_graph": 8427.7860515
+        },
+        {
+          "full": 8368.4005055,
+          "fixed": 8698.181525,
+          "post_aux_deferred": 8567.2271515,
+          "post_aux_after_ffn": 8549.0627225,
+          "post_aux_graph": 8495.360198999999,
+          "post_aux_after_ffn_graph": 8538.4485755
+        },
+        {
+          "full": 8359.247998499999,
+          "fixed": 8493.9071845,
+          "post_aux_deferred": 8544.9384665,
+          "post_aux_after_ffn": 8506.6979265,
+          "post_aux_graph": 8451.6451495,
+          "post_aux_after_ffn_graph": 8488.011057
+        },
+        {
+          "full": 8418.169216999999,
+          "fixed": 8466.929063,
+          "post_aux_deferred": 8741.700808,
+          "post_aux_after_ffn": 8595.072329999999,
+          "post_aux_graph": 8469.0191765,
+          "post_aux_after_ffn_graph": 8518.431967
+        },
+        {
+          "full": 8462.1098485,
+          "fixed": 8460.091715,
+          "post_aux_deferred": 8588.0352645,
+          "post_aux_after_ffn": 8532.9811105,
+          "post_aux_graph": 8410.0728725,
+          "post_aux_after_ffn_graph": 8736.244891499999
+        },
+        {
+          "full": 8294.693802999998,
+          "fixed": 8398.074166499999,
+          "post_aux_deferred": 8490.380515,
+          "post_aux_after_ffn": 8529.087748000002,
+          "post_aux_graph": 8344.4628315,
+          "post_aux_after_ffn_graph": 8452.883151499998
+        }
+      ],
+      "comparisons": {
+        "post_aux_deferred_minus_fixed": {
+          "block_differences_ms": [
+            112.19774049999978,
+            -130.95437350000066,
+            51.03128199999992,
+            274.771745,
+            127.94354949999979,
+            92.30634850000206
+          ],
+          "mean_ms": 87.88271533333348,
+          "median_ms": 102.25204450000092,
+          "ci95_ms": [
+            -50.061891856503635,
+            225.8273225231706
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred_minus_full": {
+          "block_differences_ms": [
+            209.07414000000063,
+            198.82664599999953,
+            185.6904680000007,
+            323.53159100000084,
+            125.92541600000004,
+            195.68671200000244
+          ],
+          "mean_ms": 206.45582883333404,
+          "median_ms": 197.256679000001,
+          "ci95_ms": [
+            138.76256787906794,
+            274.14908978760013
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_fixed": {
+          "block_differences_ms": [
+            138.49756200000047,
+            -149.11880249999922,
+            12.790742000001046,
+            128.14326699999947,
+            72.88939550000032,
+            131.01358150000306
+          ],
+          "mean_ms": 55.70262425000086,
+          "median_ms": 100.5163312499999,
+          "ci95_ms": [
+            -61.028418976999994,
+            172.4336674770017
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_full": {
+          "block_differences_ms": [
+            235.37396150000131,
+            180.66221700000096,
+            147.44992800000182,
+            176.9031130000003,
+            70.87126200000057,
+            234.39394500000344
+          ],
+          "mean_ms": 174.2757377500014,
+          "median_ms": 178.78266500000063,
+          "ci95_ms": [
+            109.91359811139687,
+            238.63787738860594
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_fixed": {
+          "block_differences_ms": [
+            45.25500450000072,
+            -202.82132600000114,
+            -42.26203499999974,
+            2.0901135000003705,
+            -50.018842499999664,
+            -53.61133499999778
+          ],
+          "mean_ms": -50.228070083332874,
+          "median_ms": -46.1404387499997,
+          "ci95_ms": [
+            -138.2979939939924,
+            37.841853827326666
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_full": {
+          "block_differences_ms": [
+            142.13140400000157,
+            126.95969349999905,
+            92.39715100000103,
+            50.849959500001205,
+            -52.03697599999941,
+            49.769028500002605
+          ],
+          "mean_ms": 68.34504341666768,
+          "median_ms": 71.62355525000112,
+          "ci95_ms": [
+            -5.2675894079874155,
+            141.95767624132276
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_fixed": {
+          "block_differences_ms": [
+            30.810896499999217,
+            -159.73294949999945,
+            -5.896127500000148,
+            51.502904000000854,
+            276.15317649999815,
+            54.808984999999666
+          ],
+          "mean_ms": 41.27448083333305,
+          "median_ms": 41.156900250000035,
+          "ci95_ms": [
+            -105.79211704898071,
+            188.34107871564683
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_full": {
+          "block_differences_ms": [
+            127.68729600000006,
+            170.04807000000073,
+            128.76305850000062,
+            100.26275000000169,
+            274.1350429999984,
+            158.18934850000005
+          ],
+          "mean_ms": 159.8475943333336,
+          "median_ms": 143.47620350000034,
+          "ci95_ms": [
+            95.63566882499222,
+            224.05951984167498
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            26.29982150000069,
+            -18.164428999998563,
+            -38.24053999999887,
+            -146.62847800000054,
+            -55.05415399999947,
+            38.707233000001
+          ],
+          "mean_ms": -32.18009108333263,
+          "median_ms": -28.202484499998718,
+          "ci95_ms": [
+            -102.26438059935383,
+            37.904198432688574
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -66.94273599999906,
+            -71.86695250000048,
+            -93.29331699999966,
+            -272.68163149999964,
+            -177.96239199999945,
+            -145.91768349999984
+          ],
+          "mean_ms": -138.11078541666635,
+          "median_ms": -119.60550024999975,
+          "ci95_ms": [
+            -221.03632770136102,
+            -55.185243131971674
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -81.38684400000056,
+            -28.778575999998793,
+            -56.92740950000007,
+            -223.26884099999916,
+            148.20962699999836,
+            -37.49736350000239
+          ],
+          "mean_ms": -46.608234500000435,
+          "median_ms": -47.21238650000123,
+          "ci95_ms": [
+            -171.55712041501883,
+            78.34065141501796
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed_minus_full": {
+          "block_differences_ms": [
+            96.87639950000084,
+            329.7810195000002,
+            134.65918600000077,
+            48.759846000000834,
+            -2.018133499999749,
+            103.38036350000039
+          ],
+          "mean_ms": 118.57311350000055,
+          "median_ms": 100.12838150000061,
+          "ci95_ms": [
+            -1.0673818252720508,
+            238.21360882527313
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "ordinary_repeat_second_minus_first": {
+        "full": {
+          "block_differences_ms": [
+            -23.917780999998286,
+            14.826608999999735,
+            -44.02743300000111,
+            -39.50106799999958,
+            -193.4664589999993,
+            -70.4219119999998
+          ],
+          "mean_ms": -59.41800733333306,
+          "median_ms": -41.764250500000344,
+          "ci95_ms": [
+            -134.3570544842387,
+            15.521039817572579
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed": {
+          "block_differences_ms": [
+            -89.3716199999999,
+            -33.261953999999605,
+            -142.03122299999995,
+            42.74041599999873,
+            -26.747127999999066,
+            -12.802859000001263
+          ],
+          "mean_ms": -43.579061333333506,
+          "median_ms": -30.004540999999335,
+          "ci95_ms": [
+            -110.9030691736715,
+            23.744946507004492
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred": {
+          "block_differences_ms": [
+            -75.06575499999963,
+            63.066532999999254,
+            206.94491300000118,
+            412.42885000000024,
+            -115.12160500000027,
+            13.85664799999904
+          ],
+          "mean_ms": 84.3515973333333,
+          "median_ms": 38.46159049999915,
+          "ci95_ms": [
+            -121.98455535349086,
+            290.68775002015747
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn": {
+          "block_differences_ms": [
+            72.8083940000015,
+            37.78034299999854,
+            111.27780900000107,
+            -122.94669200000317,
+            -80.95223299999998,
+            106.12058200000138
+          ],
+          "mean_ms": 20.681367166666558,
+          "median_ms": 55.29436850000002,
+          "ci95_ms": [
+            -83.7104060319778,
+            125.07314036531092
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph": {
+          "block_differences_ms": [
+            -142.66627900000094,
+            -6.9517739999992045,
+            108.4795950000007,
+            -92.6376049999999,
+            -62.02854900000057,
+            -54.877245000001494
+          ],
+          "mean_ms": -41.780309500000236,
+          "median_ms": -58.45289700000103,
+          "ci95_ms": [
+            -132.22319123437236,
+            48.6625722343719
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph": {
+          "block_differences_ms": [
+            -88.48598099999981,
+            -92.18155099999785,
+            92.30225400000018,
+            2.29237799999828,
+            -379.0449869999993,
+            94.93833099999938
+          ],
+          "mean_ms": -61.696592666666525,
+          "median_ms": -43.096801500000765,
+          "ci95_ms": [
+            -246.29094346330655,
+            122.89775812997348
+          ],
+          "faster_blocks": 3,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "factorial_contrasts": {
+        "after_ffn_without_graph": {
+          "block_differences_ms": [
+            26.29982150000069,
+            -18.164428999998563,
+            -38.24053999999887,
+            -146.62847800000054,
+            -55.05415399999947,
+            38.707233000001
+          ],
+          "mean_ms": -32.18009108333263,
+          "median_ms": -28.202484499998718,
+          "ci95_ms": [
+            -102.26438059935383,
+            37.904198432688574
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_with_graph": {
+          "block_differences_ms": [
+            -14.444108000001506,
+            43.08837650000169,
+            36.365907499999594,
+            49.41279050000048,
+            326.1720189999978,
+            108.42031999999745
+          ],
+          "mean_ms": 91.50255091666592,
+          "median_ms": 46.250583500001085,
+          "ci95_ms": [
+            -35.939034806632094,
+            218.94413663996394
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_at_post": {
+          "block_differences_ms": [
+            -66.94273599999906,
+            -71.86695250000048,
+            -93.29331699999966,
+            -272.68163149999964,
+            -177.96239199999945,
+            -145.91768349999984
+          ],
+          "mean_ms": -138.11078541666635,
+          "median_ms": -119.60550024999975,
+          "ci95_ms": [
+            -221.03632770136102,
+            -55.185243131971674
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_after_ffn": {
+          "block_differences_ms": [
+            -107.68666550000125,
+            -10.61414700000023,
+            -18.686869500001194,
+            -76.64036299999862,
+            203.26378099999783,
+            -76.20459650000339
+          ],
+          "mean_ms": -14.428143416667808,
+          "median_ms": -47.44573300000229,
+          "ci95_ms": [
+            -132.97842408880368,
+            104.12213725546806
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_x_graph_interaction": {
+          "block_differences_ms": [
+            -40.743929500002196,
+            61.25280550000025,
+            74.60644749999847,
+            196.04126850000102,
+            381.2261729999973,
+            69.71308699999645
+          ],
+          "mean_ms": 123.68264199999855,
+          "median_ms": 72.15976724999746,
+          "ci95_ms": [
+            -30.423120035239165,
+            277.7884040352363
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      }
+    },
+    "decode_finish": {
+      "block_means_ms": [
+        {
+          "full": 8300.247445,
+          "fixed": 8397.623664499999,
+          "post_aux_deferred": 8510.260709999999,
+          "post_aux_after_ffn": 8536.449516,
+          "post_aux_graph": 8443.618748500001,
+          "post_aux_after_ffn_graph": 8428.9058105
+        },
+        {
+          "full": 8368.6012105,
+          "fixed": 8698.7693345,
+          "post_aux_deferred": 8568.236826,
+          "post_aux_after_ffn": 8550.352171499999,
+          "post_aux_graph": 8496.235113499999,
+          "post_aux_after_ffn_graph": 8539.41647
+        },
+        {
+          "full": 8359.4886735,
+          "fixed": 8494.471654,
+          "post_aux_deferred": 8545.938036,
+          "post_aux_after_ffn": 8507.688981,
+          "post_aux_graph": 8452.553684,
+          "post_aux_after_ffn_graph": 8488.798981
+        },
+        {
+          "full": 8418.401192000001,
+          "fixed": 8467.524497999999,
+          "post_aux_deferred": 8742.884266999998,
+          "post_aux_after_ffn": 8596.6401895,
+          "post_aux_graph": 8470.0452455,
+          "post_aux_after_ffn_graph": 8519.4694065
+        },
+        {
+          "full": 8462.2725685,
+          "fixed": 8460.670399499999,
+          "post_aux_deferred": 8589.080494,
+          "post_aux_after_ffn": 8533.9439345,
+          "post_aux_graph": 8411.0070415,
+          "post_aux_after_ffn_graph": 8737.4443055
+        },
+        {
+          "full": 8294.9318525,
+          "fixed": 8398.689456,
+          "post_aux_deferred": 8491.751784,
+          "post_aux_after_ffn": 8529.942067,
+          "post_aux_graph": 8346.424944999999,
+          "post_aux_after_ffn_graph": 8454.977214999999
+        }
+      ],
+      "comparisons": {
+        "post_aux_deferred_minus_fixed": {
+          "block_differences_ms": [
+            112.63704549999966,
+            -130.5325085000004,
+            51.4663819999987,
+            275.3597689999988,
+            128.41009450000092,
+            93.06232799999998
+          ],
+          "mean_ms": 88.40051841666627,
+          "median_ms": 102.84968674999982,
+          "ci95_ms": [
+            -49.59884767628793,
+            226.39988450962048
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred_minus_full": {
+          "block_differences_ms": [
+            210.01326499999777,
+            199.6356154999994,
+            186.44936249999955,
+            324.48307499999646,
+            126.80792549999933,
+            196.81993150000017
+          ],
+          "mean_ms": 207.36819583333212,
+          "median_ms": 198.22777349999978,
+          "ci95_ms": [
+            139.64664997421121,
+            275.089741692453
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_fixed": {
+          "block_differences_ms": [
+            138.8258515000016,
+            -148.4171630000019,
+            13.217326999998477,
+            129.11569150000105,
+            73.27353500000027,
+            131.2526109999999
+          ],
+          "mean_ms": 56.21130883333323,
+          "median_ms": 101.19461325000066,
+          "ci95_ms": [
+            -60.444989923721174,
+            172.86760759038762
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_full": {
+          "block_differences_ms": [
+            236.2020709999997,
+            181.75096099999791,
+            148.20030749999933,
+            178.23899749999873,
+            71.67136599999867,
+            235.01021450000007
+          ],
+          "mean_ms": 175.17898624999907,
+          "median_ms": 179.99497924999832,
+          "ci95_ms": [
+            110.83253584981011,
+            239.52543665018803
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_fixed": {
+          "block_differences_ms": [
+            45.99508400000195,
+            -202.5342210000017,
+            -41.91797000000042,
+            2.5207475000006525,
+            -49.66335799999979,
+            -52.26451100000122
+          ],
+          "mean_ms": -49.64403808333342,
+          "median_ms": -45.790664000000106,
+          "ci95_ms": [
+            -137.83407117058792,
+            38.54599500392107
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_full": {
+          "block_differences_ms": [
+            143.37130350000007,
+            127.6339029999981,
+            93.06501050000043,
+            51.644053499998336,
+            -51.265527000001384,
+            51.493092499998966
+          ],
+          "mean_ms": 69.32363933333242,
+          "median_ms": 72.35453199999938,
+          "ci95_ms": [
+            -4.3151022071519805,
+            142.9623808738168
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_fixed": {
+          "block_differences_ms": [
+            31.282146000001376,
+            -159.35286450000058,
+            -5.672673000000941,
+            51.944908500001475,
+            276.77390600000035,
+            56.287758999998914
+          ],
+          "mean_ms": 41.8771970000001,
+          "median_ms": 41.613527250001425,
+          "ci95_ms": [
+            -105.30761613739918,
+            189.0620101373994
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_full": {
+          "block_differences_ms": [
+            128.6583654999995,
+            170.81525949999923,
+            129.3103074999999,
+            101.06821449999916,
+            275.17173699999876,
+            160.0453624999991
+          ],
+          "mean_ms": 160.84487441666593,
+          "median_ms": 144.6778349999995,
+          "ci95_ms": [
+            96.53864952802844,
+            225.15109930530343
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            26.188806000001932,
+            -17.88465450000149,
+            -38.249055000000226,
+            -146.24407749999773,
+            -55.13655950000066,
+            38.19028299999991
+          ],
+          "mean_ms": -32.189209583333046,
+          "median_ms": -28.066854750000857,
+          "ci95_ms": [
+            -102.01841018401336,
+            37.63999101734726
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -66.6419614999977,
+            -72.0017125000013,
+            -93.38435199999913,
+            -272.8390214999981,
+            -178.0734525000007,
+            -145.3268390000012
+          ],
+          "mean_ms": -138.0445564999997,
+          "median_ms": -119.35559550000016,
+          "ci95_ms": [
+            -221.0487642228045,
+            -55.040348777194865
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -81.35489949999828,
+            -28.820356000000174,
+            -57.139054999999644,
+            -223.4148604999973,
+            148.36381149999943,
+            -36.774569000001065
+          ],
+          "mean_ms": -46.52332141666617,
+          "median_ms": -46.956812000000355,
+          "ci95_ms": [
+            -171.58327427498307,
+            78.53663144165074
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed_minus_full": {
+          "block_differences_ms": [
+            97.37621949999811,
+            330.1681239999998,
+            134.98298050000085,
+            49.12330599999768,
+            -1.6021690000015951,
+            103.75760350000019
+          ],
+          "mean_ms": 118.96767741666584,
+          "median_ms": 100.56691149999915,
+          "ci95_ms": [
+            -0.6633642955536345,
+            238.5987191288853
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "ordinary_repeat_second_minus_first": {
+        "full": {
+          "block_differences_ms": [
+            -23.92434200000025,
+            14.921438999999737,
+            -44.04134300000078,
+            -39.53943800000161,
+            -193.5142990000004,
+            -70.47753100000045
+          ],
+          "mean_ms": -59.429252333333956,
+          "median_ms": -41.790390500001195,
+          "ci95_ms": [
+            -134.40609423288552,
+            15.547589566217617
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed": {
+          "block_differences_ms": [
+            -89.37576100000115,
+            -33.36953299999914,
+            -142.03208199999972,
+            42.6305459999985,
+            -26.685958999998547,
+            -12.969359999999142
+          ],
+          "mean_ms": -43.63369149999986,
+          "median_ms": -30.027745999998842,
+          "ci95_ms": [
+            -110.91058466131551,
+            23.64320166131578
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred": {
+          "block_differences_ms": [
+            -74.9264060000005,
+            63.144422000001214,
+            206.82773400000042,
+            412.5995500000008,
+            -115.1586040000002,
+            14.200887999999395
+          ],
+          "mean_ms": 84.44793066666686,
+          "median_ms": 38.672655000000304,
+          "ci95_ms": [
+            -121.88923005784888,
+            290.7850913911826
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn": {
+          "block_differences_ms": [
+            72.89705400000094,
+            38.40214299999752,
+            111.39173800000026,
+            -124.16831100000127,
+            -81.01050299999952,
+            106.24636200000168
+          ],
+          "mean_ms": 20.62641383333327,
+          "median_ms": 55.64959849999923,
+          "ci95_ms": [
+            -84.22569519435231,
+            125.47852286101886
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph": {
+          "block_differences_ms": [
+            -143.51835900000333,
+            -6.780542999998943,
+            108.56174399999873,
+            -92.65686500000083,
+            -62.13636899999983,
+            -52.91619600000013
+          ],
+          "mean_ms": -41.574431333334054,
+          "median_ms": -57.52628249999998,
+          "ci95_ms": [
+            -132.22148924025748,
+            49.07262657358937
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph": {
+          "block_differences_ms": [
+            -88.37292100000013,
+            -92.00830199999837,
+            92.61932400000114,
+            2.0445770000005723,
+            -378.90649699999994,
+            93.1588819999979
+          ],
+          "mean_ms": -61.910822833333135,
+          "median_ms": -43.16417199999978,
+          "ci95_ms": [
+            -246.15109659195966,
+            122.3294509252934
+          ],
+          "faster_blocks": 3,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "factorial_contrasts": {
+        "after_ffn_without_graph": {
+          "block_differences_ms": [
+            26.188806000001932,
+            -17.88465450000149,
+            -38.249055000000226,
+            -146.24407749999773,
+            -55.13655950000066,
+            38.19028299999991
+          ],
+          "mean_ms": -32.189209583333046,
+          "median_ms": -28.066854750000857,
+          "ci95_ms": [
+            -102.01841018401336,
+            37.63999101734726
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_with_graph": {
+          "block_differences_ms": [
+            -14.712938000000577,
+            43.18135650000113,
+            36.24529699999948,
+            49.42416100000082,
+            326.43726400000014,
+            108.55227000000014
+          ],
+          "mean_ms": 91.52123508333352,
+          "median_ms": 46.302758750000976,
+          "ci95_ms": [
+            -36.083953433874186,
+            219.12642360054122
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_at_post": {
+          "block_differences_ms": [
+            -66.6419614999977,
+            -72.0017125000013,
+            -93.38435199999913,
+            -272.8390214999981,
+            -178.0734525000007,
+            -145.3268390000012
+          ],
+          "mean_ms": -138.0445564999997,
+          "median_ms": -119.35559550000016,
+          "ci95_ms": [
+            -221.0487642228045,
+            -55.040348777194865
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_after_ffn": {
+          "block_differences_ms": [
+            -107.54370550000021,
+            -10.935701499998686,
+            -18.889999999999418,
+            -77.17078299999957,
+            203.5003710000001,
+            -74.96485200000097
+          ],
+          "mean_ms": -14.33411183333313,
+          "median_ms": -46.927426000000196,
+          "ci95_ms": [
+            -132.8755016247075,
+            104.20727795804125
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_x_graph_interaction": {
+          "block_differences_ms": [
+            -40.90174400000251,
+            61.06601100000262,
+            74.49435199999971,
+            195.66823849999855,
+            381.5738235000008,
+            70.36198700000023
+          ],
+          "mean_ms": 123.71044466666656,
+          "median_ms": 72.42816949999997,
+          "ci95_ms": [
+            -30.496776160585668,
+            277.9176654939188
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      }
+    },
+    "request": {
+      "block_means_ms": [
+        {
+          "full": 8715.483467,
+          "fixed": 8887.423369,
+          "post_aux_deferred": 9001.467454000001,
+          "post_aux_after_ffn": 9034.2312345,
+          "post_aux_graph": 8957.6758595,
+          "post_aux_after_ffn_graph": 8935.025897
+        },
+        {
+          "full": 8784.39908,
+          "fixed": 9196.375057500001,
+          "post_aux_deferred": 9059.043904,
+          "post_aux_after_ffn": 9044.5270715,
+          "post_aux_graph": 9007.0112105,
+          "post_aux_after_ffn_graph": 9070.634301999999
+        },
+        {
+          "full": 8775.444719,
+          "fixed": 8988.5395885,
+          "post_aux_deferred": 9037.394062,
+          "post_aux_after_ffn": 8999.234153000001,
+          "post_aux_graph": 8961.281873,
+          "post_aux_after_ffn_graph": 9001.1503565
+        },
+        {
+          "full": 8835.213903,
+          "fixed": 8963.629389499998,
+          "post_aux_deferred": 9235.231991999999,
+          "post_aux_after_ffn": 9103.526978,
+          "post_aux_graph": 8983.910788000001,
+          "post_aux_after_ffn_graph": 9031.465771
+        },
+        {
+          "full": 8878.056244,
+          "fixed": 8953.517480999999,
+          "post_aux_deferred": 9084.503592000001,
+          "post_aux_after_ffn": 9025.382602,
+          "post_aux_graph": 8924.3142455,
+          "post_aux_after_ffn_graph": 9252.1600235
+        },
+        {
+          "full": 8711.633547000001,
+          "fixed": 8894.0449055,
+          "post_aux_deferred": 8988.0949375,
+          "post_aux_after_ffn": 9024.715382,
+          "post_aux_graph": 8856.932266,
+          "post_aux_after_ffn_graph": 8986.064309500001
+        }
+      ],
+      "comparisons": {
+        "post_aux_deferred_minus_fixed": {
+          "block_differences_ms": [
+            114.04408500000136,
+            -137.33115350000116,
+            48.854473499999585,
+            271.602602500001,
+            130.98611100000198,
+            94.05003199999919
+          ],
+          "mean_ms": 87.03435841666699,
+          "median_ms": 104.04705850000028,
+          "ci95_ms": [
+            -52.64195731200313,
+            226.71067414533712
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred_minus_full": {
+          "block_differences_ms": [
+            285.98398700000143,
+            274.6448240000009,
+            261.9493430000002,
+            400.01808899999924,
+            206.4473480000015,
+            276.46139049999874
+          ],
+          "mean_ms": 284.2508302500003,
+          "median_ms": 275.5531072499998,
+          "ci95_ms": [
+            217.6984864785964,
+            350.80317402140423
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_fixed": {
+          "block_differences_ms": [
+            146.80786549999902,
+            -151.84798600000067,
+            10.694564500001434,
+            139.8975885000018,
+            71.86512100000073,
+            130.6704764999995
+          ],
+          "mean_ms": 58.0146050000003,
+          "median_ms": 101.26779875000011,
+          "ci95_ms": [
+            -62.86769197982521,
+            178.89690197982583
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_full": {
+          "block_differences_ms": [
+            318.7477674999991,
+            260.1279915000014,
+            223.78943400000207,
+            268.313075,
+            147.32635800000025,
+            313.08183499999905
+          ],
+          "mean_ms": 255.23107683333365,
+          "median_ms": 264.2205332500007,
+          "ci95_ms": [
+            188.5143602287003,
+            321.947793437967
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_fixed": {
+          "block_differences_ms": [
+            70.25249049999911,
+            -189.36384700000053,
+            -27.257715499999904,
+            20.28139850000298,
+            -29.20323549999921,
+            -37.11263950000102
+          ],
+          "mean_ms": -32.067258083333094,
+          "median_ms": -28.230475499999557,
+          "ci95_ms": [
+            -123.56543238506478,
+            59.4309162183986
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_full": {
+          "block_differences_ms": [
+            242.1923924999992,
+            222.6121305000015,
+            185.83715400000074,
+            148.6968850000012,
+            46.25800150000032,
+            145.29871899999853
+          ],
+          "mean_ms": 165.14921375000026,
+          "median_ms": 167.26701950000097,
+          "ci95_ms": [
+            91.74050335314593,
+            238.5579241468546
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_fixed": {
+          "block_differences_ms": [
+            47.60252799999944,
+            -125.7407555000027,
+            12.610768000000462,
+            67.83638150000115,
+            298.6425425000016,
+            92.01940400000058
+          ],
+          "mean_ms": 65.49514475000008,
+          "median_ms": 57.719454750000295,
+          "ci95_ms": [
+            -78.97277366439177,
+            209.96306316439194
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_full": {
+          "block_differences_ms": [
+            219.5424299999995,
+            286.23522199999934,
+            225.7056375000011,
+            196.25186799999938,
+            374.1037795000011,
+            274.4307625000001
+          ],
+          "mean_ms": 262.7116165833334,
+          "median_ms": 250.06820000000062,
+          "ci95_ms": [
+            195.10835787180594,
+            330.3148752948609
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            32.763780499997665,
+            -14.51683249999951,
+            -38.15990899999815,
+            -131.7050139999992,
+            -59.12099000000126,
+            36.6204445000003
+          ],
+          "mean_ms": -29.019753416666692,
+          "median_ms": -26.33837074999883,
+          "ci95_ms": [
+            -95.17593808435753,
+            37.13643125102415
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -43.79159450000225,
+            -52.03269349999937,
+            -76.11218899999949,
+            -251.32120399999803,
+            -160.1893465000012,
+            -131.16267150000022
+          ],
+          "mean_ms": -119.10161650000009,
+          "median_ms": -103.63743024999985,
+          "ci95_ms": [
+            -202.17771595874706,
+            -36.02551704125311
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -66.44155700000192,
+            11.590397999998459,
+            -36.24370549999912,
+            -203.76622099999986,
+            167.6564314999996,
+            -2.0306279999986145
+          ],
+          "mean_ms": -21.53921366666691,
+          "median_ms": -19.13716674999887,
+          "ci95_ms": [
+            -148.09286133176218,
+            105.01443399842836
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed_minus_full": {
+          "block_differences_ms": [
+            171.93990200000007,
+            411.97597750000205,
+            213.09486950000064,
+            128.41548649999822,
+            75.46123699999953,
+            182.41135849999955
+          ],
+          "mean_ms": 197.21647183333334,
+          "median_ms": 177.1756302499998,
+          "ci95_ms": [
+            75.92624540656925,
+            318.50669826009744
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "ordinary_repeat_second_minus_first": {
+        "full": {
+          "block_differences_ms": [
+            -24.504609999999957,
+            13.250910000000658,
+            -43.48378199999934,
+            -44.6648239999995,
+            -193.87159799999972,
+            -72.42661000000044
+          ],
+          "mean_ms": -60.95008566666638,
+          "median_ms": -44.07430299999942,
+          "ci95_ms": [
+            -135.45880556924536,
+            13.558634235912592
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed": {
+          "block_differences_ms": [
+            -94.17080799999894,
+            -26.548279000000548,
+            -147.72285899999952,
+            43.30208500000117,
+            -12.459629999999379,
+            -14.674278999998933
+          ],
+          "mean_ms": -42.045628333332694,
+          "median_ms": -20.61127899999974,
+          "ci95_ms": [
+            -113.27383878761444,
+            29.182582120949043
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred": {
+          "block_differences_ms": [
+            -70.78127800000038,
+            62.48394399999961,
+            207.13883200000055,
+            408.186733999999,
+            -119.25220199999967,
+            37.410478999998304
+          ],
+          "mean_ms": 87.5310848333329,
+          "median_ms": 49.94721149999896,
+          "ci95_ms": [
+            -116.00945318957946,
+            291.07162285624526
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn": {
+          "block_differences_ms": [
+            75.85070100000121,
+            27.310840999998618,
+            113.87642400000004,
+            -134.20213199999853,
+            -76.98895600000105,
+            116.50798399999985
+          ],
+          "mean_ms": 20.392477000000024,
+          "median_ms": 51.58077099999991,
+          "ci95_ms": [
+            -89.15528805735303,
+            129.9402420573531
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph": {
+          "block_differences_ms": [
+            -158.52104700000018,
+            -0.45801900000151363,
+            104.40843400000085,
+            -95.39897399999973,
+            -42.489284999999654,
+            -44.29819399999906
+          ],
+          "mean_ms": -39.459514166666544,
+          "median_ms": -43.393739499999356,
+          "ci95_ms": [
+            -132.8021595809824,
+            53.883131247649295
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph": {
+          "block_differences_ms": [
+            -87.25474199999917,
+            -87.93293399999857,
+            103.03274500000043,
+            -4.136587999999392,
+            -385.855900999999,
+            129.27438299999812
+          ],
+          "mean_ms": -55.478839499999594,
+          "median_ms": -45.69566499999928,
+          "ci95_ms": [
+            -250.74589471687432,
+            139.78821571687513
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "factorial_contrasts": {
+        "after_ffn_without_graph": {
+          "block_differences_ms": [
+            32.763780499997665,
+            -14.51683249999951,
+            -38.15990899999815,
+            -131.7050139999992,
+            -59.12099000000126,
+            36.6204445000003
+          ],
+          "mean_ms": -29.019753416666692,
+          "median_ms": -26.33837074999883,
+          "ci95_ms": [
+            -95.17593808435753,
+            37.13643125102415
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_with_graph": {
+          "block_differences_ms": [
+            -22.649962499999674,
+            63.62309149999783,
+            39.868483500000366,
+            47.554982999998174,
+            327.8457780000008,
+            129.1320435000016
+          ],
+          "mean_ms": 97.56240283333318,
+          "median_ms": 55.589037249998,
+          "ci95_ms": [
+            -31.359640136060932,
+            226.4844458027273
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_at_post": {
+          "block_differences_ms": [
+            -43.79159450000225,
+            -52.03269349999937,
+            -76.11218899999949,
+            -251.32120399999803,
+            -160.1893465000012,
+            -131.16267150000022
+          ],
+          "mean_ms": -119.10161650000009,
+          "median_ms": -103.63743024999985,
+          "ci95_ms": [
+            -202.17771595874706,
+            -36.02551704125311
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_after_ffn": {
+          "block_differences_ms": [
+            -99.20533749999959,
+            26.107230499997968,
+            1.9162034999990283,
+            -72.06120700000065,
+            226.77742150000086,
+            -38.65107249999892
+          ],
+          "mean_ms": 7.4805397499997826,
+          "median_ms": -18.367434499999945,
+          "ci95_ms": [
+            -115.17862675214117,
+            130.13970625214074
+          ],
+          "faster_blocks": 3,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_x_graph_interaction": {
+          "block_differences_ms": [
+            -55.41374299999734,
+            78.13992399999734,
+            78.02839249999852,
+            179.25999699999738,
+            386.96676800000205,
+            92.5115990000013
+          ],
+          "mean_ms": 126.58215624999987,
+          "median_ms": 85.32576149999932,
+          "ci95_ms": [
+            -28.764471909512352,
+            281.9287844095121
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      }
+    },
+    "request_plus_reset": {
+      "block_means_ms": [
+        {
+          "full": 8837.634457,
+          "fixed": 9038.391921999999,
+          "post_aux_deferred": 9148.956499,
+          "post_aux_after_ffn": 9182.382480000002,
+          "post_aux_graph": 9109.231286999999,
+          "post_aux_after_ffn_graph": 9103.975181
+        },
+        {
+          "full": 8916.9875195,
+          "fixed": 9336.449685,
+          "post_aux_deferred": 9192.394858,
+          "post_aux_after_ffn": 9185.318894500002,
+          "post_aux_graph": 9137.763337,
+          "post_aux_after_ffn_graph": 9196.997681
+        },
+        {
+          "full": 8934.66885,
+          "fixed": 9143.186828999998,
+          "post_aux_deferred": 9183.601342,
+          "post_aux_after_ffn": 9139.587953499999,
+          "post_aux_graph": 9136.797651500001,
+          "post_aux_after_ffn_graph": 9134.584942999998
+        },
+        {
+          "full": 8999.692030999999,
+          "fixed": 9105.8650605,
+          "post_aux_deferred": 9414.149909,
+          "post_aux_after_ffn": 9258.189759,
+          "post_aux_graph": 9134.619367000001,
+          "post_aux_after_ffn_graph": 9177.0978345
+        },
+        {
+          "full": 9010.909659,
+          "fixed": 9086.395891,
+          "post_aux_deferred": 9240.979582,
+          "post_aux_after_ffn": 9154.82332,
+          "post_aux_graph": 9061.715251500002,
+          "post_aux_after_ffn_graph": 9429.385856
+        },
+        {
+          "full": 8870.316640500001,
+          "fixed": 9031.398951,
+          "post_aux_deferred": 9158.594641,
+          "post_aux_after_ffn": 9165.74308,
+          "post_aux_graph": 9012.0858925,
+          "post_aux_after_ffn_graph": 9148.3141145
+        }
+      ],
+      "comparisons": {
+        "post_aux_deferred_minus_fixed": {
+          "block_differences_ms": [
+            110.56457700000101,
+            -144.05482699999993,
+            40.414513000001534,
+            308.2848484999995,
+            154.58369099999982,
+            127.19569000000047
+          ],
+          "mean_ms": 99.49808208333373,
+          "median_ms": 118.88013350000074,
+          "ci95_ms": [
+            -56.388049907203694,
+            255.38421407387114
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred_minus_full": {
+          "block_differences_ms": [
+            311.3220419999998,
+            275.40733849999924,
+            248.9324919999999,
+            414.4578780000011,
+            230.0699229999991,
+            288.2780004999986
+          ],
+          "mean_ms": 294.74461233333295,
+          "median_ms": 281.8426694999989,
+          "ci95_ms": [
+            226.24388734038416,
+            363.24533732628174
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_fixed": {
+          "block_differences_ms": [
+            143.99055800000315,
+            -151.1307904999976,
+            -3.598875499999849,
+            152.32469850000052,
+            68.42742899999939,
+            134.34412900000098
+          ],
+          "mean_ms": 57.39285808333443,
+          "median_ms": 101.38577900000018,
+          "ci95_ms": [
+            -66.56195509639471,
+            181.34767126306357
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_full": {
+          "block_differences_ms": [
+            344.7480230000019,
+            268.3313750000016,
+            204.91910349999853,
+            258.4977280000021,
+            143.91366099999868,
+            295.4264394999991
+          ],
+          "mean_ms": 252.63938833333364,
+          "median_ms": 263.41455150000183,
+          "ci95_ms": [
+            178.88892166501262,
+            326.38985500165467
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_fixed": {
+          "block_differences_ms": [
+            70.83936499999982,
+            -198.68634799999927,
+            -6.389177499997459,
+            28.754306500000894,
+            -24.680639499998506,
+            -19.313058499999897
+          ],
+          "mean_ms": -24.91259199999907,
+          "median_ms": -12.851117999998678,
+          "ci95_ms": [
+            -121.80274781100864,
+            71.97756381101051
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_full": {
+          "block_differences_ms": [
+            271.5968299999986,
+            220.7758174999999,
+            202.12880150000092,
+            134.92733600000247,
+            50.805592500000785,
+            141.76925199999823
+          ],
+          "mean_ms": 170.33393825000016,
+          "median_ms": 171.94902674999958,
+          "ci95_ms": [
+            88.8203275515157,
+            251.84754894848462
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_fixed": {
+          "block_differences_ms": [
+            65.58325900000091,
+            -139.45200399999885,
+            -8.601886000000377,
+            71.23277400000006,
+            342.98996500000067,
+            116.91516350000165
+          ],
+          "mean_ms": 74.77787858333402,
+          "median_ms": 68.40801650000049,
+          "ci95_ms": [
+            -92.24863799044844,
+            241.80439515711646
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_full": {
+          "block_differences_ms": [
+            266.3407239999997,
+            280.0101615000003,
+            199.916092999998,
+            177.40580350000164,
+            418.47619699999996,
+            277.9974739999998
+          ],
+          "mean_ms": 270.0244088333332,
+          "median_ms": 272.16909899999973,
+          "ci95_ms": [
+            181.33850351949735,
+            358.7103141471691
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            33.42598100000214,
+            -7.07596349999767,
+            -44.01338850000138,
+            -155.96014999999898,
+            -86.15626200000042,
+            7.148439000000508
+          ],
+          "mean_ms": -42.1052239999993,
+          "median_ms": -25.544675999999527,
+          "ci95_ms": [
+            -115.21258127859767,
+            31.002133278599068
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -39.72521200000119,
+            -54.63152099999934,
+            -46.80369049999899,
+            -279.5305419999986,
+            -179.26433049999832,
+            -146.50874850000037
+          ],
+          "mean_ms": -124.41067408333281,
+          "median_ms": -100.57013474999985,
+          "ci95_ms": [
+            -224.65570145616493,
+            -24.165646710500667
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph_minus_post_aux_deferred": {
+          "block_differences_ms": [
+            -44.9813180000001,
+            4.602823000001081,
+            -49.01639900000191,
+            -237.05207449999943,
+            188.40627400000085,
+            -10.280526499998814
+          ],
+          "mean_ms": -24.720203499999723,
+          "median_ms": -27.630922249999458,
+          "ci95_ms": [
+            -167.51818849706217,
+            118.07778149706273
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed_minus_full": {
+          "block_differences_ms": [
+            200.75746499999877,
+            419.4621654999992,
+            208.51797899999838,
+            106.17302950000158,
+            75.48623199999929,
+            161.08231049999813
+          ],
+          "mean_ms": 195.2465302499992,
+          "median_ms": 180.91988774999845,
+          "ci95_ms": [
+            67.64364512929455,
+            322.84941537070387
+          ],
+          "faster_blocks": 0,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "ordinary_repeat_second_minus_first": {
+        "full": {
+          "block_differences_ms": [
+            -11.022689999999784,
+            46.62364499999967,
+            -66.72325999999885,
+            -35.03241199999866,
+            -219.52810800000043,
+            -99.21097899999768
+          ],
+          "mean_ms": -64.14896733333262,
+          "median_ms": -50.87783599999875,
+          "ci95_ms": [
+            -159.5488384747751,
+            31.250903808109854
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "fixed": {
+          "block_differences_ms": [
+            -86.5012340000012,
+            -61.8680400000012,
+            -134.50588000000062,
+            21.134593000000677,
+            21.6334799999986,
+            -23.368831999998292
+          ],
+          "mean_ms": -43.91265216666701,
+          "median_ms": -42.61843599999975,
+          "ci95_ms": [
+            -109.10077665745351,
+            21.275472324119498
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_deferred": {
+          "block_differences_ms": [
+            -46.54935600000135,
+            63.515134000001126,
+            201.41444000000047,
+            407.48883399999977,
+            -110.47241000000031,
+            44.91242399999828
+          ],
+          "mean_ms": 93.38484433333299,
+          "median_ms": 54.213778999999704,
+          "ci95_ms": [
+            -102.78544182695263,
+            289.5551304936186
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn": {
+          "block_differences_ms": [
+            123.02718400000231,
+            29.378058999998757,
+            135.74728100000175,
+            -160.72138000000086,
+            -79.63396400000056,
+            91.21791599999779
+          ],
+          "mean_ms": 23.16918266666653,
+          "median_ms": 60.29798749999827,
+          "ci95_ms": [
+            -102.499457838041,
+            148.83782317137405
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_graph": {
+          "block_differences_ms": [
+            -187.96455400000013,
+            -13.57615800000167,
+            57.26691299999766,
+            -99.55104999999821,
+            -52.651036999997814,
+            -16.02492699999857
+          ],
+          "mean_ms": -52.08346883333312,
+          "median_ms": -34.33798199999819,
+          "ci95_ms": [
+            -140.45778951393956,
+            36.29085184727332
+          ],
+          "faster_blocks": 5,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "post_aux_after_ffn_graph": {
+          "block_differences_ms": [
+            -70.6719039999989,
+            -72.95047599999816,
+            93.73882599999888,
+            -39.805458999999246,
+            -348.3542120000002,
+            85.83039899999858
+          ],
+          "mean_ms": -58.70213766666651,
+          "median_ms": -55.238681499999075,
+          "ci95_ms": [
+            -227.08970313402804,
+            109.68542780069501
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      },
+      "factorial_contrasts": {
+        "after_ffn_without_graph": {
+          "block_differences_ms": [
+            33.42598100000214,
+            -7.07596349999767,
+            -44.01338850000138,
+            -155.96014999999898,
+            -86.15626200000042,
+            7.148439000000508
+          ],
+          "mean_ms": -42.1052239999993,
+          "median_ms": -25.544675999999527,
+          "ci95_ms": [
+            -115.21258127859767,
+            31.002133278599068
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_with_graph": {
+          "block_differences_ms": [
+            -5.256105999998908,
+            59.23434400000042,
+            -2.2127085000029183,
+            42.47846749999917,
+            367.6706044999992,
+            136.22822200000155
+          ],
+          "mean_ms": 99.69047058333308,
+          "median_ms": 50.856405749999794,
+          "ci95_ms": [
+            -48.31814081475744,
+            247.6990819814236
+          ],
+          "faster_blocks": 2,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_at_post": {
+          "block_differences_ms": [
+            -39.72521200000119,
+            -54.63152099999934,
+            -46.80369049999899,
+            -279.5305419999986,
+            -179.26433049999832,
+            -146.50874850000037
+          ],
+          "mean_ms": -124.41067408333281,
+          "median_ms": -100.57013474999985,
+          "ci95_ms": [
+            -224.65570145616493,
+            -24.165646710500667
+          ],
+          "faster_blocks": 6,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "graph_after_ffn": {
+          "block_differences_ms": [
+            -78.40729900000224,
+            11.67878649999875,
+            -5.003010500000528,
+            -81.09192450000046,
+            274.5625360000013,
+            -17.42896549999932
+          ],
+          "mean_ms": 17.38502049999958,
+          "median_ms": -11.215987999999925,
+          "ci95_ms": [
+            -120.85393837601764,
+            155.6239793760168
+          ],
+          "faster_blocks": 4,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        },
+        "after_ffn_x_graph_interaction": {
+          "block_differences_ms": [
+            -38.68208700000105,
+            66.31030749999809,
+            41.800679999998465,
+            198.43861749999814,
+            453.8268664999996,
+            129.07978300000104
+          ],
+          "mean_ms": 141.7956945833324,
+          "median_ms": 97.69504524999957,
+          "ci95_ms": [
+            -39.366713715842934,
+            322.9581028825077
+          ],
+          "faster_blocks": 1,
+          "n_independent_process_blocks": 6,
+          "interval_method": "Paired Student t, df=5; small-sample interval assumes block differences are reasonably independent and approximately normal, not per-token replication."
+        }
+      }
+    }
+  },
+  "separate_process_and_warmup_bills": [
+    {
+      "block": 0,
+      "model_load_ms": 5585.779009,
+      "measurement_evidence_prepare_ms": 156.35387599999999,
+      "warmup_request_ms": 54638.227699,
+      "inter_request_gc_ms": 2631.714247,
+      "sequence_wall_ms": 183716.192693
+    },
+    {
+      "block": 1,
+      "model_load_ms": 5506.143734,
+      "measurement_evidence_prepare_ms": 139.893202,
+      "warmup_request_ms": 54866.03142500001,
+      "inter_request_gc_ms": 2500.752466,
+      "sequence_wall_ms": 184132.22326199998
+    },
+    {
+      "block": 2,
+      "model_load_ms": 5482.9391430000005,
+      "measurement_evidence_prepare_ms": 139.36898499999998,
+      "warmup_request_ms": 54581.123467,
+      "inter_request_gc_ms": 2763.2612790000003,
+      "sequence_wall_ms": 182031.51674700002
+    },
+    {
+      "block": 3,
+      "model_load_ms": 5462.371539,
+      "measurement_evidence_prepare_ms": 136.59029999999998,
+      "warmup_request_ms": 55257.872123,
+      "inter_request_gc_ms": 2862.5612370000003,
+      "sequence_wall_ms": 185302.180469
+    },
+    {
+      "block": 4,
+      "model_load_ms": 5325.633827,
+      "measurement_evidence_prepare_ms": 136.49984099999998,
+      "warmup_request_ms": 55125.694306000005,
+      "inter_request_gc_ms": 2697.630236,
+      "sequence_wall_ms": 184253.74843900002
+    },
+    {
+      "block": 5,
+      "model_load_ms": 5527.0422340000005,
+      "measurement_evidence_prepare_ms": 139.812254,
+      "warmup_request_ms": 54659.183339,
+      "inter_request_gc_ms": 2792.089334,
+      "sequence_wall_ms": 183222.890289
+    }
+  ],
+  "resource_gate": {
+    "samples": 656,
+    "scope": "Two-second selected-GPU samples; bounded observer recovery and explicit gaps. All child intervals reject gaps. Host jitter and unsampled interference remain unknown.",
+    "gpu_uuid": "GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+    "monitor_pid": 1329744,
+    "observed_gpu_pids": [
+      1330576,
+      1334205,
+      1339066,
+      1343966,
+      1348808,
+      1353714,
+      1358623
+    ],
+    "gap_count": 0,
+    "query_attempts": 1312,
+    "query_failures": 0,
+    "sample_attempt_failures": 0,
+    "recovered_samples": 0,
+    "last_sample_start_perf_ns": 17257741217864387,
+    "last_sample_end_perf_ns": 17257741792419581,
+    "last_sample_monotonic": 17257741.79283953,
+    "status": "PASS",
+    "gate_wait_seconds": 1.8076332211494446,
+    "sample_age_seconds": 0.08150502294301987,
+    "after_perf_ns": 17257740009544980,
+    "since_perf_ns": null,
+    "gate_recorded_perf_ns": 17257741919915145
+  },
+  "scope": "Resident model, fresh request state and Graph; initialization and first Graph included. Decode event spans include submission gaps, not pure kernel time. Diagnostics and isolated memory runs remain separate. No outlier deletion, added blocks or automatic follow-up. Post auxiliary final work is drained in Finish; judge Decode plus Finish and the full request, not a reduction in Decode alone.",
+  "variants": [
+    "full",
+    "fixed",
+    "post_aux_deferred",
+    "post_aux_after_ffn",
+    "post_aux_graph",
+    "post_aux_after_ffn_graph"
+  ],
+  "factorial_scope": "Base=post_aux_deferred; after-FFN submission and MLP Graph form a 2x2 comparison. Graph preparation remains inside each request. Contrasts are costs: negative is faster. Interaction=(both-after_ffn)-(graph-base); negative indicates a larger combined cost reduction than the sum of the two individual reductions. These are paired six-block contrasts, not token-level replication or pure module-cost attribution."
+}

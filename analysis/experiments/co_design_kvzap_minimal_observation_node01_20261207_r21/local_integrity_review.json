@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "artifact_files": 467,
+  "artifact_bytes": 1766235902,
+  "source_files": 231,
+  "child_stages": 103,
+  "resource_gates": 207,
+  "samples": 1546,
+  "queries": 3092,
+  "unit_tests": 239,
+  "monitor_tests": 24,
+  "request_summaries": 120,
+  "actions": {
+    "validate": 23,
+    "first_jit": 7,
+    "check": 90
+  },
+  "short_children_between_samples": [
+    "monitor_unit",
+    "unit_gate",
+    "capability_export",
+    "g0_fixed_trace_export",
+    "g0_fixed_graph_trace_export",
+    "g0_post_aux_deferred_trace_export",
+    "g0_post_aux_after_ffn_trace_export",
+    "g0_post_aux_graph_trace_export",
+    "g1_post_aux_after_ffn_graph_trace_export",
+    "g1_post_aux_graph_trace_export",
+    "g1_post_aux_after_ffn_trace_export",
+    "g1_post_aux_deferred_trace_export",
+    "g1_fixed_graph_trace_export",
+    "g1_fixed_trace_export"
+  ],
+  "actual_terminal_files": 113,
+  "exact_terminal_tensors": 1760,
+  "resident_requests": 78,
+  "roles": {
+    "check": 14,
+    "warmup": 26,
+    "measured": 38
+  },
+  "scope": "Independent CPU review using executed gate/source, frozen r7/r18 references and actual tensors; no new GPU execution. Trace mechanisms reviewed separately."
+}

@@ -399,11 +399,14 @@ def test_real_cpu_profiler_exports_matching_record_function_labels(
     assert all('CUDA' not in value for value in recorder.configuration['activities'])
 
 
+@torch.inference_mode()
 def test_real_cuda_graph_trace_capability(tmp_path):
     """Require internal activities for this tiny known Graph and every replay.
 
     Synchronization below belongs to this isolated fixture's warmup/drain, not
-    RequestTrace. Labels surround capture; no record_function is captured into
+    RequestTrace. Use the real runner's inference mode throughout capture and
+    replay, including when earlier CUDA tests initialized graph state there.
+    Labels surround capture; no record_function is captured into
     the Graph. Missing CUPTI/Graph activities fail capability explicitly rather
     than turning a CPU-only export into a successful CUDA observation.
     """

@@ -1,8 +1,8 @@
-"""One continuous request trace; observation never supplies model inputs.
+"""Request and launch observation; neither supplies model inputs.
 
-Host scopes retain original clock endpoints. CUDA activity and Graph nodes are
-left to Kineto/CUPTI: no new CUDA Events, waits, synchronization or device reads
-are inserted by this recorder. Profiler start/stop/export are separately billed.
+RequestTrace retains Host clock endpoints and leaves GPU activity to Kineto.
+LaunchTrace marks selected Host scopes for Nsight; its nsys mode explicitly
+drains once at the end of the window. Tool operations are separately recorded.
 """
 from contextlib import contextmanager
 import json
@@ -282,3 +282,396 @@ class RequestTrace:
         return dict(mode='trace', status='CAPTURED_UNREVIEWED',
                     trace='request_trace.json', capture='request_trace_capture.json',
                     tool_timing=self.tool_timing, scope_complete=True)
+
+
+class LaunchTrace:
+    """Selected NVTX launch scopes; Nsight supplies CUDA API/kernel activity.
+
+    ``nvtx`` records the same Host scopes without starting a CUDA capture or
+    adding a fence. ``nsys`` starts before the first selected step and drains
+    once after the last selected step before stopping capture. Neither mode is
+    an ordinary latency measurement; no events or waits are added to the model.
+    """
+
+    def __init__(self, output, *, mode, window, layers, device='cuda:0'):
+        if mode not in {'nvtx', 'nsys'} or len(window) != 2 or not 0 < window[0] <= window[1]:
+            raise ValueError('launch observation requires nvtx/nsys and a positive ordered window')
+        self.output, self.mode = Path(output), mode
+        self.window, self.layers, self.device = tuple(window), tuple(layers), torch.device(device)
+        self.call_index = None
+        self.started = self.stopped = self.failed = self.exported = False
+        self.window_complete = False
+        self.spans, self.stack, self.handles, self.restores = [], [], [], []
+        self.pairs, self.tool_timing = {}, {}
+        self.step_token = None
+        self.counts = dict(cuda_profiler_start=0, cuda_profiler_stop=0,
+                           device_synchronize=0, nvtx_push=0, nvtx_pop=0, decode_steps=0)
+
+    @property
+    def active(self):
+        return (self.started and not self.stopped and self.call_index is not None
+                and self.window[0] <= self.call_index <= self.window[1])
+
+    def _tool_call(self, name, function):
+        before = time.perf_counter_ns()
+        try:
+            return function()
+        finally:
+            after = time.perf_counter_ns()
+            self.tool_timing[name] = dict(before_perf_ns=before, after_perf_ns=after,
+                                          wall_us=(after-before)/1000)
+
+    def before_step(self, call):
+        if self.step_token is not None or (self.call_index is not None and call <= self.call_index):
+            raise ValueError('launch observation requires increasing, closed Decode steps')
+        self.call_index = call
+        if call == self.window[0]:
+            if self.started:
+                raise ValueError('launch capture can start only once')
+            if self.mode == 'nsys':
+                self._tool_call('capture_start', torch.cuda.profiler.start)
+                self.counts['cuda_profiler_start'] += 1
+            self.started = True
+        elif call > self.window[0] and not self.started:
+            raise ValueError('launch capture window start was skipped')
+        if self.active:
+            self.step_token = self.begin(None, call, 'model', 'decode_step')
+            self.counts['decode_steps'] += 1
+
+    def after_step(self, call):
+        if call != self.call_index:
+            raise ValueError('launch observation closes the wrong Decode step')
+        if self.step_token is not None:
+            self.end(self.step_token)
+            self.step_token = None
+        if call == self.window[1]:
+            self._stop_capture()
+            self.window_complete = True
+
+    def _stop_capture(self):
+        if not self.started or self.stopped:
+            return
+        try:
+            if self.mode == 'nsys':
+                self.counts['device_synchronize'] += 1
+                self._tool_call('capture_drain', lambda: torch.cuda.synchronize(self.device))
+        finally:
+            try:
+                if self.mode == 'nsys':
+                    self._tool_call('capture_stop', torch.cuda.profiler.stop)
+                    self.counts['cuda_profiler_stop'] += 1
+            finally:
+                self.stopped = True
+
+    def begin(self, layer, call, path, stage):
+        if not self.active:
+            return None
+        serial = len(self.spans)
+        label = f'kvzap_launch/{serial}/{stage}/l{layer}/u{call}'
+        row = dict(id=serial, trace_label=label, stage=stage, path=path, layer=layer, call=call,
+                   parent_id=self.stack[-1]['id'] if self.stack else None,
+                   pid=os.getpid(), tid=threading.get_native_id())
+        row['start_perf_ns'] = time.perf_counter_ns()
+        torch.cuda.nvtx.range_push(label)
+        row['start_after_perf_ns'] = time.perf_counter_ns()
+        self.counts['nvtx_push'] += 1
+        self.spans.append(row)
+        self.stack.append(row)
+        return serial
+
+    def end(self, token, error=None):
+        if not self.stack or self.stack[-1]['id'] != token:
+            raise ValueError('launch NVTX scopes must close in nesting order')
+        row = self.stack.pop()
+        row['end_before_perf_ns'] = time.perf_counter_ns()
+        torch.cuda.nvtx.range_pop()
+        row['end_perf_ns'] = time.perf_counter_ns()
+        row['failed'] = error is not None
+        self.counts['nvtx_pop'] += 1
+        self.failed |= error is not None
+
+    @contextmanager
+    def scope(self, stage, *, layer=None, call=None, path='frontend'):
+        token = self.begin(layer, self.call_index if call is None else call, path, stage)
+        try:
+            yield
+        except BaseException as error:
+            if token is not None:
+                self.end(token, error)
+            raise
+        else:
+            if token is not None:
+                self.end(token)
+
+    def _module_hooks(self, module, stage, layer):
+        pending = []
+
+        def before(_module, _inputs):
+            pending.append((self.begin(layer, self.call_index, 'model', stage),
+                            sys.exc_info()[1], sys.exc_info()[2]))
+
+        def after(_module, _inputs, _output):
+            if not pending:
+                return
+            token, previous_error, previous_traceback = pending.pop()
+            if token is not None:
+                error = sys.exc_info()[1]
+                if error is previous_error and sys.exc_info()[2] is previous_traceback:
+                    error = None
+                if self.stack and self.stack[-1]['id'] == token:
+                    self.end(token, error)
+                elif error is None:
+                    self.failed = True
+
+        self.handles.append(module.register_forward_pre_hook(before))
+        self.handles.append(module.register_forward_hook(after, always_call=True))
+
+    def install_model(self, model):
+        for layer in self.layers:
+            block = model.model.layers[layer]
+            self._module_hooks(block.self_attn, 'attention', layer)
+            self._module_hooks(block.self_attn.o_proj, 'o_proj', layer)
+            self._module_hooks(block.mlp, 'ffn', layer)
+
+    def _wrap(self, obj, name, layer, stage, call):
+        original = getattr(obj, name)
+        had_attr, original_attr = name in obj.__dict__, obj.__dict__.get(name)
+
+        def wrapped(*args, **kwargs):
+            if not self.active:
+                return original(*args, **kwargs)
+            label = stage(args, kwargs) if callable(stage) else stage
+            with self.scope(label, layer=layer, call=call(args, kwargs)):
+                return original(*args, **kwargs)
+
+        setattr(obj, name, wrapped)
+        self.restores.append((obj, name, had_attr, original_attr))
+
+    def attach_pair(self, pair, frontend=None):
+        self.pairs[pair.layer] = pair
+        self._wrap(pair, 'before_attention', pair.layer, 'backend', lambda *_: pair.call + 1)
+        if frontend is None:
+            return
+        current = lambda *_: pair.call
+        after_ffn = getattr(frontend, 'after_ffn', False)
+        stages = [('forward_hook', 'post_prepare' if after_ffn else 'post'),
+                  ('_predict_scores' if hasattr(frontend, '_predict_scores') else 'predictor', 'predictor'),
+                  ('update_window', 'mature')]
+        if after_ffn:
+            stages.append(('after_decoder_hook', 'post'))
+        for name, stage in stages:
+            self._wrap(frontend, name, pair.layer, stage, current)
+        if hasattr(frontend, 'before_consumer'):
+            self._wrap(frontend, 'before_consumer', pair.layer, 'before_consumer', lambda a, _: a[0])
+            self._wrap(frontend, '_join', pair.layer, lambda a, _: 'join_' + a[1], lambda a, _: a[0])
+
+    def close(self, error=None):
+        self.failed |= error is not None
+        cleanup_errors = []
+        try:
+            while self.stack:
+                try:
+                    self.end(self.stack[-1]['id'], error or RuntimeError('launch scope aborted'))
+                except BaseException as failure:
+                    cleanup_errors.append(failure)
+            try:
+                self._stop_capture()
+            except BaseException as failure:
+                cleanup_errors.append(failure)
+        finally:
+            for handle in self.handles:
+                handle.remove()
+            self.handles.clear()
+            for obj, name, had_attr, original_attr in reversed(self.restores):
+                if had_attr:
+                    setattr(obj, name, original_attr)
+                else:
+                    delattr(obj, name)
+            self.restores.clear()
+            self.pairs.clear()
+        if cleanup_errors:
+            self.failed = True
+            if error is None:
+                raise cleanup_errors[0]
+            if hasattr(error, 'add_note'):
+                for failure in cleanup_errors:
+                    error.add_note(f'Launch observation cleanup also failed: {failure}')
+
+    def export(self, *, request_start, request_end):
+        if (not self.started or not self.stopped or not self.window_complete or self.stack or self.failed
+                or self.counts['decode_steps'] != self.window[1] - self.window[0] + 1):
+            raise ValueError('launch observation requires a completed successful capture window')
+        if self.exported:
+            raise ValueError('launch observation already exported')
+        metadata = dict(schema='kvzap-launch-observation-1', mode=self.mode,
+            status='CAPTURE_REQUESTED_UNREVIEWED' if self.mode == 'nsys' else 'ANNOTATED_UNREVIEWED',
+            window=list(self.window), layers=list(self.layers), spans=self.spans,
+            counts=self.counts, tool_timing=self.tool_timing,
+            request_window=dict(start_perf_ns=request_start, end_perf_ns=request_end),
+            clock=dict(host='perf_counter_ns', host_to_nsys='NVTX endpoint bracket intersection',
+                       gpu_provider='Nsight CUDA API/activity correlation, to be checked externally',
+                       physical_clock_precision='Unknown'),
+            scope='Selected Host launch scopes only. Nsight report must prove actual CUDA activity and Graph nodes; '
+                  'one global drain at the end of nsys capture is an explicit perturbation. '
+                  'NVTX spans, GPU activity and ordinary request latency are not additive.',
+            added_cuda_events=0, added_cuda_waits=0,
+            configuration=dict(torch_profiler=False, cpu_op_trace=False, profile_memory=False,
+                               nvtx_hooks_outside_window='inactive checks only'))
+        with (self.output/'launch_observation.json').open('x') as output:
+            json.dump(metadata, output, indent=2)
+            output.write('\n')
+        self.exported = True
+        return {key: metadata[key] for key in ('schema', 'mode', 'status', 'window', 'counts', 'tool_timing')}
+
+
+class BranchCompletionProbe(LaunchTrace):
+    """Tiny post-completion controls without NVTX or kernel/API capture.
+
+    ready_query consults the existing functional ready event after the original
+    post returns. event_order records two pre-materialized timing events per
+    selected case and reads their signed device interval only after Finish.
+    """
+
+    def __init__(self, output, *, mode, window, layers, device='cuda:0'):
+        if mode not in {'ready_query', 'event_order'}:
+            raise ValueError('branch completion probe requires ready_query or event_order')
+        super().__init__(output, mode='nvtx', window=window, layers=layers, device=device)
+        self.mode = mode
+        self.rows, self.event_pairs = {}, {}
+        self.setup_owner = None
+        self.materialized = mode == 'ready_query'
+        self.counts.update(event_queries=0, timing_event_records=0,
+                           setup_event_records=0, setup_stream_synchronize=0)
+
+    def before_step(self, call):
+        if self.call_index is not None and call <= self.call_index:
+            raise ValueError('completion probe requires increasing Decode steps')
+        self.call_index = call
+        if call == self.window[0]:
+            self.started = True
+        elif call > self.window[0] and not self.started:
+            raise ValueError('completion probe window start was skipped')
+        if self.active:
+            self.counts['decode_steps'] += 1
+
+    def after_step(self, call):
+        if call != self.call_index:
+            raise ValueError('completion probe closes the wrong Decode step')
+        if call == self.window[1]:
+            self.stopped = self.window_complete = True
+
+    def _replace(self, obj, name, wrapped):
+        self.restores.append((obj, name, name in obj.__dict__, obj.__dict__.get(name)))
+        setattr(obj, name, wrapped)
+
+    def attach_pair(self, pair, frontend=None):
+        if frontend is None or frontend.mode not in {'post_aux_join', 'post_aux_deferred'}:
+            raise ValueError('completion probe requires the existing post auxiliary frontend')
+        self.pairs[pair.layer] = pair
+        if self.mode == 'event_order':
+            if self.setup_owner is not None and self.setup_owner != frontend.owner:
+                raise ValueError('completion probe requires one shared owner stream')
+            self.setup_owner = frontend.owner
+            before = time.perf_counter_ns()
+            for call in range(self.window[0], self.window[1] + 1):
+                events = tuple(torch.cuda.Event(enable_timing=True) for _ in range(2))
+                for event in events:
+                    event.record(frontend.owner)
+                    self.counts['setup_event_records'] += 1
+                self.event_pairs[pair.layer, call] = events
+            after = time.perf_counter_ns()
+            self.tool_timing['setup_records_layer_' + str(pair.layer)] = dict(
+                before_perf_ns=before, after_perf_ns=after, wall_us=(after-before)/1000)
+            original_update = frontend.update_window
+
+            def measured_update(*args, **kwargs):
+                result = original_update(*args, **kwargs)
+                if self.active:
+                    key = pair.layer, pair.call
+                    row = self.rows.setdefault(key, dict(layer=pair.layer, call=pair.call))
+                    row['done_record_before_perf_ns'] = time.perf_counter_ns()
+                    self.event_pairs[key][0].record(frontend.score_stream)
+                    row['done_record_after_perf_ns'] = time.perf_counter_ns()
+                    row['done_record_wall_us'] = (
+                        row['done_record_after_perf_ns']-row['done_record_before_perf_ns'])/1000
+                    self.counts['timing_event_records'] += 1
+                return result
+
+            self._replace(frontend, 'update_window', measured_update)
+        original_hook = frontend.forward_hook
+
+        def measured_post(*args, **kwargs):
+            observed = self.active
+            before = time.perf_counter_ns() if observed else None
+            result = original_hook(*args, **kwargs)
+            if observed:
+                after = time.perf_counter_ns()
+                key = pair.layer, pair.call
+                row = self.rows.setdefault(key, dict(layer=pair.layer, call=pair.call))
+                row.update(post_before_perf_ns=before, post_after_perf_ns=after,
+                           post_host_us=(after-before)/1000)
+                if self.mode == 'ready_query':
+                    row['query_before_perf_ns'] = time.perf_counter_ns()
+                    row['ready'] = bool(frontend.score_ready.query())
+                    row['query_after_perf_ns'] = time.perf_counter_ns()
+                    row['query_wall_us'] = (row['query_after_perf_ns']-row['query_before_perf_ns'])/1000
+                    self.counts['event_queries'] += 1
+                else:
+                    row['post_exit_record_before_perf_ns'] = time.perf_counter_ns()
+                    self.event_pairs[key][1].record(frontend.owner)
+                    row['post_exit_record_after_perf_ns'] = time.perf_counter_ns()
+                    row['post_exit_record_wall_us'] = (
+                        row['post_exit_record_after_perf_ns']-row['post_exit_record_before_perf_ns'])/1000
+                    self.counts['timing_event_records'] += 1
+            return result
+
+        self._replace(frontend, 'forward_hook', measured_post)
+
+    def install_model(self, model=None):
+        # This mode never installs module hooks. Initial Event.record is
+        # intentionally materialized in Setup, outside the selected window.
+        if self.mode == 'event_order':
+            if self.setup_owner is None:
+                raise ValueError('completion timing events must be attached before materialization')
+            self._tool_call('setup_event_materialization', self.setup_owner.synchronize)
+            self.counts['setup_stream_synchronize'] += 1
+            self.materialized = True
+
+    def export(self, *, request_start, request_end):
+        expected = len(self.layers) * (self.window[1] - self.window[0] + 1)
+        if (not self.started or not self.stopped or not self.window_complete or self.failed
+                or not self.materialized or len(self.rows) != expected
+                or self.counts['decode_steps'] != self.window[1] - self.window[0] + 1):
+            raise ValueError('completion probe requires a complete successful window and Finish drain')
+        if (self.mode == 'ready_query' and self.counts['event_queries'] != expected) or (
+                self.mode == 'event_order' and (self.counts['timing_event_records'] != 2 * expected
+                    or self.counts['setup_event_records'] != 2 * expected
+                    or self.counts['setup_stream_synchronize'] != 1)):
+            raise ValueError('completion probe observation counts differ from the selected cases')
+        if self.exported:
+            raise ValueError('completion probe already exported')
+        rows = []
+        for key, row in sorted(self.rows.items()):
+            row = dict(row)
+            if self.mode == 'event_order':
+                if 'done_record_after_perf_ns' not in row or 'post_exit_record_after_perf_ns' not in row:
+                    raise ValueError('completion probe has an incomplete timing-event pair')
+                row['done_to_post_exit_us'] = self.event_pairs[key][0].elapsed_time(
+                    self.event_pairs[key][1]) * 1000
+            rows.append(row)
+        metadata = dict(schema='kvzap-launch-observation-1', mode=self.mode,
+            status='COMPLETION_PROBE_UNREVIEWED', window=list(self.window), layers=list(self.layers),
+            spans=[], rows=rows, counts=self.counts, tool_timing=self.tool_timing,
+            request_window=dict(start_perf_ns=request_start, end_perf_ns=request_end),
+            scope='Post-hook completion observation only, without NVTX or kernel capture. Query/record '
+                  'operations can perturb Host submission. Positive done_to_post_exit_us means the '
+                  'done timing marker precedes the main-stream post-exit marker; this is not kernel overlap. '
+                  'post_host_us excludes the subsequent query/post-exit marker, but event_order includes '
+                  'the done marker submission inside the original post.',
+            configuration=dict(torch_profiler=False, nvtx=False, module_hooks=False,
+                               cuda_profiler_api=False, window_synchronization=False))
+        with (self.output/'launch_observation.json').open('x') as output:
+            json.dump(metadata, output, indent=2)
+            output.write('\n')
+        self.exported = True
+        return {key: metadata[key] for key in ('schema', 'mode', 'status', 'window', 'counts', 'tool_timing')}

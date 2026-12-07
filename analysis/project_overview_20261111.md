@@ -1,9 +1,31 @@
 # KVzap 项目总览与管理入口
 
-更新：2026-12-02；分支：`research/kvzap-latest`。
+更新：2026-12-07；分支：`research/kvzap-latest`。
 
-**当前完成与阅读边界（2026-12-02）：** 用户授权的完整请求O/Trace采集和原始制品审查已完成，保留fixed post作为当前Sparse对照；
-后续优化和新实验不自动启动。新对话先只读恢复背景，不自动执行历史计划。
+**当前停止点（2026-12-07）：** r19普通性能与r21机制观测已复核，当前只整理、保存并同步研究记录，等待用户与GPT讨论后决定下一步。Graph相对原deferred有改善证据；FFN先入队实现了部分实际交叠，但尚无可靠净收益。保留fixed基线、全部失败及Unknown，不自动继续优化或启动实验。详见[讨论交接§16.32](co_design/03_system_research_convergence_and_timeline_review.md#1632-当前尝试的作用与讨论交接2026-12-07)。
+
+**当前结果（2026-12-07，r21最小O/M/T完整复核）：** GPU3于15:43:03正常结束103阶段、120请求；113份实际终态共1760个Tensor与冻结参考逐值一致，原数值/无oracle/14次重置检查通过。监视器正常STOPPED，1546样本/3092查询，无gap/query failure/foreign，207次gate通过；467份制品约1.77GB已取回。12份Trace/108个中心点从SQLite复算一致：deferred与辅助Graph无主stream Kernel交叠，FFN先入队与组合分别有8/18、16/18点与FFN交叠；四路辅助72/72点的评分/成熟均早于下一同层消费者到达下界约47—54ms结束。Graph显著缩短M中的Predictor提交窗口，同stream Graph也呈O改善方向，支持提交组织收益；组合实际交叠仍未带来O净收益。每路仅2次O，Full为首尾锚点；T完整请求扰动+72.5%—82.2%，不能替代r19普通配对结果。精确消费者stall、资源竞争和完整因果成本仍Unknown，本轮未启动新实验。详见[系统报告§16.31](co_design/03_system_research_convergence_and_timeline_review.md#1631-r21完成复核graph提交收益与真实重叠的分离)。
+
+**前次结果（2026-12-07，r19普通性能完整复核）：** GPU3六路实验13:41:51正常完成10阶段、120请求（12次reset check＋36预热＋72正式），12份实际终态共180个Tensor与冻结参考逐值一致，全部普通请求的轨迹/JIT/选择摘要/生命周期/重置门槛通过。监视器正常STOPPED，657样本/1314查询，0 gap/query failure/foreign，21个gate及完整child区间通过；308份制品248866645字节已取回，原配对统计在CPU复算一致。Full/fixed/原deferred/FFN/Graph/组合的Decode均值为8367.120/8485.693/8573.576/8541.396/8435.465/8526.968ms，完整请求为8783.372/8980.588/9067.623/9038.603/8948.521/9046.083ms。Graph相对原deferred请求改善119.102ms，六组全改善，名义95%区间[−202.178,−36.026]；相对fixed的−32.067ms区间跨零，相对Full仍慢165.149ms（1.880%，区间[91.741,238.558]）。所有Sparse完整请求及含回收请求均0/6组相对Full回本；FFN与组合尚无可靠改善证据。保留fixed基线及所有样本，机制归因、长输出收益和历史GPU4故障仍Unknown；本轮没有新实验。详见[结果§16.29](co_design/03_system_research_convergence_and_timeline_review.md#1629-r19结果graph改善原deferred尚未取得相对full的净收益)与[启动§16.28](co_design/03_system_research_convergence_and_timeline_review.md#1628-r19六路普通配对性能启动2026-12-07gpu3)。
+
+**前次结果（2026-12-07，r18已完整复核）：** GPU3三种CPU提交候选于12:00:17正常完成全部43阶段、48次模型请求（含六次first-JIT）；FFN先入队、Predictor MLP Graph及组合均通过192/130短验证、4K/257验证、无oracle及正反序状态重置检查。42份实际终态共648个Tensor与对应冻结参考逐值相同，9次fixed验证对照一致；原correctness与最终validation gate已用执行源码在CPU独立复核，12次resident状态恢复/对象回收通过。监视器正常STOPPED，666样本/1332查询，0 gap/query failure/foreign，43个child区间与86个前后gate完整。183份原始制品657184124字节已取回。已具备同GPU3、同冻结合同下进入受监视性能实验的功能条件；启动时仍需资源检查，本轮没有启动性能。历史GPU4数值失败根因仍Unknown，三候选实际收益尚未测得。详见[结果§16.27](co_design/03_system_research_convergence_and_timeline_review.md#1627-r18结果三候选完整功能通过性能条件成立)与[启动§16.26](co_design/03_system_research_convergence_and_timeline_review.md#1626-r18三种cpu提交候选的gpu3功能验证启动)。
+
+**前次结果（2026-12-07，r17已完整复核）：** GPU3原版fixed/deferred最小交错对照于11:21:38正常完成全部八次请求。F0—F4五次fixed和P0—P2三次原deferred均完成4K/257及Finish，通过原r7冻结参考；128个实际终态Tensor逐值相同，token、posts、lengths和逐步检查记录一致。三次P均有前后通过的F，结果`NOT_REPRODUCED`，本轮没有观察到fixed数值分歧或deferred失败。监视器正常STOPPED，172样本/344查询，0 gap/query failure/foreign，16个前后gate完整。原始结果全部取回并以执行归档中的原审查代码在CPU独立复核。可继续在GPU3做三种CPU提交候选的功能验证，保留冻结参考、fixed对照及原门槛；尚未启动后续任务或性能实验。历史GPU4故障仍未解释，不能宣称修复或新候选已通过。详见[结果§16.25](co_design/03_system_research_convergence_and_timeline_review.md#1625-r17结果八次对照通过可继续gpu3功能验证)和[启动§16.24](co_design/03_system_research_convergence_and_timeline_review.md#1624-r17在gpu3复跑r15原版最小交错对照)。
+
+**前次结果（2026-12-07，r16已完整复核）：** GPU3的fixed最小定位于10:44:23正常结束，F0/F1/F2均完成257步与Finish，并通过原r7冻结参考；三次共48个终态Tensor与参考精确一致。每次3346个观测Tensor完整，F0/F1、F0/F2的实际逐值差异均为0，结果`NOT_REPRODUCED`：没有获得通过＋失败fixed对照，也没有首个不同Tensor/算子。监视器正常STOPPED，89样本/178查询，0 gap/query failure/foreign。结果及代码包已取回，共114601847字节，CPU原门槛与制品复核完成。相对r15同时换到GPU3并新增D2H观察，未复现原因仍Unknown，不能宣布修复或恢复性能。详见[结果§16.23](co_design/03_system_research_convergence_and_timeline_review.md#1623-r16结果复核三次fixed通过未获得失败对照或tensor首差)、[部署§16.22](co_design/03_system_research_convergence_and_timeline_review.md#1622-r16部署与启动2026-12-07gpu3)及[实现§16.21](co_design/03_system_research_convergence_and_timeline_review.md#1621-fixed共同路径审查与最小定位实现2026-12-07)。本轮未追加模型或性能任务。
+
+**前次失败（2026-12-03，r15已复核）：** 最小交错对照只执行了fixed的F0/F1：F0与r7冻结参考逐值一致，F1自身在第119个生成token分歧，按规则`REFERENCE_FAILED`停止，deferred尚未启动。F1层17在相同输入前缀内的U62已有保留KV数值差异，首个DROP变化直到post198，不能以选择变化解释最初漂移。两个请求均完成257步与Finish；监视器42样本/84查询正常收尾，无gap/foreign/query failure。说明当前fixed自身的逐值重复性尚未成立，评分辅助分支不是此次故障的必要条件；下一步需先讨论共同路径定位，不能继续默认是并行实现致错。原始制品已全部取回，具体首算子、模型修复及六路完整验证仍未完成，性能保持关闭。见[结果复核§16.20](co_design/03_system_research_convergence_and_timeline_review.md#1620-r15结果fixed自身失去逐值重复性deferred尚未运行)。此前r8—r13的未复现、参考不匹配、部署错误及资源中断分别保留在[定位记录§16.8起](co_design/03_system_research_convergence_and_timeline_review.md#168-r8复核连续六调用未捕获差异不能宣布修复)；r14是新增版本检查误拒、模型未运行，修正后独立启动r15，未更换依赖或门槛。
+
+**此前完成与阅读边界（2026-12-02）：** 有界post辅助分支四路实验已于15:07:32结束并完整取回复核：111份摘要、23份终态/344个Tensor、226个源码一致，远端80项单元无skip，真实三层选择及post边界保持。
+六组普通Decode＋Finish均值Full/fixed/立即/延后8283.711/8371.219/8388.906/8417.022ms；请求8700.884/8868.236/8882.354/8913.298ms。
+延后相对立即的请求差+30.944ms，名义95%配对区间[1.147,60.741]ms，5/6更慢；相对fixed差+45.062ms但区间跨零，不能确认稳定差异；相对Full慢2.441%，三Sparse均0/6请求回本。
+延后选点计算完成早于下一消费者约32ms，但立即路36个选点也均在post等待到达前完成；有期限余量不等于有效隐藏。原结果见[§13.6—13.9](co_design/03_system_research_convergence_and_timeline_review.md#136-完成制品与独立功能复核)。
+随后按用户新授权完成定向原因调查：主观察16:04:29结束、补充探针16:22:14结束。46份请求摘要、736个终态Tensor已完整取回复核一致，两份228文件执行源码各自与对应启动归档一致。
+Verified：Host在原post-hook内逐算子提交完整评分/成熟后才推进模型；Nsight54个中心选点均前端结束后才提交后继模型、未捕获实际重叠；两种较小完成探针各36点支持该提交组织限制。
+aux相对fixed每层/步多8KiB复制和九个CUDA API，未换来选点的有效隐藏。Nsight中心Host步扰动44%—59%，完成探针也有自身开销，不能推为所有普通步零重叠；旧延后−立即30.944ms及资源竞争的精确普通归因仍Unknown。
+保留fixed及原六块普通统计，不混入少量工具对照；下一候选需讨论后继工作入队时机或减少前端Host提交，未自动实施。详见[原因调查§14.4—14.8](co_design/03_system_research_convergence_and_timeline_review.md#144-完成情况功能复核与证据位置)。
+此前完整请求O/Trace采集和原始制品审查已完成，保留fixed post作为Sparse对照；本轮范围之外的新实验不自动启动。
+新对话先只读恢复背景，不自动执行历史计划。
 当前为真实GPU生产者与选定三层Sparse接管、三层历史Cache由后端持有，不再是早期未来表重放或纯影子验证；
 其余33层仍原生Full。辅助stream未带来普通净收益，不等于单Host线程不能并发，也未发现显存容量不足。
 最新见[系统研究收敛与r2结果审查§12](co_design/03_system_research_convergence_and_timeline_review.md#12-r2完成制品审查与系统结果分析2026-12-01)；

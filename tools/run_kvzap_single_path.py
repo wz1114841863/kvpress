@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import json
+from itertools import zip_longest
+import math
 import sys
 import time
 import weakref
@@ -53,6 +55,115 @@ def compare_terminal(actual, expected, label):
                 raise AssertionError(f'{label} terminal state differs at {name}')
         elif not torch.equal(value, expected[name]):
             raise AssertionError(f'{label} terminal {name} differs')
+
+
+def first_token_difference(actual, reference):
+    """Locate a generated-token mismatch, including unequal sequence lengths."""
+    if reference is None:
+        return None
+    for batch, (left, right) in enumerate(zip_longest(actual, reference, fillvalue=()), 1):
+        for index, (got, wanted) in enumerate(zip_longest(left, right), 1):
+            if got != wanted:
+                return dict(batch_1based=batch, token_1based=index, actual=got, reference=wanted)
+    return None
+
+
+def capture_failure_terminal(*, path, layers, pairs, frontends, output, final_logits):
+    """Untimed actual state, independent of a reference's selected-record mask."""
+    terminal = {'logits': final_logits.detach().cpu()}
+    for layer in layers:
+        if path == 'native':
+            cache = output.past_key_values.layers[layer]
+            terminal[str(layer)] = dict(keys=cache.keys.detach().cpu(), values=cache.values.detach().cpu(),
+                                       positions=torch.arange(cache.keys.shape[2]))
+            continue
+        pair = pairs[layer]
+        context = pair.contexts[path]
+        state = context.state
+        keys, values = (value.detach().cpu() for value in state.materialize())
+        row = dict(keys=keys, values=values, attention=context.graph_output.detach().cpu())
+        if path == 'sparse':
+            positions = tuple(pos.detach().cpu() for pos in state.positions)
+            lengths = tuple(len(pos) for pos in positions)
+            selected = torch.zeros((state.heads, state.total_tokens), dtype=torch.bool)
+            canonical = [[], []]
+            offset = 0
+            for head, (pos, length) in enumerate(zip(positions, lengths)):
+                selected[head, pos] = True
+                permutation = torch.argsort(pos)
+                for rows, physical in zip(canonical, (keys, values)):
+                    rows.append(physical[offset:offset+length].index_select(0, permutation))
+                offset += length
+            row.update(keys=torch.cat(canonical[0]), values=torch.cat(canonical[1]),
+                       selected=selected, physical_positions=positions,
+                       lengths=torch.tensor(lengths, dtype=torch.int64))
+        else:
+            row['positions'] = tuple(torch.arange(state.tokens) for _ in range(state.heads))
+        if layer in frontends:
+            frontend = frontends[layer]
+            row.update(score_ring=frontend.window.detach().cpu(),
+                       mature_score=frontend.mature_score.detach().cpu())
+            if hasattr(frontend, 'drop'):
+                row['pending_drop'] = frontend.drop.detach().cpu()
+        terminal[str(layer)] = row
+    return terminal
+
+
+def record_validation_failure(directory, *, kind, error, token_ids, reference_tokens,
+                              reference_path, context, terminal_factory, reference_terminal=None, compared_terminal=None):
+    """Save diagnostics only on a failed exact gate; never turn it into PASS.
+
+    The caller re-raises the original assertion. An artifact error is attached
+    to that exception as a note, so capture cannot hide the original failure.
+    """
+    directory = Path(directory)
+    reference_path = Path(reference_path) if reference_path is not None else None
+    first = first_token_difference(token_ids, reference_tokens)
+    record = dict(schema='kvzap-single-path-failure-1', status='FAIL', kind=kind,
+        error=dict(type=type(error).__name__, message=str(error)),
+        actual_token_ids=token_ids, reference_token_ids=reference_tokens,
+        first_difference=first,
+        first_differing_token_1based=None if first is None else first['token_1based'],
+        reference_summary=None if reference_path is None else str(reference_path),
+        reference_terminal=None if reference_path is None else str(reference_path.parent/'terminal.pt'),
+        **context,
+        scope='Failure diagnostics after the request and terminal drain. No failed request is accepted. '
+              'KV is sorted by actual positions; physical positions are preserved separately. '
+              'The final post is recorded without inventing another Attention consumer.')
+    try:
+        # Write the tokens/reports before taking potentially more expensive state copies.
+        (directory/'failure.json').write_text(json.dumps(record, indent=2)+'\n')
+        actual = terminal_factory()
+        if reference_terminal is None and reference_path is not None:
+            reference_terminal = torch.load(reference_path.parent/'terminal.pt',
+                                            map_location='cpu', weights_only=True)
+        torch.save(dict(actual=actual, reference=reference_terminal, compared_actual=compared_terminal),
+                   directory/'failure_terminal.pt')
+        record['terminal_artifact'] = 'failure_terminal.pt'
+        mismatches = []
+
+        def compare(left, right, prefix=''):
+            if isinstance(left, dict) and isinstance(right, dict):
+                for key in sorted(left.keys() & right.keys()):
+                    compare(left[key], right[key], prefix+'/'+str(key))
+            elif isinstance(left, torch.Tensor) and isinstance(right, torch.Tensor):
+                if left.dtype != right.dtype or left.shape != right.shape or not torch.equal(left, right):
+                    mismatches.append(dict(field=prefix, actual_shape=list(left.shape),
+                        reference_shape=list(right.shape), actual_dtype=str(left.dtype),
+                        reference_dtype=str(right.dtype)))
+        if reference_terminal is not None:
+            compare(actual if compared_terminal is None else compared_terminal, reference_terminal)
+        record['common_tensor_mismatches'] = mismatches
+        (directory/'failure.json').write_text(json.dumps(record, indent=2)+'\n')
+    except Exception as capture_error:
+        note = f'Failure artifact capture also failed: {type(capture_error).__name__}: {capture_error}'
+        if hasattr(error, 'add_note'):
+            error.add_note(note)
+        record['snapshot_error'] = note
+        try:
+            (directory/'failure.json').write_text(json.dumps(record, indent=2)+'\n')
+        except Exception:
+            pass  # The original exception retains the artifact failure note.
 
 
 class AsyncDiagnostics:
@@ -329,7 +440,22 @@ class SingleFull:
         return dict(keys=kv[0].cpu(), values=kv[1].cpu(), attention=self.contexts['full'].graph_output.cpu())
 
 
-def check_gate(summary, contract, steps):
+def check_fixed_graph_report(report, steps):
+    """The serial Graph control must not silently become an auxiliary branch."""
+    expected = dict(score_execution='post_graph', decode_posts=steps, fused_maturity_launches=steps,
+        hidden_input_bytes=8192, hidden_input_copies=steps, frontend_graph_replays=steps,
+        frontend_graph_builds=1, frontend_graph_warmups=3, frontend_graph_setup_in_request=True,
+        runtime_same_stream=True, functional_event_records=0, functional_stream_waits=0)
+    setup = report.get('frontend_graph_setup_wall_us')
+    if (any(report.get(key) != value for key, value in expected.items())
+            or any(key in report for key in ('score_joins', 'consumer_joins', 'shared_score_stream'))
+            or not isinstance(setup, (int, float)) or not math.isfinite(setup) or setup < 0):
+        raise ValueError('incomplete same-stream MLP Graph execution or setup accounting')
+
+
+def check_gate(summary, contract, steps, *, fixed_localization=False):
+    if summary.get('fixed_localization') != ('kvzap-fixed-localization-1' if fixed_localization else None):
+        raise ValueError('fixed localization is diagnostic evidence, not an ordinary validation proof')
     if (summary['schema'] != SCHEMA or summary['contract'] != contract or summary['status'] != 'PASS'
             or summary['action'] != 'validate' or summary['steps'] != steps):
         raise ValueError('requires the matching single-path validation, not an old shadow proof')
@@ -365,15 +491,74 @@ def check_gate(summary, contract, steps):
                 or r.get('decode_posts') != steps or r.get('fused_maturity_launches') != steps
                 for r in summary['frontends']):
             raise ValueError('incomplete fixed selection execution')
-        if 'score_execution' in contract:
-            if (contract['score_execution'] not in {'pre_serial', 'pre_aux'} or any(
+        if contract.get('score_execution') == 'post_graph':
+            if summary.get('selection_reference', {}).get('status') != 'PASS':
+                raise ValueError('same-stream Graph lacks exact frozen selection validation')
+            for report in summary['frontends']:
+                check_fixed_graph_report(report, steps)
+        elif 'score_execution' in contract:
+            if (contract['score_execution'] not in {'pre_serial', 'pre_aux', 'post_aux_join', 'post_aux_deferred', 'post_aux_after_ffn', 'post_aux_graph', 'post_aux_after_ffn_graph'} or any(
                     r.get('score_execution') != contract['score_execution']
                     or r.get('score_launches') != steps or r.get('score_joins') != steps
                     or r.get('pending_score') is not False for r in summary['frontends'])
                     or summary.get('selection_reference', {}).get('status') != 'PASS'):
                 raise ValueError('score branch lacks exact frozen selection or complete handoff validation')
+            if contract['score_execution'].startswith('post_aux_'):
+                deferred = contract['score_execution'] != 'post_aux_join'
+                if any(r.get('hidden_input_copies') != steps or r.get('hidden_input_bytes') != 8192
+                       or r.get('score_branch_closed') is not True
+                       or r.get('score_branch_drained') is not True
+                       or r.get('shared_score_stream') is not True
+                       or r.get('post_joins') != (0 if deferred else steps)
+                       or r.get('consumer_joins') != (steps - 1 if deferred else 0)
+                       or r.get('terminal_joins') != (1 if deferred else 0)
+                       or r.get('last_consumer_call') != steps or r.get('joined_call') != steps
+                       or r.get('functional_event_records') != 2 * steps
+                       or r.get('functional_stream_waits') != 2 * steps
+                       or r.get('validation_ready_waits') != steps
+                       for r in summary['frontends']):
+                    raise ValueError('post auxiliary branch lacks bounded input or complete consumer/terminal joins')
+                mode = contract['score_execution']
+                if mode in {'post_aux_after_ffn', 'post_aux_graph', 'post_aux_after_ffn_graph'}:
+                    after_ffn, graph = 'after_ffn' in mode, mode.endswith('_graph')
+                    if any(r.get('prepared_call') is not None or r.get('post_prepare_calls') != steps
+                           or r.get('decoder_submit_calls') != (steps if after_ffn else 0)
+                           or r.get('deferred_submit_calls') != (steps if after_ffn else 0)
+                           or r.get('frontend_graph_replays') != (steps if graph else 0)
+                           or r.get('frontend_graph_builds') != int(graph)
+                           or r.get('frontend_graph_warmups') != (3 if graph else 0)
+                           or r.get('frontend_graph_setup_in_request') is not True
+                           or not math.isfinite(r.get('frontend_graph_setup_wall_us', float('nan')))
+                           or r['frontend_graph_setup_wall_us'] < 0
+                           or (not graph and r['frontend_graph_setup_wall_us'] != 0)
+                           for r in summary['frontends']):
+                        raise ValueError('incomplete Host submission candidate execution or Graph preparation')
     elif summary['frontends'] or summary['selector_posts']:
         raise ValueError('Full must not run a sparse selection frontend')
+
+
+def validate_launch_observation_args(args):
+    """Keep launch observation separate from ordinary and existing profilers."""
+    mode = getattr(args, 'launch_observation', 'none')
+    window = tuple(getattr(args, 'launch_window', (124, 132)))
+    if mode not in {'none', 'nvtx', 'nsys', 'ready_query', 'event_order'}:
+        raise ValueError('unknown launch observation mode')
+    if mode != 'none':
+        if (len(window) != 2 or not all(isinstance(x, int) for x in window)
+                or not 0 < window[0] <= window[1] <= args.steps):
+            raise ValueError('launch window must fit the Decode steps')
+        if (args.action not in {'check', 'bench'} or args.path not in {'full', 'sparse'}
+                or args.selected_cache != 'backend'
+                or (args.path == 'sparse' and args.selection_dispatch != 'fixed')
+                or getattr(args, 'score_execution', 'post') not in {'post', 'post_graph', 'post_aux_join', 'post_aux_deferred', 'post_aux_after_ffn', 'post_aux_graph', 'post_aux_after_ffn_graph'}
+                or any(getattr(args, name, False) for name in
+                       ('request_trace', 'outer_diagnostics', 'boundary_diagnostics', 'score_diagnostics'))):
+            raise ValueError('launch observation requires separate check/bench Full or fixed Sparse/backend')
+        if mode in {'ready_query', 'event_order'} and (
+                args.path != 'sparse' or getattr(args, 'score_execution', 'post') not in
+                {'post_aux_join', 'post_aux_deferred'}):
+            raise ValueError('completion probe requires a post auxiliary Sparse branch')
+    return mode, window
 
 
 def model_bindings(model):
@@ -407,6 +592,8 @@ def request_weakrefs(pairs, frontends, press, cache):
     for layer, frontend in frontends.items():
         track(f'{layer}/frontend', frontend)
         track(f'{layer}/window', frontend.window)
+        for name in ('hidden_input', 'predictor_graph', 'graph_scores'):
+            track(f'{layer}/{name}', getattr(frontend, name, None))
     return refs
 
 
@@ -425,19 +612,24 @@ def run(args, *, resident=None):
                             or args.threshold != -4):
         raise ValueError('fixed selection requires Sparse/backend/-4')
     score_execution = getattr(args, 'score_execution', 'post')
-    branched_score = score_execution != 'post'
+    changed_score = score_execution != 'post'
+    serial_graph = score_execution == 'post_graph'
+    branched_score = changed_score and not serial_graph
+    post_aux_score = score_execution in {'post_aux_join', 'post_aux_deferred', 'post_aux_after_ffn', 'post_aux_graph', 'post_aux_after_ffn_graph'}
     score_diagnostics = getattr(args, 'score_diagnostics', False)
     trace_enabled = getattr(args, 'request_trace', False)
+    launch_mode, launch_window = validate_launch_observation_args(args)
+    launch_enabled = launch_mode != 'none'
     selection_reference = getattr(args, 'selection_reference', None)
-    if score_execution not in {'post', 'pre_serial', 'pre_aux'}:
+    if score_execution not in {'post', 'post_graph', 'pre_serial', 'pre_aux', 'post_aux_join', 'post_aux_deferred', 'post_aux_after_ffn', 'post_aux_graph', 'post_aux_after_ffn_graph'}:
         raise ValueError('unknown score execution mode')
-    if branched_score and not fixed_selection:
-        raise ValueError('early score execution requires the fixed Sparse frontend')
-    if branched_score and args.action == 'profile':
+    if changed_score and not fixed_selection:
+        raise ValueError('score branch execution requires the fixed Sparse frontend')
+    if changed_score and args.action == 'profile':
         raise ValueError('score branch uses separate --score-diagnostics, not nested profile')
-    if branched_score and args.action == 'validate' and selection_reference is None:
+    if changed_score and args.action == 'validate' and selection_reference is None:
         raise ValueError('score branch validation requires --selection-reference from frozen fixed validation')
-    if selection_reference is not None and (not branched_score or args.action not in {'validate', 'check'}):
+    if selection_reference is not None and (not changed_score or args.action not in {'validate', 'check'}):
         raise ValueError('selection reference is only for score branch validate/check')
     outer_enabled = getattr(args, 'outer_diagnostics', False)
     boundary_enabled = getattr(args, 'boundary_diagnostics', False)
@@ -498,7 +690,7 @@ def run(args, *, resident=None):
         contract.update(native_cache_retained=False, selected_cache_ownership='backend_after_prefill')
     if fixed_selection:
         contract['selection_dispatch'] = 'fixed_single_fused_w128_v1'
-    if branched_score:
+    if changed_score:
         contract['score_execution'] = score_execution
     proof_tokens = reference_tokens = None
     gate_start = time.perf_counter_ns()
@@ -517,7 +709,7 @@ def run(args, *, resident=None):
     initial_jit = jit_entries()
     if args.action == 'first_jit' and initial_jit:
         raise ValueError('first_jit needs an empty path-specific Triton cache')
-    if args.action in {'bench', 'profile', 'memory'} or trace_enabled:
+    if args.action in {'bench', 'profile', 'memory'} or trace_enabled or launch_enabled:
         if args.jit_proof is None:
             raise ValueError('measurement needs separate --jit-proof')
         jit = json.loads(args.jit_proof.read_text())
@@ -551,9 +743,17 @@ def run(args, *, resident=None):
     diagnostics = AsyncDiagnostics(args.profile_calls) if args.action == 'profile' else None
     timeline = (load_research('sparse_kv_timeline').RequestTrace(args.output)
                 if trace_enabled else None)
+    launch = None
+    if launch_enabled:
+        observation_module = load_research('sparse_kv_timeline')
+        observation_cls = (observation_module.BranchCompletionProbe if launch_mode in
+                           {'ready_query', 'event_order'} else observation_module.LaunchTrace)
+        launch = observation_cls(args.output, mode=launch_mode, window=launch_window,
+                                 layers=args.layers, device=args.device)
     recorder = timeline if timeline is not None else diagnostics
     pairs, adapters, frontends, handles, positions = {}, {}, {}, [], {}
     score_frontends_to_close = {}
+    shared_score_stream = None
     press, selector_posts = None, 0
     timing, events = {}, [torch.cuda.Event(enable_timing=True) for _ in range(2)]
     outer = (OuterDiagnostics(args.layers if args.path == 'sparse' else (), args.steps, owner,
@@ -587,7 +787,7 @@ def run(args, *, resident=None):
         pairs[module.layer_idx].post()
 
     def setup():
-        nonlocal press
+        nonlocal press, shared_score_stream
         if args.path == 'native' and not validate and diagnostics is None:
             return
         producer_module = load_research('sparse_kv_producer')
@@ -598,6 +798,8 @@ def run(args, *, resident=None):
             t = time.perf_counter_ns()
             press.post_init_from_model(model)
             timing['predictor_load_host_us'] = (time.perf_counter_ns()-t)/1000
+            if post_aux_score:
+                shared_score_stream = torch.cuda.Stream(device=args.device)
         if args.path != 'native' or validate or diagnostics:
             for layer in args.layers:
                 # Construct fixed selection with the same ordinary binding;
@@ -617,15 +819,22 @@ def run(args, *, resident=None):
                     handles.append(modules[layer].register_forward_pre_hook(before, with_kwargs=True))
                 if args.path == 'sparse':
                     weight = modules[layer].q_proj.weight
-                    frontend_cls = (producer_module.BranchedScoreKVzapFrontend if branched_score else
+                    frontend_cls = (producer_module.FixedGraphKVzapFrontend if serial_graph else
+                                    producer_module.PostAuxKVzapFrontend if post_aux_score else
+                                    producer_module.BranchedScoreKVzapFrontend if branched_score else
                                     producer_module.FixedSingleKVzapFrontend if fixed_selection else
                                     producer_module.SameStreamKVzapFrontend)
                     frontend_options = (dict(mode=score_execution,
                         observe_calls=args.profile_calls if score_diagnostics else ()) if branched_score else {})
+                    if post_aux_score:
+                        frontend_options['score_stream'] = shared_score_stream
                     frontends[layer] = frontend_cls(
                         pair, press, device=weight.device, dtype=weight.dtype, validate=validate, **frontend_options)
+                    if launch is not None:
+                        launch.attach_pair(pair, frontends[layer])
                     if branched_score:
                         score_frontends_to_close[layer] = frontends[layer]
+                    if branched_score and not post_aux_score:
                         handles.append(modules[layer].register_forward_pre_hook(
                             frontends[layer].forward_pre_hook, with_kwargs=True))
                     hook = frontends[layer].forward_hook if fixed_selection else press.forward_hook
@@ -639,7 +848,12 @@ def run(args, *, resident=None):
                     if outer is not None:
                         hook = outer.wrap_frontend(layer, pair, hook)
                     handles.append(modules[layer].register_forward_hook(hook, with_kwargs=True))
+                    if post_aux_score and frontends[layer].after_ffn:
+                        handles.append(model.model.layers[layer].register_forward_hook(
+                            frontends[layer].after_decoder_hook))
                 else:
+                    if launch is not None:
+                        launch.attach_pair(pair)
                     handles.append(modules[layer].register_forward_hook(selected_post, with_kwargs=True))
                 if timeline is not None:
                     timeline.register_pair(layer, pair, frontends.get(layer))
@@ -667,6 +881,8 @@ def run(args, *, resident=None):
                     if layer not in pairs:
                         return original(module, query, key, value, mask, dropout, **kwargs)
                     pair = pairs[layer]
+                    if post_aux_score and pair.call >= 0:
+                        frontends[layer].before_consumer(pair.call + 1)
                     output = pair.before_attention(query, key, value, float(kwargs.get('scaling', module.scaling)),
                                                    cache_positions=positions.get(layer))
                     if pair.call and args.path != 'native':
@@ -679,8 +895,10 @@ def run(args, *, resident=None):
                 return observed
             for name, function in original_attention.items():
                 ALL_ATTENTION_FUNCTIONS[name] = observer(function)
+        if launch is not None:
+            launch.install_model(model)
 
-    trace_report = None
+    trace_report = launch_report = None
     try:
         if timeline is not None:
             timeline.start(model)
@@ -711,6 +929,8 @@ def run(args, *, resident=None):
             def decode():
                 nonlocal output
                 for call in range(1, args.steps+1):
+                    if launch is not None:
+                        launch.before_step(call)
                     if call == 2 and outer is not None:
                         outer.begin_decode_span()
                     if timeline is None:
@@ -728,12 +948,20 @@ def run(args, *, resident=None):
                                            use_cache=True, logits_to_keep=1)
                     if validate:
                         generation_checks.append(bool(torch.isfinite(output.logits).all()))
+                    if launch is not None:
+                        launch.after_step(call)
                 if outer is not None:
                     outer.end_decode_span()
             phase('decode', decode)
             if memory is not None:
                 memory['after_decode'] = memory_snapshot()
             def finish():
+                if post_aux_score:
+                    # No U(N+1) exists to consume the last post. Complete its
+                    # auxiliary work here, before terminal inspection/release;
+                    # this drain is part of the measured Finish phase.
+                    for frontend in score_frontends_to_close.values():
+                        frontend.drain()
                 for layer, pair in pairs.items():
                     results.append(pair.finish())
                 for layer, adapter in adapters.items():
@@ -780,10 +1008,25 @@ def run(args, *, resident=None):
                 raise AssertionError('incorrect sparse-only selector count')
             if any(getattr(block.self_attn, 'masked_key_indices', None) is not None for block in model.model.layers):
                 raise AssertionError('native mask appeared in a single-path model')
-            if proof_tokens is not None and token_ids != proof_tokens:
-                raise AssertionError('execution without oracles changed its own validated trajectory')
-            if reference_tokens is not None and token_ids != reference_tokens:
-                raise AssertionError('score scheduling changed the frozen fixed selection trajectory')
+            try:
+                if proof_tokens is not None and token_ids != proof_tokens:
+                    raise AssertionError('execution without oracles changed its own validated trajectory')
+                if reference_tokens is not None and token_ids != reference_tokens:
+                    raise AssertionError('score scheduling changed the frozen fixed selection trajectory')
+            except AssertionError as error:
+                own = proof_tokens is not None and token_ids != proof_tokens
+                record_validation_failure(args.output,
+                    kind='own_trajectory' if own else 'selection_trajectory', error=error,
+                    token_ids=token_ids, reference_tokens=proof_tokens if own else reference_tokens,
+                    reference_path=args.proof if own else selection_reference,
+                    context=dict(action=args.action, contract=contract, timing=timing,
+                        request_clock=dict(start_perf_ns=request_start, end_perf_ns=request_end),
+                        request_wall_us=request_wall_us, results=results, frontends=frontend_reports,
+                        adapters=adapter_reports, cache_state=cache_state, cache_handoff=cache_handoff,
+                        generation_checks=generation_checks, device_identity=device_identity),
+                    terminal_factory=lambda: capture_failure_terminal(path=args.path, layers=args.layers,
+                        pairs=pairs, frontends=frontends, output=output, final_logits=final_logits))
+                raise
             terminal = None
             if args.action in {'validate', 'check'}:
                 expected = (torch.load(args.proof.parent/'terminal.pt', map_location='cpu', weights_only=True)
@@ -798,19 +1041,53 @@ def run(args, *, resident=None):
                     if layer in frontends:
                         terminal[str(layer)]['score_ring'] = frontends[layer].window.cpu()
                 if expected is not None:
-                    compare_terminal(terminal, expected, 'no-oracle')
+                    try:
+                        compare_terminal(terminal, expected, 'no-oracle')
+                    except AssertionError as error:
+                        record_validation_failure(args.output, kind='own_terminal', error=error,
+                            token_ids=token_ids, reference_tokens=proof_tokens, reference_path=args.proof,
+                            context=dict(action=args.action, contract=contract, timing=timing,
+                                request_clock=dict(start_perf_ns=request_start, end_perf_ns=request_end),
+                                request_wall_us=request_wall_us, results=results, frontends=frontend_reports,
+                                adapters=adapter_reports, cache_state=cache_state, cache_handoff=cache_handoff,
+                                generation_checks=generation_checks, device_identity=device_identity),
+                            terminal_factory=lambda: capture_failure_terminal(path=args.path, layers=args.layers,
+                                pairs=pairs, frontends=frontends, output=output, final_logits=final_logits),
+                            reference_terminal=expected, compared_terminal=terminal)
+                        raise
                 if selection_reference is not None:
                     reference_terminal = torch.load(selection_reference.parent/'terminal.pt',
                                                     map_location='cpu', weights_only=True)
-                    compare_terminal(terminal, reference_terminal, 'frozen selection')
+                    try:
+                        compare_terminal(terminal, reference_terminal, 'frozen selection')
+                    except AssertionError as error:
+                        record_validation_failure(args.output, kind='selection_terminal', error=error,
+                            token_ids=token_ids, reference_tokens=reference_tokens,
+                            reference_path=selection_reference,
+                            context=dict(action=args.action, contract=contract, timing=timing,
+                                request_clock=dict(start_perf_ns=request_start, end_perf_ns=request_end),
+                                request_wall_us=request_wall_us, results=results, frontends=frontend_reports,
+                                adapters=adapter_reports, cache_state=cache_state, cache_handoff=cache_handoff,
+                                generation_checks=generation_checks, device_identity=device_identity),
+                            terminal_factory=lambda: capture_failure_terminal(path=args.path, layers=args.layers,
+                                pairs=pairs, frontends=frontends, output=output, final_logits=final_logits),
+                            reference_terminal=reference_terminal, compared_terminal=terminal)
+                        raise
                     del reference_terminal
                 torch.save(terminal, args.output/'terminal.pt')
             if timeline is not None:
                 trace_report = timeline.export(request_start=request_start, request_end=request_end)
+            if launch is not None:
+                launch_report = launch.export(request_start=request_start, request_end=request_end)
     finally:
         request_error = sys.exc_info()[1]
         reset_start = time.perf_counter_ns()
         cleanup_errors = []
+        if launch is not None:
+            try:
+                launch.close(request_error)
+            except BaseException as error:
+                cleanup_errors.append(error)
         for handle in handles:
             try:
                 handle.remove()
@@ -842,7 +1119,7 @@ def run(args, *, resident=None):
             raise AssertionError('resident hooks/forward/Attention registry not restored')
         resident['_request_refs'] = request_weakrefs(pairs, frontends, press, output.past_key_values)
     final_jit = jit_entries()
-    if (args.action in {'bench', 'profile', 'memory'} or trace_enabled) and final_jit != initial_jit:
+    if (args.action in {'bench', 'profile', 'memory'} or trace_enabled or launch_enabled) and final_jit != initial_jit:
         raise AssertionError('new compilation during measurement')
     summary = dict(schema=SCHEMA, status='PASS', action=args.action, contract=contract, steps=args.steps,
         token_ids=token_ids, results=results, adapters=adapter_reports, frontends=frontend_reports,
@@ -854,6 +1131,7 @@ def run(args, *, resident=None):
         device_identity=device_identity,
         request_clock=dict(start_perf_ns=request_start, end_perf_ns=request_end),
         request_trace=trace_report,
+        launch_observation=launch_report,
         outer_diagnostics=None if outer is None else outer.finish(),
         score_diagnostics=({str(layer): frontend.finish_diagnostics() for layer, frontend in frontends.items()}
                            if score_diagnostics else None),
@@ -896,8 +1174,10 @@ def build_parser():
     p.add_argument('--selected-cache', choices=('retained', 'backend'), default='retained')
     p.add_argument('--selection-dispatch', choices=('generic', 'fixed'), default='generic',
                    help='Opt-in fused W128 and fixed single-reader post; measurements require matching proof/JIT')
-    p.add_argument('--score-execution', choices=('post', 'pre_serial', 'pre_aux'), default='post',
-                   help='Fixed Sparse only: frozen post scoring, early same-stream control, or early auxiliary scoring')
+    p.add_argument('--score-execution', choices=('post', 'post_graph', 'pre_serial', 'pre_aux',
+                                               'post_aux_join', 'post_aux_deferred', 'post_aux_after_ffn',
+                                               'post_aux_graph', 'post_aux_after_ffn_graph'), default='post',
+                   help='Fixed Sparse only: post/early scoring, or shared auxiliary post with immediate/next-consumer join')
     p.add_argument('--score-diagnostics', action='store_true',
                    help='Separate branch check/bench only: observe score/main overlap at selected calls')
     p.add_argument('--selection-reference', type=Path,
@@ -908,6 +1188,10 @@ def build_parser():
                    help='check/bench only: continuous Decode events without frontend Host observation')
     p.add_argument('--request-trace', action='store_true',
                    help='Full/fixed post backend check/bench only: one continuous request trace; separate from O')
+    p.add_argument('--launch-observation', choices=('none', 'nvtx', 'nsys', 'ready_query', 'event_order'), default='none',
+                   help='Separate check/bench: NVTX/Nsight window or minimal post-branch completion probe')
+    p.add_argument('--launch-window', type=int, nargs=2, metavar=('FIRST', 'LAST'), default=[124, 132],
+                   help='Inclusive Decode capture window; nsys adds one device drain after LAST')
     for name in ('model', 'predictor', 'input-jsonl', 'output'):
         p.add_argument('--'+name, type=Path, required=True)
     p.add_argument('--request-id')
