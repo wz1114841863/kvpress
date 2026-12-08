@@ -1624,3 +1624,164 @@ M完整前端Host段均值：deferred215.275µs、FFN拆分两段合计239.189µ
 **Proposed与停止点：** 保留fixed冻结基线、同stream Graph对照、原deferred及所有正负结果；下一步讨论应区分减少实际Host工作、改变提交时序及降低交接费用，各自需要什么因果证据。这里没有选定或授权新的实现、补测、长度扫描或RTL。用户将与GPT讨论后决定下一步；本轮只更新本地记录、保存当前改动并同步到原Drive文档。请求继续完整计入Setup、Prefill、Decode与Finish，模型加载、预热和回收单列；失败和未归属差额保持原样。
 
 **记录保存与同步（Verified）：** 原[系统收敛文档](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)已新增第12节，原[Phase 2总记录](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)已新增第二十七节，两处首页状态一并更新。通过revision guard写入并回读，新增正文、两张原生数据表及旧正文/表格均核对一致，保留失败、扰动、归因Unknown及等待讨论的边界。Git保存范围为现有候选/观测/定位代码和测试、三份研究入口/报告、r19/r21的小型结果摘要与r21复核/绘图脚本及PNG；原始SQLite、nsys-rep、Tensor、模型和打包归档留在原目录，不纳入Git或上传Drive。提交前14个Python文件AST通过，其中11个与r21执行归档一致，另外3个定位文件与r16归档一致；本地禁用GPU后执行控制/定位检查69项全部通过，差异空白检查通过。本轮未改运行算法、依赖或验证门槛，未启动新模型/性能实验。
+
+
+### 16.33 r21事件级离线补齐：局部完成提前、Host推进及消费者边界（2026-12-08）
+
+**范围与结论：** 按用户授权，仅使用本地已有原始制品及执行源码补齐事件证据，没有修改生产执行、运行模型或启动补测。新增证据使判断更具体：FFN先入队及组合在T中不仅发生交叠，在定义一致的局部GPU完成端点上也通常更早；但对应M的Host提交区间通常更长。故不能说并行完全无效，也不能把完整O未改善的全部差额归给CPU。下一消费者的评分ready依赖已能给出更强的完成上界，精确Event执行时间及普通O关键路径仍未知。
+
+**1. 原件、源码与可复核输出（Verified）。** 本地`received/`的467文件、1766235902字节与取回清单逐项路径/大小一致，包含12份模型实验SQLite和1份能力探针SQLite；探针不作为模型样本。相关9个分析/执行源码文件直接与原`received/code.tar.gz`逐字比较一致。旧`audit_source_path.txt`指向的临时解包目录已不存在，本次直接读取仍完整保留的归档，不依赖该临时目录，不访问远端或替换原件。既有113份终态/1760 Tensor检查由§16.31保留，本轮未重新运行模型数值验证。
+
+新分析复用原`read_activity`、Host时钟关联、API活动关联和Event代次解析；12份时钟关联、108个中心点及原交叠/下一消费者结果一致。导出14688个Host API/GPU活动、1224个Host scope、1800个按中心点展开的阶段记录、79对实际Kernel交叠、2796项Event/同步/Graph元数据。API和活动均有原SQLite表名及真实rowid，可逐项查回原始起止与correlation；CSV和JSON保留整数纳秒，不以浮点秒对齐。
+
+本地输出在[offline_events_20261208](../experiments/co_design_kvzap_minimal_observation_node01_20261207_r21/offline_events_20261208/)：
+
+| 文件 | 用途与边界 |
+| --- | --- |
+| `events.csv` / `events.jsonl`、`host.csv` / `host.jsonl`、`stages.csv`、`cases.json` | 108点当前层及下一次同层消费者的API、Stream、Kernel、Memcpy、Graph节点、Host范围和来源；不是完整O时间线 |
+| `event_dependencies.json`、`consumer_ready_bounds.csv` / `.json` | Event record/wait代次及新的设备完成上界；精确时间仍为null |
+| `dag.json`、`edges.csv`、`relations.csv`、`overlaps.csv` | 16344个节点、17052条有类型的依赖边，以及单独的API关联/实际交叠；DAG无环，但未展开全部模型依赖，不计算伪完整关键路径 |
+| `resource_ledger.csv` | 1386条按当前中心点、互斥最内层角色记录的Kernel活动、API区间并集、Memcpy/Memset；复制字节不等于实测HBM流量，Host区间不等于CPU忙时 |
+| `request_ledger.csv` / `.json` | 14 O、12 M、12 T，共38个测量请求，分别保留Setup/Prefill/Decode/Finish及阶段间残差；工具费用已在T的Decode内，不重复相加 |
+| `local_windows.csv`、`local_window_comparisons.csv`、`marker_local_windows.csv`及对应摘要 | 新的局部共同端点比较；M/T分别计算，不与O相加减或外推257步 |
+| `inventory.json`、`validation.json`、`pipeline_check.json` | 原件清单、时钟/源码对应、14688项SQLite端点回查、交叠复算、DAG及整套离线导出复现检查 |
+
+复核脚本为本轮实验根的`offline_event_review.py`；绘图为`plot_offline_events.py`。两组代表性选点均固定为L17/post129，并展示全部六路，未根据结果另选点：[group0时间线](../experiments/co_design_kvzap_minimal_observation_node01_20261207_r21/offline_events_20261208/timeline_group0_L17_post129.png)、[group1时间线](../experiments/co_design_kvzap_minimal_observation_node01_20261207_r21/offline_events_20261208/timeline_group1_L17_post129.png)。原始时间数字见`representative_events.csv`。group1同stream Graph的长FFN Host区间原样保留，不删除长span；其内部原因Unknown。
+
+**2. CPU提交与GPU活动补齐到了哪里（Verified/Unknown）。** 当前和下一次同层Attention范围内的API、Kernel及复制均可关联；后端Replay进一步区分`_fill_current → _write → _publish → Attention main → combine`。后端首Kernel和实际Attention开始分别保存。MLP Graph的四个Kernel及两次小D2D保留，不能将Replay当作一个融合Kernel。
+
+Host逻辑发布只给出合法边界：辅助路径在`score_ready.record`对应API返回之后、post退出之前；fixed在成熟提交完成之后、post退出之前。实际Python字段赋值没有单独端点，不能伪造精确发布时间。GPU层的`_publish`是KV metadata发布，与上述Host逻辑发布分别命名。Attention scope内QKV/Norm/RoPE活动有原始Kernel名和时间，但没有每个Python子算子的唯一标签，无法仅凭通用elementwise/GEMM名称确认全部算子角色。
+
+DAG分别保存算法数据依赖、实现耦合、模型数据依赖、提交/Stream顺序、Event同步和Reader/Writer安全。API入口可以先于其GPU活动，API返回却可能晚于GPU开始；因此边明确使用entry或return端点，不能把API整段时长作为GPU前置延迟。资源竞争单列Unknown约束，不把时间交叠画成必须串行的因果边。简化关系如下，实际节点ID与证据见导出：
+
+```mermaid
+flowchart LR
+    H[本层真实hidden] --> Q[当前QKV]
+    Q --> U[当前后端读取前驱DROP及Attention]
+    U --> P[Output Projection]
+    P --> F[FFN]
+    F --> R[后续层与下一token模型链 未完全展开]
+    R --> N[下一次同层QKV]
+    N --> C[下一后端供给及KV更新]
+    C --> A[下一次Attention]
+    H --> S[原Predictor]
+    OLD[历史score t-128] --> M[融合Mature及写环]
+    S -. 当前实现的新score写环依赖 .-> M
+    U -. 单一DROP槽先读后写 .-> M
+    M --> E[ready Event设备点 有上下界无精确时间]
+    E --> C
+```
+
+图中`S→M`不是“成熟DROP算法依赖当前score”：DROP来自旧环槽；当前融合Kernel需要新score以完成写环。该实现边与历史score算法边分别处理。辅助Event顺序不套用到fixed的同stream路径。
+
+**3. 交叠确实改善了一个局部完成端点，但Host区间通常增长（Verified，限各自观测模式）。** 统一定义T局部GPU跨度为：当前`o_proj`最后Kernel结束，到`max(当前FFN最后Kernel结束, 当前Mature结束)`。它衡量两部分GPU工作完成的局部边界，包含其中间隔，不等于整个decoder或请求时长。M单独定义Host跨度：`o_proj` Host范围退出，到post与FFN两个Host范围均退出；同样不是纯CPU执行费用。 **2026-12-08补测设计时修正解释：这个旧Host终点跨路径并不等价。after-FFN的post位于decoder forward hook、在最后残差之后；早提交路径的FFN标记位于最后残差之前。因此表中的+44.834µs/+28.369µs只能作为原定义跨度差，不能直接解释为额外Host工作。原数值与原件保留，新M0/M1改用后继norm的共同端点。**
+
+| 候选减对应对照 | T局部GPU跨度均值差 | T跨度缩短点数 | M局部Host跨度均值差 | M跨度增长点数 |
+| --- | ---: | ---: | ---: | ---: |
+| 同stream Graph − fixed | −43.717µs | 17/18 | −95.997µs | 1/18 |
+| 辅助Graph − 原deferred | −96.892µs | 17/18 | −77.723µs | 1/18 |
+| FFN先入队 − 原deferred | −105.114µs | 18/18 | +44.834µs | 18/18 |
+| FFN＋Graph − 辅助Graph | −118.206µs | 17/18 | +28.369µs | 16/18 |
+
+均为匹配group/layer/post的不同请求观测点，不是18个独立请求或新置信区间；全部点及长span保留。两种跨度来自不同模式，不能相减得到净成本，也不能乘以771外推普通请求差额。
+
+FFN先入队的10/18点，评分首Kernel实际到FFN结束后才开始；成熟结束在18/18点晚于FFN结束。组合的评分首Kernel仅2/18点晚于FFN结束，成熟在14/18点晚于FFN结束，故组合确实提高了交叠机会。原8/18与16/18真实交叠结果保持。所有六路108点的前端Kernel均在post Host返回之前结束，接下来的主stream活动API均在前端Kernel结束后才开始提交。对于FFN两路，主CPU仍在评分Hook返回之后才推进后续模型；这与“局部GPU工作提前完成、Host推进却未同比提前”相容，但不是普通O全部差额已被CPU解释的证明。
+
+**4. 下一消费者：新增了ready Event的完成上界（Verified，限T）。** 原CUDA Event表没有设备时间戳，精确ready时刻仍无法直接读取。但可以利用已捕获的Stream顺序：在正确`score_ready.record`返回后提交到同一辅助Stream的后续GPU活动，只有在该Event之前的工作完成后才会执行。因此设备ready点不晚于该后续活动开始。事件ID、层、post代次、同一Host提交线程、同一device/context/stream以及API先后均逐项核对。
+
+72/72个辅助消费者点满足：`Mature结束 ≤ ready设备点 ≤ 后续同stream活动开始 < 消费者到达下界`。按这个保守上界，ready至少提前24.105—47.891ms，均值32.457ms。例：`g0_post_aux_after_ffn_graph_trace/L0/post128`的Event 42，record为`RUNTIME/8791`；Mature结束408384524ns，后续同stream见证`MEMCPY/40`于431794865ns开始，消费者到达下界460065867ns，至少提前28.271002ms。全部出处在`consumer_ready_bounds.*`，可查原表/rowid。
+
+这排除了这些T选点因“评分ready尚未满足”而被迫等待的情况，比只比较Mature最后Kernel更强。它不测量Wait指令本身的开销，不排除更早的Host提交延误、后端更新或其他排队，更不证明普通O也有相同等待特征。旧47—54ms只是Mature完成相对到达下界的提前量；新的24—48ms是Event完成保守上界的保证提前量，二者不是同一指标，都不是可自由利用的调度松弛。
+
+**5. 缺口与是否值得补测。** 以下不是自动执行计划；现有制品能够支持的内容已先离线补齐。
+
+| 缺失内容 | 现有边界 | 对下一步的影响 |
+| --- | --- | --- |
+| 普通O逐事件Host/GPU时间与完整关键路径 | O只有请求及阶段时钟；T局部扰动仍约45%—50%，无法从T回填 | 核心缺口。若要定量解释普通净收益，应讨论小窗口观测与同期O/M的合同，先验证扰动及提交顺序，不能扣工具时间伪造O |
+| Host为何增加、哪些字段/Hook造成推进延迟 | M局部Host增长有证据；Python状态赋值只有边界，API间空隙包含CPU执行、调度和工具影响 | 最值得定向补齐：少量点记录prepare、两次检查、提交、发布、Hook退出及后继提交的必要Host端点；保持原验证检查，先测再决定是否合并或消除重复工作 |
+| 精确Event完成与Wait指令设备成本 | T已有72/72 ready先于到达的顺序上界；精确设备端点缺失 | 当前不必为证明“评分是否迟到”再专门重测；只有研究Event/交接固定成本时才需要新的证据 |
+| QKV子算子标签、hidden最早GPU就绪、Tensor实际读写指令时间 | 当前可见模块范围与Kernel，参数地址/逐指令访存未捕获；旧score生产及同环槽128步后的覆盖在窗口外 | 算法/安全依赖可由执行源码建立，具体就绪/覆盖时刻仍Unknown；若提出改变这些依赖的机制，才补对应端点 |
+| SM、带宽、Cache竞争及实际HBM流量 | 有Kernel配置、活动和Memcpy字节，没有资源竞争counter或隔离对照 | 不能将组合变慢归因于竞争；目前没有必要先开展全量counter扫描 |
+| 普通完整请求的剩余因果差额 | r19六block与r21两个O继续分开；阶段账本闭合，模块因果账本未闭合 | 保留未归属差额，不将局部微秒乘步数解释全部毫秒差，也不据此预测长输出回本 |
+
+**6. 对实现方向的有界判断（Proposed）。** 现有证据支持优先审查`PostAuxKVzapFrontend.forward_hook → after_decoder_hook → _submit_post`中的两段Host处理：哪些检查仅依赖请求内不变绑定、哪些必须在第二阶段重新确认、哪些提交和发布能减少Host工作同时保留代次与Reader/Writer安全。改变目标应是缩短“后继模型工作被提交”的链条，而不只提高交叠比例。不能直接删除第二次检查、移除消费者依赖或改变原hidden/成熟语义；历史数值故障也没有因此被修复。Mature与新score的融合耦合属于可讨论的实现关系，但目前没有消费者因评分迟到而等待的T证据，不能仅凭128步成熟距离认定值得拆分。
+
+本轮仅新增离线分析/绘图脚本、派生表与图，并更新现有研究记录。原SQLite、Trace、Tensor、归档、冻结基线与数值门槛保持不变；未执行GPU测试、模型/性能实验、远端任务、提交/push或Drive写回。是否补测及选择哪种机制，等待用户依据以上缺口决定。
+
+
+### 16.34 第一阶段Host O/M0/M1实现与本地复审（2026-12-08）
+
+**状态：Verified仅限代码与本地检查；真实模型兼容性、观测扰动和净收益Unknown。** 用户授权实现第一阶段，未授权远端启动或新优化候选。本轮未连接服务器、查询GPU、部署、运行Qwen/性能实验、提交或push。原`FixedSingleKVzapFrontend`、`FixedGraphKVzapFrontend`、`PostAuxKVzapFrontend`及后端执行文件未改。
+
+**范围与共同端点。** 三路为`fixed_graph`、`post_aux_graph`、`post_aux_after_ffn_graph`。O仍使用原函数绑定；M0记录共同Host边界，M1补第一次/第二次`_check_decode`、输入代次检查、hidden复制、input-ready、辅助wait、stream范围、Predictor/Mature提交、ready记录、状态发布与消费者检查/join。窗口为128—131：中心post128—130，下一消费者129—131。当前`o_proj`返回到下一层`input_layernorm`入口/返回作为共同区间；层35使用模型final norm。包含最后残差和decoder Hook，避免旧FFN终点跨路径不一致。Python算子边界不是精确CUDA API时间。
+
+**实现与复用。** `sparse_kv_timeline.py`新增Host-only观察器，复用LaunchTrace的Hook、步窗口和逆序恢复；不调用NVTX、Profiler、额外CUDA Event/Wait/Query/Synchronize。记录空间在Setup预分配，外围记录perf及线程CPU时钟。M1在Setup根据原函数生成插入计时范围的诊断副本，移除插桩后的AST必须与原函数一致，源位置改变或歧义即报错；Prefill和未选调用仍委托原函数。两模式的inactive包装也可能产生Host扰动，不能视为零成本。函数AST等价与CPU模拟不能替代原真实模型精确门槛。
+
+`run_kvzap_single_path.py`仅显式观测模式启用上述逻辑，观察器分配/构造计入Setup；导出在请求外单列。`run_kvzap_paired_measurement.py`只增加M0/M1的独立opt-in校验，普通配对入口继续拒绝观测，原数值、no-oracle、JIT、生命周期、状态重置与完整计费检查未降低。
+
+`run_kvzap_launch_observation.py`提供两组反序调度：第一组O/M0/M1/O，第二组O/M1/M0/O，三路共24测量请求，加首尾Full/fixed四个普通锚点，共28测量请求及10预热。Full/fixed锚点不是正式配对性能证据。`--prepare-host-study`从r21本地原启动/监视模板生成独立目录，只准备文件、不执行；保留监视器源码、超时/恢复/gap检查、PID登记、child前后新采样和退出收尾。Full、fixed及三条Graph路径按原适用范围完成短/4K精确验证、no-oracle、前后fixed、first-JIT及10次正反序reset检查。省略不属于本轮的两条非Graph候选和Nsight捕获阶段，不新增性能或优化任务。未来运行仍需另行授权，并设置新的TASK_ROOT及已获准空闲GPU_UUID。
+
+`analyze_kvzap_launch_trace.py`复用既有区间并集计算，增加Host-only覆盖/顺序/嵌套审查、9个共同中心点、两次检查分别编号、互斥最内层账本与未观测Host间隔。整组review逐请求复用原门槛、加载实际terminal与proof精确比较，并核对request时钟在监视child区间内。输出每次请求的Setup/Prefill/Decode/Finish、残差、Decode+Finish、请求及含reset总时间；模型加载、导出和离线分析另记。输出M0/M1相对两侧O的差、M1−M0局部扰动及同模式路径差，不扣除插桩费用伪造O，不计算两个组的性能置信区间。GPU等待、Kernel顺序等价和普通关键路径贡献保持null/Unknown。
+
+**实际本地检查。** 禁用GPU后运行`tests/test_kvzap_single_path.py`、`test_kvzap_post_aux.py`、`test_kvzap_launch_observation.py`、新增`test_kvzap_host_observation.py`、`test_kvzap_request_trace.py`、`test_kvzap_request_trace_analysis.py`：236通过、31项CUDA依赖检查跳过，未当作通过。复用监视器的24项CPU故障注入全部通过，没有实际nvidia-smi/监视进程。生成脚本`bash -n`、8个修改/生成Python文件AST解析和`git diff --check`通过。准备命令仅在`/tmp/kvzap-host-stage1-review-20261208`生成可复查脚本及辅助文件，没有执行脚本。
+
+首轮测试曾发现新增的额外reverse与已有逆序恢复叠加，使M1包装残留；已删除重复恢复逻辑，成功及失败路径的恢复检查均通过。三路O/M0/M1在CPU假设备上原调用顺序、原检查失败、状态推进和输出一致；覆盖缺失、错误终点、少一次检查、额外查询、记录数异常均会被拒绝。最终复审未发现新的生产执行改动。真实GPU、Qwen数值门槛和M0/M1扰动仍待获授权后验证；历史GPU4数值问题未被修复。
+
+
+### 16.35 r22在GPU3启动第一阶段O/M0/M1补测（2026-12-08）
+
+**状态：LAUNCHED_NOT_COMPLETED；启动不代表验证或实验通过。** 用户明确授权检查GPU3、空闲后同步并在`tmux kvzap`启动。本轮仅启动既定第一阶段，不新增优化候选、Nsight、性能block或后续实验。12:45:23启动前再次确认`algorithm_new/node01`物理GPU3为A100-PCIE-40GB，UUID `GPU-6f7880e3-9b75-81cb-3abb-98e950db4989`，使用17MiB、空闲40310MiB、利用率0%，没有计算PID；旧实验窗口及其他GPU任务未改动。
+
+**运行与快照：** 12:45:24在`kvzap:host-stage1-1208-r22-gpu3`（`@179/%179`）启动。远端独立根为`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/`；本地登记在`analysis/experiments/co_design_kvzap_host_submission_node01_20261208_r22/`。使用HEAD `77dbee2`上的当前工作树快照，238文件、3666136字节，代码包845083字节；包含新增Host测试及其依赖的四份r21小型模板/监视文件。封包时与本地文件逐字比较，远端解包后与归档逐字比较，通过脚本语法检查。仅写入本轮独立目录，未覆盖远端工作树、旧结果、参考、权重或环境。
+
+**原合同与阶段：** 原监视器及启动/child前后新采样、gap、进程身份与最终收尾检查保留。先监视器单元、环境/冻结输入预检、单元检查，再按原适用范围执行短/4K精确验证、no-oracle、前后fixed、first-JIT及五路正反序10次resident/reset；独立validation gate通过后才进入三Graph路径两组反序O/M0/M1/O和四个Full/fixed锚点，共28测量请求、10预热。每请求Setup、首次Graph、Prefill、Decode、Finish保持完整计费，加载/预热/reset及观测导出另列。数值或资源失败停止并保留证据，不自动补样或重启。
+
+**单次启动核对（12:46:05，Verified）：** tmux窗口存活、没有exit_code或finished_at，目前`unit_checks`进行中。监视器24项故障注入阶段和preflight已通过；实际导入版本为Torch2.10.0+cu128、Triton3.6.0、Transformers5.0.0、FlashAttention2.8.3.post1，GPU UUID与冻结Prefill token核对成立，`force_cudagraph_gc=False`。监视器RUNNING，20完整样本/40查询，0 gap/query failure/sample failure/recovery，无冲突标记，gap文件为空。单元结果、真实模型验证、O/M0/M1及最终监视收尾均Pending；不以启动状态代替终态核对。
+
+部署前的包元数据读取曾因Torch distribution省略CUDA后缀、`flash_attn`名称下划线而误触发预检断言；已记录于`deployment_precheck_notes.json`，通过安装版本文件及上述流水线实际导入核对纠正，没有安装/替换依赖，也不是模型数值或资源失败。启动收据、资源预检、源码部署核对及`startup_observation.json`已保存。启动后不反复轮询，等待用户通知完成后再审查完整制品。
+
+
+### 16.36 r22完整复核：额外检查可定位，普通请求因果贡献尚未闭合（2026-12-08）
+
+**结论：Verified——实验完整完成、原数值及资源门槛通过；Unknown——Host各项工作对普通请求的因果延迟。** 本轮只取回制品并进行CPU离线复核，没有修改生产执行、启动新模型/性能/Trace或调整验证门槛。原始制品在[本地received](../experiments/co_design_kvzap_host_submission_node01_20261208_r22/received/)，264文件、1190764816字节（约1.19GB）；其中terminal约1.139GB，无本轮Nsight制品。远端独立根保留不动。
+
+**完整性与门槛（Verified）。** r22于12:45:24启动、13:13:02正常结束，tmux `%179`退出0；45个child全部完成。76份summary包含15 validate、56 check、5 first-JIT；五路适用短/4K门槛、前后fixed、no-oracle及10次正反序reset成立。71份实际terminal在CPU直接与r7短/长fixed及r18 Full参考比较，1088个Tensor形状、dtype、有限值及逐值一致，Full只与自身轨迹比较。38次观测序列请求为10预热、28测量，其中16 O、6 M0、6 M1；reset的10请求另列，不进入普通均值。远端267项单元检查全部通过且无skip，监视器24项故障注入通过。238执行文件与本地封包及当前对应源码逐字一致，原件路径/大小完整。
+
+**资源（Verified，保留采样边界）。** 监视器正常STOPPED，829样本/1658查询均首次成功，0 gap/query failure/sample failure/recovery/foreign，无冲突标记；45个child区间及91个gate逐项对应，40个GPU PID均匹配登记身份。最大相邻完整样本结束间隔2.231秒；两个短CPU child由相邻有效样本及原gate覆盖，不要求强行存在区间内样本。原`host_study_analysis.json`的`final_monitor_shutdown=Pending`是最后review尚未退出时写入的历史状态；本次用实际最终STOPPED及exit核对收尾，不改写原JSON。采样没有排除Host抖动或未采样瞬间干扰。
+
+离线审查脚本及输出：[local_review.py](../experiments/co_design_kvzap_host_submission_node01_20261208_r22/local_review.py)、[local_integrity_review.json](../experiments/co_design_kvzap_host_submission_node01_20261208_r22/local_integrity_review.json)；Host独立分项复算：[local_host_review.py](../experiments/co_design_kvzap_host_submission_node01_20261208_r22/local_host_review.py)、[local_host_review.json](../experiments/co_design_kvzap_host_submission_node01_20261208_r22/local_host_review.json)。12份观测、1524个Host范围、108个中心点的原分析重算完全一致；另外按直接子范围扣除法独立重算互斥账本，与原边界扫描方法一致。所有请求阶段时钟、阶段间残差及含reset计费闭合，没有以PASS字段代替实际终态或原始端点。
+
+**普通O结果（描述性，不是六block正式性能结论）。** Full/fixed各2个首尾锚点，三Graph路径各4个O（两组、每组前后各一次），不能把两组或18个局部点当作充分独立重复，也不与r19拼组。
+
+| 路径 | O请求数 | Decode均值ms | 完整请求均值ms | 含reset均值ms |
+| --- | ---: | ---: | ---: | ---: |
+| Full锚点 | 2 | 8083.372 | 8495.450 | 8646.209 |
+| fixed锚点 | 2 | 8384.697 | 8878.511 | 9047.367 |
+| fixed同stream Graph | 4 | 8398.353 | 8922.414 | 9067.724 |
+| 辅助Graph | 4 | 8504.094 | 9036.567 | 9214.303 |
+| FFN先入队＋Graph | 4 | 8351.599 | 8871.028 | 9036.372 |
+
+三Sparse Graph均值仍高于Full锚点，本轮没有显示完整请求净收益。组合相对辅助Graph在group0的Decode/请求为+83.379/+56.488ms，在group1却为−388.368/−387.566ms；辅助Graph相对同stream Graph的请求差也从−51.454ms变为+279.760ms。故不能因组合总体均值较低宣称新优化获益，也不能继续把“组合必然较慢”当作稳定事实。同一路同组前后O的请求变化可达241.280ms，所有样本保留。
+
+**共同Host终点与扰动（Verified，限观测模式）。** 以下统一从当前o_proj Host退出到后继norm Host进入，均包含最后残差和decoder Hook。单位µs，每格9个中心点均值：
+
+| 模式/组 | fixed Graph | 辅助Graph | FFN＋Graph | 组合减辅助Graph |
+| --- | ---: | ---: | ---: | ---: |
+| M0/group0 | 375.358 | 416.588 | 440.620 | +24.032 |
+| M0/group1 | 367.469 | 539.804 | 427.359 | −112.445 |
+| M1/group0 | 417.941 | 488.375 | 510.616 | +22.241 |
+| M1/group1 | 406.362 | 514.728 | 519.143 | +4.415 |
+
+统一终点后，没有稳定复现组合M0区间更长。group1辅助Graph的M0变长分布在post、FFN和未标记间隔，不能借另一请求的M1分项补填其原因。M1−M0按匹配点计算：同stream Graph均值+40.738µs（18/18变长），组合+80.890µs（18/18变长）；辅助Graph均值+23.355µs、12/18变长，中位+69.375µs，含负值与长点，不剔除。消费者Host范围也被插桩放大：辅助Graph M0/M1均值28.566/78.631µs，组合23.800/63.568µs。因此M1不能作为未插桩费用账本。
+
+完整请求相对同组两侧O均值的差，M0为−0.984%至+2.002%，M1为−1.253%至+2.650%；这些是模式差、顺序与请求波动的混合观察，不是纯工具开销估计。M1构造诊断副本等Setup差额为+15.099至+89.031ms，已计入请求；导出与离线分析单列。不能因为请求百分比小就忽略局部明显扰动，也不能扣除M1−M0伪造普通时长。
+
+**具体定位所得（Verified与Unknown分开）。** M1三路第一次`_check_decode`均值约14.7—15.0µs；组合独有的第二次检查均值17.255µs、范围16.830—17.590µs，18/18实际执行，位置在FFN后decoder Hook内、后继norm之前。代码与记录证明这段Host工作位于后续模型调用之前，但其未插桩成本、可安全消除比例及完整请求贡献仍Unknown。辅助路径stream上下文的互斥剩余范围约24.8—27.0µs，包含进入/退出和观测/解释器开销，不能称为精确CUDA切换成本；Host逻辑发布均值仅约2.7—3.4µs。消费者owner检查约14.5—14.7µs、wait_event Host调用约5.6—5.7µs；后者是提交侧范围，不是GPU等待时间。所有这些数值均来自M1，不能直接累加或乘771归因O差额。
+
+最长消费者点为group0辅助Graph、L0/U131：before_consumer跨度247.700µs，线程CPU跨度245.731µs；其中194.170µs在第一个owner_check范围开始之前，而wait_event Host调用仅5.290µs。源码该处首个原操作就是owner检查，故长前缀包含包装/观测/Python运行时处理，不能全部归给检查或GPU同步；是否GC等具体原因未捕获，保留Unknown。各共同区间线程CPU时间与wall接近；CPU采样时刻被perf端点夹住，部分线程跨度略大于更窄wall区间是端点包络差，不能产生负等待或直接解释为线程调度时间。
+
+**研究判断。** 第一阶段完成了“统一端点、指出额外检查与交接位置、明确扰动和残差”，未完成“证明普通请求关键路径的因果成本”。本轮没有GPU活动捕获，不能新增Kernel并行/ready迟到/消费者GPU stall结论；r21的T证据继续仅适用于其捕获执行。也没有证据说明删除第二次检查就能回本，不能放宽原代次/读写安全门槛。若继续，应先讨论一个保持语义和安全检查的单因素普通O对照；本轮不实现或启动该步骤，历史GPU4数值故障仍未定位。
+
+**归档与Drive同步（2026-12-08）。** 已原位更新[系统研究文档§14](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)和[Phase 2第二十九节](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)，并更新两份文档首页状态；回读确认原历史正文和31张原生表格保留，新增普通O结果表逐格核对。同步涵盖r21端点修正、r22完成与监视证据、普通O、M0/M1扰动和Unknown，不作为后续执行授权。
+
+本次本地提交范围为O/M0/M1观测实现、测试、r21离线分析与r22复核脚本、必要的小型结果摘要及现有研究文档。准备器及测试依赖的r21启动器、review、监视器和监视器测试模板一并纳入，避免新检出缺失；大型Tensor、SQLite/Trace和源码压缩包留在原结果目录，不进入Git。238个部署源码文件与r22归档逐字节一致，沿用已完成的267项远端测试及24项监视器测试；本轮仅做语法、差异、提交范围及文档回读检查，没有重跑模型或性能实验，也不执行git push。

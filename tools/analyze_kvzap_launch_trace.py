@@ -549,6 +549,139 @@ def analyze(run, *, calls=(128, 129, 130), layers=(0, 17, 35), ordinary=None):
             "Fixed inputs and unchanged Kernel names do not by themselves prove identical library execution or clock conditions."])
 
 
+def host_request_ledger(summary):
+    """Exclusive request phases; do not add event time or nested setup items."""
+    clock = summary['request_clock']
+    start, end = clock['start_perf_ns'], clock['end_perf_ns']
+    if abs((end-start)/1000-summary['request_wall_us']) > 1e-6:
+        raise ValueError('request clock differs from wall time')
+    ledger, previous = {}, start
+    for phase in ('setup', 'prefill', 'decode', 'finish'):
+        row = summary['timing'][phase]
+        a, b = row['start_perf_ns'], row['end_perf_ns']
+        if not previous <= a <= b <= end or abs((b-a)/1000-row['wall_us']) > 1e-6:
+            raise ValueError('request phases overlap or have inconsistent clocks')
+        ledger[phase+'_ms'] = (b-a)/1e6
+        previous = b
+    ledger['phase_residual_ms'] = summary['request_wall_us']/1000-sum(ledger.values())
+    ledger.update(request_ms=summary['request_wall_us']/1000,
+                  decode_finish_ms=ledger['decode_ms']+ledger['finish_ms'],
+                  request_plus_reset_ms=summary['request_plus_reset_wall_us']/1000,
+                  model_load_ms=summary.get('model_tokenizer_setup_us', 0)/1000,
+                  reset_host_ms=summary.get('resident_reset_host_us', 0)/1000,
+                  cleanup_ms=summary.get('resident_reset', {}).get('cleanup_wall_us', 0)/1000,
+                  observation_export_ms=summary['timing'].get('host_observation_export_us', 0)/1000)
+    return ledger
+
+
+def analyze_host(run):
+    """Validate M0/M1 coverage and partition Host spans without GPU inference."""
+    side = json.loads((run/'launch_observation.json').read_text())
+    summary = json.loads((run/'summary.json').read_text())
+    if (side.get('schema') != 'kvzap-host-observation-1' or side.get('mode') not in {'host_m0', 'host_m1'}
+            or side['window'] != [128, 131] or side['centers'] != [128, 129, 130]
+            or side['layers'] != [0, 17, 35] or side.get('failed') is not False
+            or side['request_window'] != summary['request_clock']
+            or any(side.get(k) != 0 for k in ('added_cuda_events', 'added_cuda_waits', 'added_cuda_queries'))
+            or any(side['counts'].get(k) != 0 for k in ('nvtx_push', 'nvtx_pop', 'cuda_profiler_start',
+                                                       'cuda_profiler_stop', 'device_synchronize'))):
+        raise ValueError('invalid Host-only capture contract')
+    rows = side['spans']
+    if (not rows or side['counts']['host_begin'] != len(rows) or side['counts']['host_end'] != len(rows)
+            or side['counts']['decode_steps'] != 4 or len({(r['pid'], r['tid']) for r in rows}) != 1):
+        raise ValueError('missing records or mixed Host threads')
+    by_id, lookup = {}, defaultdict(list)
+    for row in rows:
+        a, b = row['start_perf_ns'], row['end_perf_ns']
+        if (row['id'] in by_id or row['failed'] or not side['request_window']['start_perf_ns'] <= a
+                <= row['start_after_perf_ns'] <= row['end_before_perf_ns'] <= b
+                <= side['request_window']['end_perf_ns']):
+            raise ValueError('invalid Host interval')
+        parent = row['parent_id']
+        if parent is not None and (parent not in by_id or not by_id[parent]['start_perf_ns'] <= a <= b <= by_id[parent]['end_perf_ns']):
+            raise ValueError('invalid Host nesting')
+        by_id[row['id']] = row
+        lookup[row['layer'], row['call'], row['stage']].append(row)
+        cpu_a, cpu_b = row['start_thread_ns'], row['end_thread_ns']
+        if (cpu_a is None) != (cpu_b is None) or cpu_a is not None and not 0 <= cpu_a <= cpu_b:
+            raise ValueError('invalid Host thread CPU clock')
+    siblings = defaultdict(list)
+    for row in rows:
+        siblings[row['parent_id']].append((row['start_perf_ns'], row['end_perf_ns']))
+    if any(sum(b-a for a,b in intervals) != interval_union(intervals) for intervals in siblings.values()):
+        raise ValueError('overlapping sibling Host scopes on one thread')
+
+    def one(layer, call, stage):
+        found = lookup[layer, call, stage]
+        if len(found) != 1:
+            raise ValueError(f'missing/duplicate Host boundary: {layer}/{call}/{stage}')
+        return found[0]
+
+    cases = []
+    execution = summary['contract']['score_execution']
+    aux = execution.startswith('post_aux_')
+    late = execution == 'post_aux_after_ffn_graph'
+    for call in (128, 129, 130):
+        for layer in (0, 17, 35):
+            origin, successor = one(layer, call, 'o_proj'), one(layer, call, 'successor_norm')
+            post, ffn = one(layer, call, 'post'), one(layer, call, 'ffn')
+            a, b = origin['end_perf_ns'], successor['start_perf_ns']
+            if not a <= post['start_perf_ns'] <= post['end_perf_ns'] <= b or not a <= ffn['start_perf_ns'] <= ffn['end_perf_ns'] <= b:
+                raise ValueError('post/FFN escaped common successor interval')
+            if late:
+                prepare = one(layer, call, 'post_prepare')
+                if not a <= prepare['end_perf_ns'] <= ffn['start_perf_ns'] <= ffn['end_perf_ns'] <= post['start_perf_ns']:
+                    raise ValueError('late submission order changed')
+            elif post['end_perf_ns'] > ffn['start_perf_ns']:
+                raise ValueError('early submission order changed')
+            if side['mode'] == 'host_m1':
+                for stage in ('input_copy', 'predictor', 'mature', 'publish_state'):
+                    one(layer, call, stage)
+                if len(lookup[layer, call, 'check_decode']) != (2 if late else 1):
+                    raise ValueError('Decode check coverage changed')
+                if aux:
+                    for stage in ('input_generation_check', 'input_ready', 'submit_check', 'branch_wait',
+                                  'stream_context', 'stream_body', 'ready_record', 'submit_counters'):
+                        one(layer, call, stage)
+                    for stage in ('consumer_owner_check', 'consumer_generation_check', 'consumer_state',
+                                  'join_generation_check', 'consumer_wait', 'join_state'):
+                        one(layer, call+1, stage)
+            backend = one(layer, call+1, 'backend')
+            consumer = one(layer, call+1, 'before_consumer') if aux else None
+            if consumer and consumer['end_perf_ns'] > backend['start_perf_ns']:
+                raise ValueError('consumer handoff did not precede backend')
+            # Partition the common interval by the innermost observed scope.
+            # Parent residuals include unlabelled Python/observer work; gaps
+            # remain explicit. Do not sum inclusive parent/child durations.
+            selected = [r for r in rows if r['layer'] == layer and r['call'] == call
+                        and r['stage'] not in {'o_proj', 'successor_norm'}
+                        and r['start_perf_ns'] < b and r['end_perf_ns'] > a]
+            bounds = sorted({a, b, *[max(a, r['start_perf_ns']) for r in selected],
+                             *[min(b, r['end_perf_ns']) for r in selected]})
+            ledger = defaultdict(int)
+            for left, right in zip(bounds, bounds[1:]):
+                covering = [r for r in selected if r['start_perf_ns'] <= left and right <= r['end_perf_ns']]
+                inner = min(covering, key=lambda r: r['end_perf_ns']-r['start_perf_ns']) if covering else None
+                ledger[inner['stage']+'_exclusive' if inner else 'unobserved_host_gap'] += right-left
+            if sum(ledger.values()) != b-a:
+                raise AssertionError('exclusive Host accounting does not close')
+            cases.append(dict(layer=layer, call=call, endpoint='next_layer_input_norm' if layer != 35 else 'final_norm',
+                successor_entry_span_ns=b-a, successor_return_span_ns=successor['end_perf_ns']-a,
+                successor_thread_cpu_ns=successor['start_thread_ns']-origin['end_thread_ns'],
+                post_exit_to_successor_entry_ns=b-post['end_perf_ns'], exclusive_host_ns=dict(ledger),
+                decode_checks=[dict(id=r['id'], ordinal=i+1, start_perf_ns=r['start_perf_ns'],
+                    end_perf_ns=r['end_perf_ns'], wall_ns=r['end_perf_ns']-r['start_perf_ns'])
+                    for i,r in enumerate(lookup[layer, call, 'check_decode'])],
+                next_consumer_host_ns=None if consumer is None else consumer['end_perf_ns']-consumer['start_perf_ns'],
+                consumer_exit_to_backend_ns=None if consumer is None else backend['start_perf_ns']-consumer['end_perf_ns'],
+                gpu_ready_time=None, gpu_wait_time=None, ordinary_critical_path_cost=None))
+    return dict(schema='kvzap-host-analysis-1', status='HOST_COVERAGE_REVIEWED_NOT_CAUSAL_ATTRIBUTION',
+                mode=side['mode'], cases=cases, request_ledger=host_request_ledger(summary),
+                scope='Exclusive measured Host wall intervals include instrumentation. Thread CPU clocks bracket '
+                      'nearby endpoints. Neither CPU time nor M1-minus-M0 may be subtracted to synthesize O. '
+                      'Operator entry/return is not a CUDA API timestamp; GPU order/overlap/wait remain unobserved.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
@@ -557,13 +690,15 @@ def main():
     parser.add_argument("--calls", type=int, nargs="+", default=[128, 129, 130])
     parser.add_argument("--layers", type=int, nargs="+", default=[0, 17, 35])
     args = parser.parse_args()
-    result = analyze(args.run, calls=args.calls, layers=args.layers, ordinary=args.ordinary)
+    mode = json.loads((args.run/'launch_observation.json').read_text()).get('mode')
+    result = (analyze_host(args.run) if mode in {'host_m0', 'host_m1'} else
+              analyze(args.run, calls=args.calls, layers=args.layers, ordinary=args.ordinary))
     output = args.output or args.run / "analysis.json"
     with output.open("x") as stream:
         json.dump(result, stream, indent=2)
         stream.write("\n")
     print(json.dumps(dict(status=result["status"], output=str(output), cases=len(result["cases"]),
-                          host_clock=result["host_clock"]["status"])))
+                          host_clock=result.get('host_clock', {}).get('status', 'HOST_ONLY'))))
 
 
 if __name__ == "__main__":

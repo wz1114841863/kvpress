@@ -5,12 +5,17 @@ LaunchTrace marks selected Host scopes for Nsight; its nsys mode explicitly
 drains once at the end of the window. Tool operations are separately recorded.
 """
 from contextlib import contextmanager
+import ast
+import copy
+import inspect
 import json
 import os
 from pathlib import Path
 import sys
 import threading
+import textwrap
 import time
+from types import MethodType
 import warnings
 
 import torch
@@ -520,6 +525,202 @@ class LaunchTrace:
         with (self.output/'launch_observation.json').open('x') as output:
             json.dump(metadata, output, indent=2)
             output.write('\n')
+        self.exported = True
+        return {key: metadata[key] for key in ('schema', 'mode', 'status', 'window', 'counts', 'tool_timing')}
+
+
+def host_instrumented_method(original, scope, regions):
+    """Diagnostic copy with scopes around exact statement ranges, made in Setup.
+
+    Production functions are never edited. Regions name the first source line
+    of their first/last statement (including an entire if/with statement).
+    Removing the inserted scopes must recover the original AST exactly. The
+    caller uses the copy only in Decode: original Prefill/super() is untouched.
+    """
+    source = textwrap.dedent(inspect.getsource(original))
+    tree = ast.parse(source)
+    baseline = ast.dump(tree, include_attributes=False)
+    lines = source.splitlines()
+    for label, first, last in regions:
+        matches = []
+        for parent in ast.walk(tree):
+            for _, body in ast.iter_fields(parent):
+                if not isinstance(body, list) or not body or not all(isinstance(s, ast.stmt) for s in body):
+                    continue
+                starts = [i for i, s in enumerate(body) if lines[s.lineno-1].strip() == first]
+                ends = [i for i, s in enumerate(body) if lines[s.lineno-1].strip() == last]
+                matches.extend((body, a, b) for a in starts for b in ends if a <= b)
+        if len(matches) != 1:
+            raise ValueError(f'Host observation source region changed: {original.__qualname__}/{label}')
+        body, a, b = matches[0]
+        marker = ast.With(items=[ast.withitem(context_expr=ast.Call(
+            func=ast.Name(id='_kvzap_host_scope', ctx=ast.Load()), args=[ast.Constant(label)], keywords=[]))],
+            body=body[a:b+1])
+        ast.copy_location(marker, body[a])
+        body[a:b+1] = [marker]
+    # Identity is checked before compile, without normalizing or rewriting any
+    # expressions, short-circuit conditions, return values or CUDA operations.
+    plain = copy.deepcopy(tree)
+    class Strip(ast.NodeTransformer):
+        def visit_With(self, node):
+            self.generic_visit(node)
+            call = node.items[0].context_expr
+            if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == '_kvzap_host_scope':
+                return node.body
+            return node
+    if ast.dump(Strip().visit(plain), include_attributes=False) != baseline:
+        raise AssertionError('Host instrumentation changed production statements')
+    ast.fix_missing_locations(tree)
+    namespace = dict(original.__globals__, _kvzap_host_scope=scope)
+    exec(compile(tree, inspect.getsourcefile(original) + ':host_observation', 'exec'), namespace)
+    return namespace[original.__name__]
+
+
+class HostSubmissionTrace(LaunchTrace):
+    """M0/M1 Host-only scopes. No CUDA calls, NVTX or GPU-clock claims.
+
+    Both modes use identical common boundaries. M1 adds diagnostic copies of
+    a few original methods; O has neither these copies nor inactive wrappers.
+    """
+    def __init__(self, output, *, mode, window, layers, device='cuda:0'):
+        if mode not in {'host_m0', 'host_m1'} or tuple(window) != (128, 131):
+            raise ValueError('Host study requires M0/M1 and posts 128-130, consumers 129-131')
+        super().__init__(output, mode='nvtx', window=window, layers=layers, device=device)
+        self.mode = mode
+        fields = ('id', 'layer', 'call', 'stage', 'path', 'parent_id', 'pid', 'tid', 'start_perf_ns',
+                  'start_thread_ns', 'start_after_perf_ns', 'end_before_perf_ns', 'end_thread_ns',
+                  'end_perf_ns', 'failed')
+        self.records = [dict.fromkeys(fields) for _ in range(2048)]
+        self.used = 0
+        self.pid, self.tid = os.getpid(), threading.get_native_id()
+        self.common = {'decode_step', 'o_proj', 'ffn', 'successor_norm', 'post', 'post_prepare',
+                       'before_consumer', 'backend'}
+        self.counts.update(host_begin=0, host_end=0)
+
+    def begin(self, layer, call, path, stage):
+        if not self.active:
+            return None
+        consumer = stage in {'before_consumer', 'backend', 'join_consumer', 'consumer_owner_check',
+                             'consumer_generation_check', 'consumer_state', 'join_generation_check',
+                             'consumer_wait', 'join_state'}
+        if layer is not None and call not in (range(129, 132) if consumer else range(128, 131)):
+            return None
+        if self.used == len(self.records):
+            self.failed = True
+            raise RuntimeError('Host observation record buffer exhausted')
+        row, token = self.records[self.used], self.used
+        self.used += 1
+        row.update(id=token, layer=layer, call=call, stage=stage, path=path,
+                   parent_id=self.stack[-1]['id'] if self.stack else None, pid=self.pid, tid=self.tid)
+        row['start_perf_ns'] = time.perf_counter_ns()
+        row['start_thread_ns'] = time.thread_time_ns() if stage in self.common else None
+        row['start_after_perf_ns'] = time.perf_counter_ns()
+        self.stack.append(row)
+        self.counts['host_begin'] += 1
+        return token
+
+    def end(self, token, error=None):
+        if not self.stack or self.stack[-1]['id'] != token:
+            raise ValueError('Host scopes must close in nesting order')
+        row = self.stack.pop()
+        row['end_before_perf_ns'] = time.perf_counter_ns()
+        row['end_thread_ns'] = time.thread_time_ns() if row['stage'] in self.common else None
+        row['end_perf_ns'] = time.perf_counter_ns()
+        row['failed'] = error is not None
+        self.failed |= error is not None
+        self.counts['host_end'] += 1
+
+    def install_model(self, model):
+        for layer in self.layers:
+            block = model.model.layers[layer]
+            self._module_hooks(block.self_attn.o_proj, 'o_proj', layer)
+            self._module_hooks(block.mlp, 'ffn', layer)
+            successor = (model.model.layers[layer+1].input_layernorm
+                         if layer+1 < len(model.model.layers) else model.model.norm)
+            self._module_hooks(successor, 'successor_norm', layer)
+
+    def _instrument(self, frontend, name, pair, regions, *, consumer=False):
+        original = getattr(frontend, name)
+        def scope(stage):
+            return self.scope(stage, layer=pair.layer, call=pair.call+1 if consumer else pair.call)
+        instrumented = MethodType(host_instrumented_method(original, scope, regions), frontend)
+        def invoke(*args, **kwargs):
+            call = pair.call+1 if consumer else pair.call
+            if not self.active or call not in (range(129, 132) if consumer else range(128, 131)):
+                return original(*args, **kwargs)
+            return instrumented(*args, **kwargs)
+        self.restores.append((frontend, name, name in frontend.__dict__, frontend.__dict__.get(name)))
+        setattr(frontend, name, invoke)
+
+    def attach_pair(self, pair, frontend=None):
+        if frontend is None or not getattr(frontend, 'graph_mlp', False) and not hasattr(frontend, '_graph_predictor'):
+            raise ValueError('Host study requires one of the three Graph frontends')
+        self.pairs[pair.layer] = pair
+        current = lambda *_: pair.call
+        aux = hasattr(frontend, 'score_stream')
+        if self.mode == 'host_m1':
+            self._wrap(frontend, '_check_decode', pair.layer, 'check_decode', current)
+            self._wrap(frontend, '_predict_scores', pair.layer, 'predictor', current)
+            self._wrap(frontend, 'update_window', pair.layer, 'mature', current)
+            if aux:
+                self._instrument(frontend, 'forward_hook', pair, [
+                    ('input_generation_check', 'if (self.last_consumer_call != call or self.pending_call is not None',
+                     'if (self.last_consumer_call != call or self.pending_call is not None'),
+                    ('input_copy', 'self.hidden_input.copy_(hidden)', 'self.hidden_input.copy_(hidden)'),
+                    ('input_ready', 'self.input_ready.record(self.owner)', 'self.input_ready.record(self.owner)')])
+                self._instrument(frontend, '_submit_post', pair, [
+                    ('submit_check', 'if self.prepared_call != call or self.pending_call != call or call != self.pair.call:',
+                     'if self.prepared_call != call or self.pending_call != call or call != self.pair.call:'),
+                    ('branch_wait', 'self.score_stream.wait_event(self.input_ready)', 'self.score_stream.wait_event(self.input_ready)'),
+                    ('stream_body', 'scores = self._predict_scores()', 'self.score_ready.record(self.score_stream)'),
+                    ('ready_record', 'self.score_ready.record(self.score_stream)', 'self.score_ready.record(self.score_stream)'),
+                    ('stream_context', 'with torch.cuda.stream(self.score_stream):', 'with torch.cuda.stream(self.score_stream):'),
+                    ('submit_counters', 'self.score_launches += 1', 'self.cursor = (self.cursor + 1) % 128'),
+                    ('publish_state', 'c = self.consumer', 'self.prepared_call = None')])
+                self._instrument(frontend, 'before_consumer', pair, [
+                    ('consumer_owner_check', 'self.producer.owner_check()', 'self.producer.owner_check()'),
+                    ('consumer_generation_check', 'if (self.closed or self.drained or c is None or call != self.last_consumer_call + 1',
+                     'if (self.closed or self.drained or c is None or call != self.last_consumer_call + 1'),
+                    ('consumer_state', 'self.last_consumer_call = call', 'self.last_consumer_call = call')], consumer=True)
+                self._instrument(frontend, '_join', pair, [
+                    ('join_generation_check', 'if self.pending_call != call or call != self.joined_call + 1:',
+                     'if self.pending_call != call or call != self.joined_call + 1:'),
+                    ('consumer_wait', 'self.owner.wait_event(self.score_ready)', 'self.owner.wait_event(self.score_ready)'),
+                    ('join_state', 'self.pending_call = None', 'if kind == "post":')], consumer=True)
+                self._wrap(frontend, '_join', pair.layer, 'join_consumer', lambda *_: pair.call+1)
+            else:
+                self._instrument(frontend, 'forward_hook', pair, [
+                    ('publish_state', 'c = self.consumer', 'self.decode_posts += 1')])
+                # predictor is an instance alias of _graph_predictor, set in Setup.
+                self._instrument(frontend, 'predictor', pair, [
+                    ('input_copy', 'self.hidden_input.copy_(hidden)', 'self.hidden_input.copy_(hidden)')])
+        self._wrap(pair, 'before_attention', pair.layer, 'backend', lambda *_: pair.call+1)
+        self._wrap(frontend, 'forward_hook', pair.layer,
+                   'post_prepare' if getattr(frontend, 'after_ffn', False) else 'post', current)
+        if getattr(frontend, 'after_ffn', False):
+            self._wrap(frontend, 'after_decoder_hook', pair.layer, 'post', current)
+        if aux:
+            self._wrap(frontend, 'before_consumer', pair.layer, 'before_consumer', lambda a, _: a[0])
+
+    def export(self, *, request_start, request_end):
+        if (not self.window_complete or self.failed or self.stack or self.exported
+                or self.counts['decode_steps'] != 4 or self.counts['host_begin'] != self.counts['host_end']):
+            raise ValueError('Host observation requires a complete successful window')
+        self.spans = self.records[:self.used]
+        metadata = dict(schema='kvzap-host-observation-1', mode=self.mode, status='HOST_CAPTURED_UNREVIEWED',
+            window=list(self.window), centers=[128, 129, 130], layers=list(self.layers), spans=self.spans,
+            counts=self.counts, tool_timing=self.tool_timing, failed=False,
+            request_window=dict(start_perf_ns=request_start, end_perf_ns=request_end),
+            added_cuda_events=0, added_cuda_waits=0, added_cuda_queries=0,
+            clock=dict(host='perf_counter_ns', cpu='thread_time_ns', gpu_association=None),
+            configuration=dict(preallocated_records=len(self.records), nvtx=False, profiler=False,
+                exact_source_ast_preserved=True, ordinary_functions_unchanged=True),
+            scope='Host operator boundaries, not CUDA API or GPU execution timestamps. M1 includes instrumentation '
+                  'cost; exclusive intervals retain gaps. Thread CPU time does not identify OS/CUDA waiting. '
+                  'No inference of ordinary critical-path contribution or kernel-order equivalence.')
+        with (self.output/'launch_observation.json').open('x') as stream:
+            json.dump(metadata, stream, indent=2)
+            stream.write('\n')
         self.exported = True
         return {key: metadata[key] for key in ('schema', 'mode', 'status', 'window', 'counts', 'tool_timing')}
 

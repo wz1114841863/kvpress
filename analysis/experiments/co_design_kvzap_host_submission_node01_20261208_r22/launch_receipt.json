@@ -1,0 +1,14 @@
+{
+  "status": "LAUNCHED_NOT_COMPLETED",
+  "time": "2026-12-08T12:45:24.010937+08:00",
+  "session": "kvzap",
+  "window": "host-stage1-1208-r22-gpu3",
+  "window_id": "@179",
+  "pane_id": "%179",
+  "gpu_index": 3,
+  "gpu_uuid": "GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+  "root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22",
+  "script": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/run_observation.sh",
+  "measured_requests": 28,
+  "scope": "Original validation gates then three Graph paths O/M0/M1/O with four Full/fixed anchors. Strict original resource monitor and full request accounting. Stop on failure; no other experiments."
+}

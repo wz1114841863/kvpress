@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "event_rows": 14688,
+  "SQLite_endpoint_checks": 14688,
+  "clock_checks": 12,
+  "focus_cases": 108,
+  "consumer_event_bounds": 72,
+  "DAG_nodes": 16344,
+  "DAG_edges": 17052,
+  "DAG_acyclic": true,
+  "request_phase_bills": 38,
+  "scope": "Offline export integrity and stated inference bounds. Does not validate ordinary latency causality or repair historic numerical failures."
+}

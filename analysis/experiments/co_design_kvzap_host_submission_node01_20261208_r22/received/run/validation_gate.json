@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "variants": [
+    "full",
+    "fixed",
+    "fixed_graph",
+    "post_aux_graph",
+    "post_aux_after_ffn_graph"
+  ],
+  "fixed_controls": [
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/smoke/fixed_validate",
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/controls/smoke_fixed_after_fixed_graph",
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/controls/smoke_fixed_after_post_aux_graph",
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/controls/smoke_fixed_after_post_aux_after_ffn_graph",
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/fixed_validate",
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/fixed_after_fixed_graph",
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/fixed_after_post_aux_graph",
+    "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22/fixed_after_post_aux_after_ffn_graph"
+  ],
+  "reset_requests": 10,
+  "resources": {
+    "status": "PASS",
+    "covered_children": 33,
+    "final_monitor_shutdown": "Pending"
+  },
+  "historical_gpu4_bug": "Unknown; this is not a repair claim"
+}

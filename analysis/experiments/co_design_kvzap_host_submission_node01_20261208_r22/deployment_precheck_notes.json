@@ -1,0 +1,15 @@
+{
+  "status": "METADATA_READER_CORRECTED_BEFORE_LAUNCH",
+  "initial_read": {
+    "torch": "2.10.0",
+    "flash-attn": null
+  },
+  "reason": "Distribution version lacks CUDA suffix and flash_attn name uses underscore. Installed version files match frozen contract. No dependency changes.",
+  "installed_versions": {
+    "torch": "2.10.0+cu128",
+    "triton": "3.6.0",
+    "transformers": "5.0.0",
+    "flash_attn": "2.8.3.post1"
+  },
+  "pipeline_actual_import_gate": "Required before model stages"
+}

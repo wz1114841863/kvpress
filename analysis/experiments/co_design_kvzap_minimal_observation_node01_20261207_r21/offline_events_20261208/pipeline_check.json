@@ -1,0 +1,7 @@
+{
+  "status": "PASS",
+  "fresh_export": "/tmp/kvzap-r21-offline-check-3xrcp56f/export",
+  "json_files_compared": 10,
+  "csv_files_compared": 8,
+  "scope": "Full offline pipeline reproduced the reviewed outputs; no model or CUDA execution."
+}

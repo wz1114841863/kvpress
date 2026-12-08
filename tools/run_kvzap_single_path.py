@@ -541,7 +541,7 @@ def validate_launch_observation_args(args):
     """Keep launch observation separate from ordinary and existing profilers."""
     mode = getattr(args, 'launch_observation', 'none')
     window = tuple(getattr(args, 'launch_window', (124, 132)))
-    if mode not in {'none', 'nvtx', 'nsys', 'ready_query', 'event_order'}:
+    if mode not in {'none', 'nvtx', 'nsys', 'ready_query', 'event_order', 'host_m0', 'host_m1'}:
         raise ValueError('unknown launch observation mode')
     if mode != 'none':
         if (len(window) != 2 or not all(isinstance(x, int) for x in window)
@@ -558,6 +558,9 @@ def validate_launch_observation_args(args):
                 args.path != 'sparse' or getattr(args, 'score_execution', 'post') not in
                 {'post_aux_join', 'post_aux_deferred'}):
             raise ValueError('completion probe requires a post auxiliary Sparse branch')
+        if mode in {'host_m0', 'host_m1'} and (window != (128, 131) or args.path != 'sparse'
+                or args.score_execution not in {'post_graph', 'post_aux_graph', 'post_aux_after_ffn_graph'}):
+            raise ValueError('Host study requires three Graph paths and window 128-131')
     return mode, window
 
 
@@ -744,7 +747,7 @@ def run(args, *, resident=None):
     timeline = (load_research('sparse_kv_timeline').RequestTrace(args.output)
                 if trace_enabled else None)
     launch = None
-    if launch_enabled:
+    if launch_enabled and launch_mode not in {'host_m0', 'host_m1'}:
         observation_module = load_research('sparse_kv_timeline')
         observation_cls = (observation_module.BranchCompletionProbe if launch_mode in
                            {'ready_query', 'event_order'} else observation_module.LaunchTrace)
@@ -787,7 +790,12 @@ def run(args, *, resident=None):
         pairs[module.layer_idx].post()
 
     def setup():
-        nonlocal press, shared_score_stream
+        nonlocal press, shared_score_stream, launch
+        if launch_mode in {'host_m0', 'host_m1'}:
+            # Include buffer allocation, observer import and diagnostic-copy
+            # construction in request Setup. Ordinary bindings stay original.
+            launch = load_research('sparse_kv_timeline').HostSubmissionTrace(
+                args.output, mode=launch_mode, window=launch_window, layers=args.layers, device=args.device)
         if args.path == 'native' and not validate and diagnostics is None:
             return
         producer_module = load_research('sparse_kv_producer')
@@ -1078,7 +1086,10 @@ def run(args, *, resident=None):
             if timeline is not None:
                 trace_report = timeline.export(request_start=request_start, request_end=request_end)
             if launch is not None:
+                observation_export_start = time.perf_counter_ns()
                 launch_report = launch.export(request_start=request_start, request_end=request_end)
+                if launch_mode in {'host_m0', 'host_m1'}:
+                    timing['host_observation_export_us'] = (time.perf_counter_ns()-observation_export_start)/1000
     finally:
         request_error = sys.exc_info()[1]
         reset_start = time.perf_counter_ns()
@@ -1188,7 +1199,7 @@ def build_parser():
                    help='check/bench only: continuous Decode events without frontend Host observation')
     p.add_argument('--request-trace', action='store_true',
                    help='Full/fixed post backend check/bench only: one continuous request trace; separate from O')
-    p.add_argument('--launch-observation', choices=('none', 'nvtx', 'nsys', 'ready_query', 'event_order'), default='none',
+    p.add_argument('--launch-observation', choices=('none', 'nvtx', 'nsys', 'ready_query', 'event_order', 'host_m0', 'host_m1'), default='none',
                    help='Separate check/bench: NVTX/Nsight window or minimal post-branch completion probe')
     p.add_argument('--launch-window', type=int, nargs=2, metavar=('FIRST', 'LAST'), default=[124, 132],
                    help='Inclusive Decode capture window; nsys adds one device drain after LAST')

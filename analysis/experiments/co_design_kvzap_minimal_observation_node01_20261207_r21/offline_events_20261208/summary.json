@@ -1,0 +1,1284 @@
+{
+  "status": "EXPORTED_TRACE_EVIDENCE_NOT_ORDINARY_CAUSAL_COST",
+  "counts": {
+    "inventory": 12,
+    "events": 14688,
+    "host": 1224,
+    "cases": 108,
+    "edges": 2376,
+    "semantic_nodes": 432,
+    "overlaps": 79,
+    "stages": 1800,
+    "relations": 7320,
+    "metadata": 2796
+  },
+  "variants": {
+    "fixed": {
+      "cases": 18,
+      "metrics": {
+        "branch_ffn_overlap_us": {
+          "n": 18,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "branch_start_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -667.4657777777778,
+          "median": -663.894,
+          "min": -702.246,
+          "max": -650.15
+        },
+        "branch_end_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -525.4146666666667,
+          "median": -524.085,
+          "min": -538.438,
+          "max": -512.421
+        },
+        "post_return_minus_branch_end_us": {
+          "n": 18,
+          "mean": 7.507555555555555,
+          "median": 6.266500000000001,
+          "min": 5.187,
+          "max": 18.139
+        },
+        "post_tail_after_last_api_us": {
+          "n": 18,
+          "mean": 12.703777777777779,
+          "median": 11.5305,
+          "min": 11.17,
+          "max": 22.94
+        },
+        "next_owner_api_after_previous_gpu_end_us": {
+          "n": 18,
+          "mean": 26.954777777777778,
+          "median": 25.5355,
+          "min": 23.217,
+          "max": 37.019
+        },
+        "owner_gap_before_next_activity_us": {
+          "n": 18,
+          "mean": 36.135444444444445,
+          "median": 34.656,
+          "min": 32.769,
+          "max": 46.304
+        }
+      },
+      "by_layer": {
+        "0": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -666.518,
+            "median": -667.2529999999999,
+            "min": -677.606,
+            "max": -655.462
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -529.0553333333334,
+            "median": -530.452,
+            "min": -538.021,
+            "max": -517.413
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 8.998166666666666,
+            "median": 6.4275,
+            "min": 5.626,
+            "max": 18.139
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 14.333333333333334,
+            "median": 11.944500000000001,
+            "min": 11.23,
+            "max": 22.94
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 27.759833333333333,
+            "median": 25.323,
+            "min": 24.486,
+            "max": 37.019
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 37.194833333333335,
+            "median": 34.751999999999995,
+            "min": 34.048,
+            "max": 46.304
+          }
+        },
+        "17": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -660.2408333333333,
+            "median": -660.5825,
+            "min": -672.327,
+            "max": -650.15
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -525.6956666666666,
+            "median": -526.6605,
+            "min": -538.438,
+            "max": -512.421
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 7.116666666666667,
+            "median": 6.529,
+            "min": 5.187,
+            "max": 11.831
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 12.378,
+            "median": 11.8695,
+            "min": 11.21,
+            "max": 15.849
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 26.175,
+            "median": 24.936999999999998,
+            "min": 23.217,
+            "max": 30.093
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 35.2485,
+            "median": 33.8725,
+            "min": 32.769,
+            "max": 39.296
+          }
+        },
+        "35": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -675.6385,
+            "median": -665.99,
+            "min": -702.246,
+            "max": -655.43
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -521.4929999999999,
+            "median": -520.998,
+            "min": -530.628,
+            "max": -513.669
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 6.4078333333333335,
+            "median": 6.2105,
+            "min": 5.536,
+            "max": 7.553
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 11.4,
+            "median": 11.29,
+            "min": 11.17,
+            "max": 12.05
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 26.9295,
+            "median": 26.5745,
+            "min": 24.336,
+            "max": 30.059
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 35.963,
+            "median": 35.216499999999996,
+            "min": 33.472,
+            "max": 39.297
+          }
+        }
+      },
+      "overlap_cases": 0,
+      "branch_done_before_next_owner_submission": 18
+    },
+    "fixed_graph": {
+      "cases": 18,
+      "metrics": {
+        "branch_ffn_overlap_us": {
+          "n": 18,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "branch_start_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -619.7164444444444,
+          "median": -572.9014999999999,
+          "min": -1322.797,
+          "max": -552.741
+        },
+        "branch_end_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -565.2927222222222,
+          "median": -517.0129999999999,
+          "min": -1275.564,
+          "max": -504.933
+        },
+        "post_return_minus_branch_end_us": {
+          "n": 18,
+          "mean": 6.364833333333333,
+          "median": 5.5045,
+          "min": 2.824,
+          "max": 18.507
+        },
+        "post_tail_after_last_api_us": {
+          "n": 18,
+          "mean": 10.599833333333333,
+          "median": 9.515,
+          "min": 8.83,
+          "max": 24.89
+        },
+        "next_owner_api_after_previous_gpu_end_us": {
+          "n": 18,
+          "mean": 28.84938888888889,
+          "median": 25.832,
+          "min": 22.674,
+          "max": 42.08
+        },
+        "owner_gap_before_next_activity_us": {
+          "n": 18,
+          "mean": 37.68038888888889,
+          "median": 34.384,
+          "min": 32.449,
+          "max": 51.169
+        }
+      },
+      "by_layer": {
+        "0": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -573.8086666666667,
+            "median": -568.278,
+            "min": -604.614,
+            "max": -562.15
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -524.352,
+            "median": -518.8534999999999,
+            "min": -557.829,
+            "max": -512.133
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 7.673333333333334,
+            "median": 5.5045,
+            "min": 5.403,
+            "max": 18.507
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 12.059833333333334,
+            "median": 9.525,
+            "min": 9.389,
+            "max": 24.89
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 29.576833333333333,
+            "median": 26.675,
+            "min": 25.605,
+            "max": 39.107
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 38.416333333333334,
+            "median": 35.2805,
+            "min": 34.112,
+            "max": 49.344
+          }
+        },
+        "17": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -699.3296666666666,
+            "median": -581.2860000000001,
+            "min": -1322.797,
+            "max": -558.725
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -651.0676666666667,
+            "median": -531.701,
+            "min": -1275.564,
+            "max": -510.469
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 5.9055,
+            "median": 5.5815,
+            "min": 2.824,
+            "max": 9.912
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 10.288166666666667,
+            "median": 9.665,
+            "min": 9.14,
+            "max": 13.769
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 28.250666666666667,
+            "median": 25.8325,
+            "min": 22.674,
+            "max": 40.304
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 37.077666666666666,
+            "median": 34.4645,
+            "min": 32.449,
+            "max": 49.216
+          }
+        },
+        "35": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -586.011,
+            "median": -579.5095,
+            "min": -632.934,
+            "max": -552.741
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -520.4585,
+            "median": -506.245,
+            "min": -582.726,
+            "max": -504.933
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 5.515666666666666,
+            "median": 5.3385,
+            "min": 4.881,
+            "max": 6.927
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 9.4515,
+            "median": 9.404499999999999,
+            "min": 8.83,
+            "max": 10.39
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 28.720666666666666,
+            "median": 25.642,
+            "min": 24.591,
+            "max": 42.08
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 37.54716666666667,
+            "median": 34.239999999999995,
+            "min": 33.281,
+            "max": 51.169
+          }
+        }
+      },
+      "overlap_cases": 0,
+      "branch_done_before_next_owner_submission": 18
+    },
+    "post_aux_after_ffn": {
+      "cases": 18,
+      "metrics": {
+        "branch_ffn_overlap_us": {
+          "n": 18,
+          "mean": 3.7244444444444444,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 14.656
+        },
+        "branch_start_minus_ffn_end_us": {
+          "n": 18,
+          "mean": 4.124611111111111,
+          "median": 6.464,
+          "min": -15.008,
+          "max": 27.521
+        },
+        "branch_end_minus_ffn_end_us": {
+          "n": 18,
+          "mean": 142.60244444444444,
+          "median": 145.489,
+          "min": 121.985,
+          "max": 163.138
+        },
+        "post_return_minus_branch_end_us": {
+          "n": 18,
+          "mean": 17.058555555555557,
+          "median": 17.347,
+          "min": 15.275,
+          "max": 19.066
+        },
+        "post_tail_after_last_api_us": {
+          "n": 18,
+          "mean": 9.867833333333333,
+          "median": 9.805,
+          "min": 9.36,
+          "max": 10.55
+        },
+        "next_owner_api_after_previous_gpu_end_us": {
+          "n": 18,
+          "mean": 183.75588888888888,
+          "median": 189.64249999999998,
+          "min": 161.8,
+          "max": 203.556
+        },
+        "owner_gap_before_next_activity_us": {
+          "n": 18,
+          "mean": 194.56733333333332,
+          "median": 200.194,
+          "min": 173.089,
+          "max": 214.018
+        }
+      },
+      "by_layer": {
+        "0": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 6.106666666666667,
+            "median": 4.784000000000001,
+            "min": 0.0,
+            "max": 14.656
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -2.7093333333333334,
+            "median": -4.784000000000001,
+            "min": -15.008,
+            "max": 14.56
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 137.20133333333334,
+            "median": 136.2895,
+            "min": 121.985,
+            "max": 156.673
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 16.8475,
+            "median": 16.125,
+            "min": 15.275,
+            "max": 19.066
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 10.23,
+            "median": 10.295,
+            "min": 9.82,
+            "max": 10.55
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 178.08716666666666,
+            "median": 175.274,
+            "min": 161.8,
+            "max": 200.577
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 189.1005,
+            "median": 186.578,
+            "min": 173.089,
+            "max": 211.106
+          }
+        },
+        "17": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 2.7466666666666666,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 11.296
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 5.552333333333333,
+            "median": 7.84,
+            "min": -11.296,
+            "max": 17.889
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 142.06033333333335,
+            "median": 145.489,
+            "min": 123.682,
+            "max": 155.138
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 17.292166666666667,
+            "median": 17.616500000000002,
+            "min": 15.773,
+            "max": 18.434
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 9.845,
+            "median": 9.835,
+            "min": 9.59,
+            "max": 10.13
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 185.214,
+            "median": 189.64249999999998,
+            "min": 164.716,
+            "max": 199.62
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 195.98616666666666,
+            "median": 200.35399999999998,
+            "min": 176.13,
+            "max": 209.955
+          }
+        },
+        "35": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 2.32,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 8.416
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 9.530833333333334,
+            "median": 13.392,
+            "min": -8.416,
+            "max": 27.521
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 148.54566666666668,
+            "median": 154.178,
+            "min": 128.834,
+            "max": 163.138
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 17.036,
+            "median": 17.4215,
+            "min": 15.395,
+            "max": 17.963
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 9.5285,
+            "median": 9.504999999999999,
+            "min": 9.36,
+            "max": 9.77
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 187.9665,
+            "median": 194.922,
+            "min": 164.177,
+            "max": 203.556
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 198.61533333333333,
+            "median": 205.18599999999998,
+            "min": 175.49,
+            "max": 214.018
+          }
+        }
+      },
+      "overlap_cases": 8,
+      "branch_done_before_next_owner_submission": 18
+    },
+    "post_aux_after_ffn_graph": {
+      "cases": 18,
+      "metrics": {
+        "branch_ffn_overlap_us": {
+          "n": 18,
+          "mean": 21.49861111111111,
+          "median": 20.496000000000002,
+          "min": 0.0,
+          "max": 39.583
+        },
+        "branch_start_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -22.849944444444446,
+          "median": -22.1605,
+          "min": -49.889,
+          "max": 32.065
+        },
+        "branch_end_minus_ffn_end_us": {
+          "n": 18,
+          "mean": 28.304444444444442,
+          "median": 23.168,
+          "min": -4.256,
+          "max": 151.682
+        },
+        "post_return_minus_branch_end_us": {
+          "n": 18,
+          "mean": 14.8835,
+          "median": 14.791,
+          "min": 10.561,
+          "max": 19.712
+        },
+        "post_tail_after_last_api_us": {
+          "n": 18,
+          "mean": 7.818833333333333,
+          "median": 7.74,
+          "min": 7.15,
+          "max": 9.74
+        },
+        "next_owner_api_after_previous_gpu_end_us": {
+          "n": 18,
+          "mean": 71.04338888888888,
+          "median": 65.913,
+          "min": 32.996,
+          "max": 201.992
+        },
+        "owner_gap_before_next_activity_us": {
+          "n": 18,
+          "mean": 82.00083333333333,
+          "median": 76.753,
+          "min": 44.512,
+          "max": 212.45
+        }
+      },
+      "by_layer": {
+        "0": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 26.756999999999998,
+            "median": 30.016,
+            "min": 0.0,
+            "max": 39.583
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -26.421333333333333,
+            "median": -34.432,
+            "min": -49.824,
+            "max": 32.065
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 21.152166666666666,
+            "median": 12.0,
+            "min": -3.072,
+            "max": 81.889
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 13.961333333333332,
+            "median": 13.8245,
+            "min": 11.066,
+            "max": 16.391
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 8.11,
+            "median": 7.86,
+            "min": 7.49,
+            "max": 9.74
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 62.993833333333335,
+            "median": 53.974,
+            "min": 33.93,
+            "max": 131.75
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 74.241,
+            "median": 65.425,
+            "min": 45.537,
+            "max": 142.434
+          }
+        },
+        "17": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 20.576,
+            "median": 16.816,
+            "min": 0.192,
+            "max": 39.167
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -23.056166666666666,
+            "median": -17.344,
+            "min": -46.561,
+            "max": -0.192
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 22.229833333333335,
+            "median": 27.953000000000003,
+            "min": -1.216,
+            "max": 46.689
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 15.934166666666666,
+            "median": 15.4505,
+            "min": 10.561,
+            "max": 19.712
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 7.755,
+            "median": 7.755000000000001,
+            "min": 7.56,
+            "max": 7.91
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 66.262,
+            "median": 73.3535,
+            "min": 36.359,
+            "max": 94.798
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 77.22733333333333,
+            "median": 83.953,
+            "min": 47.936,
+            "max": 105.505
+          }
+        },
+        "35": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 17.162833333333335,
+            "median": 16.336,
+            "min": 0.0,
+            "max": 38.593
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -19.072333333333333,
+            "median": -17.1685,
+            "min": -49.889,
+            "max": 3.68
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": 41.53133333333333,
+            "median": 25.936,
+            "min": -4.256,
+            "max": 151.682
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 14.754999999999999,
+            "median": 14.6445,
+            "min": 10.742,
+            "max": 19.18
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 7.5915,
+            "median": 7.385,
+            "min": 7.15,
+            "max": 8.84
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 83.87433333333333,
+            "median": 66.101,
+            "min": 32.996,
+            "max": 201.992
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 94.53416666666666,
+            "median": 76.52850000000001,
+            "min": 44.512,
+            "max": 212.45
+          }
+        }
+      },
+      "overlap_cases": 16,
+      "branch_done_before_next_owner_submission": 18
+    },
+    "post_aux_deferred": {
+      "cases": 18,
+      "metrics": {
+        "branch_ffn_overlap_us": {
+          "n": 18,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "branch_start_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -679.9018888888888,
+          "median": -675.271,
+          "min": -721.991,
+          "max": -657.927
+        },
+        "branch_end_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -539.5910555555555,
+          "median": -534.0535,
+          "min": -577.99,
+          "max": -523.525
+        },
+        "post_return_minus_branch_end_us": {
+          "n": 18,
+          "mean": 18.054777777777776,
+          "median": 17.810000000000002,
+          "min": 15.199,
+          "max": 26.524
+        },
+        "post_tail_after_last_api_us": {
+          "n": 18,
+          "mean": 9.81788888888889,
+          "median": 9.82,
+          "min": 9.05,
+          "max": 10.571
+        },
+        "next_owner_api_after_previous_gpu_end_us": {
+          "n": 18,
+          "mean": 277.6626111111111,
+          "median": 274.47,
+          "min": 264.92,
+          "max": 299.435
+        },
+        "owner_gap_before_next_activity_us": {
+          "n": 18,
+          "mean": 287.59394444444445,
+          "median": 284.2265,
+          "min": 274.019,
+          "max": 309.507
+        }
+      },
+      "by_layer": {
+        "0": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -689.2228333333334,
+            "median": -688.727,
+            "min": -708.743,
+            "max": -673.414
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -547.6533333333333,
+            "median": -548.5975,
+            "min": -561.83,
+            "max": -527.909
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 17.886166666666668,
+            "median": 17.832500000000003,
+            "min": 15.527,
+            "max": 21.354
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 10.065333333333333,
+            "median": 10.0655,
+            "min": 9.66,
+            "max": 10.571
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 276.8421666666667,
+            "median": 273.5855,
+            "min": 270.479,
+            "max": 288.16
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 287.2185,
+            "median": 284.146,
+            "min": 279.97,
+            "max": 297.923
+          }
+        },
+        "17": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -673.6335,
+            "median": -670.8385000000001,
+            "min": -696.616,
+            "max": -658.439
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -533.472,
+            "median": -531.333,
+            "min": -552.198,
+            "max": -524.549
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 17.720666666666666,
+            "median": 18.0425,
+            "min": 15.199,
+            "max": 18.803
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 9.95,
+            "median": 10.0,
+            "min": 9.52,
+            "max": 10.32
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 277.4936666666667,
+            "median": 275.183,
+            "min": 264.92,
+            "max": 299.435
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 287.2296666666667,
+            "median": 284.899,
+            "min": 274.019,
+            "max": 309.507
+          }
+        },
+        "35": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -676.8493333333333,
+            "median": -667.4300000000001,
+            "min": -721.991,
+            "max": -657.927
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -537.6478333333333,
+            "median": -530.613,
+            "min": -577.99,
+            "max": -523.525
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 18.5575,
+            "median": 17.313,
+            "min": 15.47,
+            "max": 26.524
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 9.438333333333333,
+            "median": 9.39,
+            "min": 9.05,
+            "max": 9.86
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 278.652,
+            "median": 276.29150000000004,
+            "min": 268.085,
+            "max": 296.329
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 288.33366666666666,
+            "median": 285.81100000000004,
+            "min": 277.603,
+            "max": 305.859
+          }
+        }
+      },
+      "overlap_cases": 0,
+      "branch_done_before_next_owner_submission": 18
+    },
+    "post_aux_graph": {
+      "cases": 18,
+      "metrics": {
+        "branch_ffn_overlap_us": {
+          "n": 18,
+          "mean": 0.0,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        },
+        "branch_start_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -595.9596111111111,
+          "median": -590.086,
+          "min": -661.414,
+          "max": -559.654
+        },
+        "branch_end_minus_ffn_end_us": {
+          "n": 18,
+          "mean": -544.7093333333333,
+          "median": -541.8775,
+          "min": -585.35,
+          "max": -515.045
+        },
+        "post_return_minus_branch_end_us": {
+          "n": 18,
+          "mean": 15.079555555555556,
+          "median": 13.6165,
+          "min": 11.302,
+          "max": 35.692
+        },
+        "post_tail_after_last_api_us": {
+          "n": 18,
+          "mean": 7.402666666666667,
+          "median": 7.45,
+          "min": 6.95,
+          "max": 7.82
+        },
+        "next_owner_api_after_previous_gpu_end_us": {
+          "n": 18,
+          "mean": 172.9086111111111,
+          "median": 164.43,
+          "min": 150.673,
+          "max": 301.61
+        },
+        "owner_gap_before_next_activity_us": {
+          "n": 18,
+          "mean": 182.45138888888889,
+          "median": 173.9055,
+          "min": 159.681,
+          "max": 311.875
+        }
+      },
+      "by_layer": {
+        "0": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -599.307,
+            "median": -594.3735,
+            "min": -631.526,
+            "max": -577.349
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -548.848,
+            "median": -541.8775,
+            "min": -585.35,
+            "max": -530.597
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 17.316666666666666,
+            "median": 13.7625,
+            "min": 11.302,
+            "max": 35.692
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 7.544833333333333,
+            "median": 7.5649999999999995,
+            "min": 7.169,
+            "max": 7.82
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 168.79016666666666,
+            "median": 165.9245,
+            "min": 155.434,
+            "max": 190.732
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 178.503,
+            "median": 175.1375,
+            "min": 164.673,
+            "max": 200.738
+          }
+        },
+        "17": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -590.5551666666667,
+            "median": -590.806,
+            "min": -612.582,
+            "max": -568.965
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -543.9628333333334,
+            "median": -542.1335,
+            "min": -564.902,
+            "max": -523.621
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 12.971,
+            "median": 13.286999999999999,
+            "min": 11.451,
+            "max": 13.995
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 7.4831666666666665,
+            "median": 7.535,
+            "min": 7.2,
+            "max": 7.62
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 163.81233333333333,
+            "median": 158.5315,
+            "min": 150.673,
+            "max": 194.133
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 173.415,
+            "median": 167.6975,
+            "min": 159.681,
+            "max": 203.938
+          }
+        },
+        "35": {
+          "branch_ffn_overlap_us": {
+            "n": 6,
+            "mean": 0.0,
+            "median": 0.0,
+            "min": 0.0,
+            "max": 0.0
+          },
+          "branch_start_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -598.0166666666667,
+            "median": -590.086,
+            "min": -661.414,
+            "max": -559.654
+          },
+          "branch_end_minus_ffn_end_us": {
+            "n": 6,
+            "mean": -541.3171666666667,
+            "median": -542.9649999999999,
+            "min": -567.59,
+            "max": -515.045
+          },
+          "post_return_minus_branch_end_us": {
+            "n": 6,
+            "mean": 14.951,
+            "median": 14.8245,
+            "min": 11.871,
+            "max": 17.571
+          },
+          "post_tail_after_last_api_us": {
+            "n": 6,
+            "mean": 7.18,
+            "median": 7.205,
+            "min": 6.95,
+            "max": 7.48
+          },
+          "next_owner_api_after_previous_gpu_end_us": {
+            "n": 6,
+            "mean": 186.12333333333333,
+            "median": 164.94299999999998,
+            "min": 155.954,
+            "max": 301.61
+          },
+          "owner_gap_before_next_activity_us": {
+            "n": 6,
+            "mean": 195.43616666666665,
+            "median": 174.081,
+            "min": 165.121,
+            "max": 311.875
+          }
+        }
+      },
+      "overlap_cases": 0,
+      "branch_done_before_next_owner_submission": 18
+    }
+  },
+  "scope": "Resource sums and Host/API/GPU intervals overlap. T-only offsets cannot be added to O/M or assigned as savings."
+}

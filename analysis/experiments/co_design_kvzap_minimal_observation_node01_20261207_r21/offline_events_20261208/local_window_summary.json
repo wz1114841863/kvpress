@@ -1,0 +1,182 @@
+{
+  "variants": {
+    "fixed": {
+      "gpu": {
+        "n": 18,
+        "mean": 738.0316666666666,
+        "median": 735.174,
+        "min": 721.862,
+        "max": 767.078
+      },
+      "host": {
+        "n": 18,
+        "mean": 614.3132777777778,
+        "median": 612.2445,
+        "min": 596.979,
+        "max": 648.8
+      },
+      "first_branch_after_ffn": 0,
+      "mature_after_ffn": 0
+    },
+    "fixed_graph": {
+      "gpu": {
+        "n": 18,
+        "mean": 694.3144444444445,
+        "median": 652.262,
+        "min": 626.854,
+        "max": 1389.325
+      },
+      "host": {
+        "n": 18,
+        "mean": 582.9384444444445,
+        "median": 535.659,
+        "min": 517.86,
+        "max": 1319.259
+      },
+      "first_branch_after_ffn": 0,
+      "mature_after_ffn": 0
+    },
+    "post_aux_after_ffn": {
+      "gpu": {
+        "n": 18,
+        "mean": 706.5473333333333,
+        "median": 702.1030000000001,
+        "min": 694.375,
+        "max": 737.511
+      },
+      "host": {
+        "n": 18,
+        "mean": 747.3307777777778,
+        "median": 742.6800000000001,
+        "min": 736.12,
+        "max": 779.86
+      },
+      "first_branch_after_ffn": 10,
+      "mature_after_ffn": 18
+    },
+    "post_aux_after_ffn_graph": {
+      "gpu": {
+        "n": 18,
+        "mean": 596.5641111111111,
+        "median": 584.6295,
+        "min": 569.989,
+        "max": 731.304
+      },
+      "host": {
+        "n": 18,
+        "mean": 645.3740555555555,
+        "median": 628.08,
+        "min": 607.549,
+        "max": 800.759
+      },
+      "first_branch_after_ffn": 2,
+      "mature_after_ffn": 14
+    },
+    "post_aux_deferred": {
+      "gpu": {
+        "n": 18,
+        "mean": 811.6613888888888,
+        "median": 812.6,
+        "min": 783.4,
+        "max": 852.361
+      },
+      "host": {
+        "n": 18,
+        "mean": 692.049,
+        "median": 689.9490000000001,
+        "min": 666.43,
+        "max": 721.96
+      },
+      "first_branch_after_ffn": 0,
+      "mature_after_ffn": 0
+    },
+    "post_aux_graph": {
+      "gpu": {
+        "n": 18,
+        "mean": 714.7696111111111,
+        "median": 705.6389999999999,
+        "min": 671.175,
+        "max": 889.001
+      },
+      "host": {
+        "n": 18,
+        "mean": 588.0556111111111,
+        "median": 571.8245,
+        "min": 549.229,
+        "max": 760.53
+      },
+      "first_branch_after_ffn": 0,
+      "mature_after_ffn": 0
+    }
+  },
+  "comparisons": {
+    "fixed_graph minus fixed": {
+      "gpu": {
+        "n": 18,
+        "mean": -43.717222222222205,
+        "median": -88.5435,
+        "min": -109.53700000000003,
+        "max": 661.575
+      },
+      "host": {
+        "n": 18,
+        "mean": -31.37483333333334,
+        "median": -77.05450000000002,
+        "min": -104.61900000000003,
+        "max": 722.28
+      },
+      "smaller_gpu_span_cases": 17
+    },
+    "post_aux_after_ffn minus post_aux_deferred": {
+      "gpu": {
+        "n": 18,
+        "mean": -105.11405555555555,
+        "median": -100.32049999999998,
+        "min": -154.562,
+        "max": -82.04899999999998
+      },
+      "host": {
+        "n": 18,
+        "mean": 55.28177777777779,
+        "median": 58.12450000000001,
+        "min": 14.959999999999923,
+        "max": 101.81000000000006
+      },
+      "smaller_gpu_span_cases": 18
+    },
+    "post_aux_after_ffn_graph minus post_aux_graph": {
+      "gpu": {
+        "n": 18,
+        "mean": -118.2055,
+        "median": -112.7695,
+        "min": -313.31499999999994,
+        "max": 0.28899999999998727
+      },
+      "host": {
+        "n": 18,
+        "mean": 57.31844444444445,
+        "median": 54.90500000000003,
+        "min": -150.06099999999992,
+        "max": 239.87
+      },
+      "smaller_gpu_span_cases": 17
+    },
+    "post_aux_graph minus post_aux_deferred": {
+      "gpu": {
+        "n": 18,
+        "mean": -96.89177777777778,
+        "median": -116.14500000000004,
+        "min": -155.235,
+        "max": 91.61799999999994
+      },
+      "host": {
+        "n": 18,
+        "mean": -103.99338888888889,
+        "median": -111.83500000000004,
+        "min": -168.981,
+        "max": 72.62099999999998
+      },
+      "smaller_gpu_span_cases": 17
+    }
+  }
+}

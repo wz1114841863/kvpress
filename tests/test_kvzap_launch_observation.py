@@ -217,7 +217,7 @@ def test_launch_capture_rejects_incompatible_observation_modes(defect, fake_cuda
     assert fake_cuda[0] == []
 
 
-@pytest.mark.parametrize('mode', ['nvtx', 'ready_query', 'event_order'])
+@pytest.mark.parametrize('mode', ['nvtx', 'ready_query', 'event_order', 'host_m0', 'host_m1'])
 @pytest.mark.parametrize('entrypoint', ['run_sequence', 'run_request_trace_comparison'])
 def test_paired_entrypoints_reject_launch_markers_before_io_or_child_start(
         tmp_path, monkeypatch, fake_cuda, entrypoint, mode):

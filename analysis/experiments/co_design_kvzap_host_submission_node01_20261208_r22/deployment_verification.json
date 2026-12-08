@@ -1,0 +1,10 @@
+{
+  "status": "DEPLOYED_SOURCE_BYTES_VERIFIED_NOT_LAUNCHED",
+  "files": 238,
+  "source_bytes": 3666136,
+  "archive_bytes": 845083,
+  "root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22",
+  "time": "2026-12-08T12:44:48.569438+08:00",
+  "source": "77dbee29f6b5b495a6399a2107aeed96daf6ec26",
+  "working_tree_snapshot": true
+}

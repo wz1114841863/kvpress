@@ -1,0 +1,100 @@
+[
+  {
+    "label": "full_anchor_0",
+    "variant": "full",
+    "modes": [
+      "none"
+    ],
+    "group": null
+  },
+  {
+    "label": "fixed_anchor_0",
+    "variant": "fixed",
+    "modes": [
+      "none"
+    ],
+    "group": null
+  },
+  {
+    "label": "g0_fixed_graph_host",
+    "variant": "fixed_graph",
+    "modes": [
+      "none",
+      "host_m0",
+      "host_m1",
+      "none"
+    ],
+    "group": 0
+  },
+  {
+    "label": "g0_post_aux_graph_host",
+    "variant": "post_aux_graph",
+    "modes": [
+      "none",
+      "host_m0",
+      "host_m1",
+      "none"
+    ],
+    "group": 0
+  },
+  {
+    "label": "g0_post_aux_after_ffn_graph_host",
+    "variant": "post_aux_after_ffn_graph",
+    "modes": [
+      "none",
+      "host_m0",
+      "host_m1",
+      "none"
+    ],
+    "group": 0
+  },
+  {
+    "label": "g1_post_aux_after_ffn_graph_host",
+    "variant": "post_aux_after_ffn_graph",
+    "modes": [
+      "none",
+      "host_m1",
+      "host_m0",
+      "none"
+    ],
+    "group": 1
+  },
+  {
+    "label": "g1_post_aux_graph_host",
+    "variant": "post_aux_graph",
+    "modes": [
+      "none",
+      "host_m1",
+      "host_m0",
+      "none"
+    ],
+    "group": 1
+  },
+  {
+    "label": "g1_fixed_graph_host",
+    "variant": "fixed_graph",
+    "modes": [
+      "none",
+      "host_m1",
+      "host_m0",
+      "none"
+    ],
+    "group": 1
+  },
+  {
+    "label": "fixed_anchor_1",
+    "variant": "fixed",
+    "modes": [
+      "none"
+    ],
+    "group": null
+  },
+  {
+    "label": "full_anchor_1",
+    "variant": "full",
+    "modes": [
+      "none"
+    ],
+    "group": null
+  }
+]

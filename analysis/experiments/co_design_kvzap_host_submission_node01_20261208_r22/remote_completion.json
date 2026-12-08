@@ -1,0 +1,1063 @@
+{
+  "files": [
+    {
+      "path": "code.tar.gz",
+      "bytes": 845083
+    },
+    {
+      "path": "controls/smoke_fixed_after_fixed_graph/summary.json",
+      "bytes": 1201179
+    },
+    {
+      "path": "controls/smoke_fixed_after_fixed_graph/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "controls/smoke_fixed_after_post_aux_after_ffn_graph/summary.json",
+      "bytes": 1201181
+    },
+    {
+      "path": "controls/smoke_fixed_after_post_aux_after_ffn_graph/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "controls/smoke_fixed_after_post_aux_graph/summary.json",
+      "bytes": 1201183
+    },
+    {
+      "path": "controls/smoke_fixed_after_post_aux_graph/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "deployment_snapshot.json",
+      "bytes": 11777
+    },
+    {
+      "path": "deployment_verification.json",
+      "bytes": 381
+    },
+    {
+      "path": "fixed_after_fixed_graph/summary.json",
+      "bytes": 4444387
+    },
+    {
+      "path": "fixed_after_fixed_graph/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_after_post_aux_after_ffn_graph/summary.json",
+      "bytes": 4444398
+    },
+    {
+      "path": "fixed_after_post_aux_after_ffn_graph/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_after_post_aux_graph/summary.json",
+      "bytes": 4444388
+    },
+    {
+      "path": "fixed_after_post_aux_graph/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_anchor_0/00_warmup_fixed_none/summary.json",
+      "bytes": 73636
+    },
+    {
+      "path": "fixed_anchor_0/00_warmup_fixed_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_anchor_0/01_measured_fixed_none/summary.json",
+      "bytes": 73608
+    },
+    {
+      "path": "fixed_anchor_0/01_measured_fixed_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_anchor_0/sequence_summary.json",
+      "bytes": 1242
+    },
+    {
+      "path": "fixed_anchor_1/00_warmup_fixed_none/summary.json",
+      "bytes": 73649
+    },
+    {
+      "path": "fixed_anchor_1/00_warmup_fixed_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_anchor_1/01_measured_fixed_none/summary.json",
+      "bytes": 73612
+    },
+    {
+      "path": "fixed_anchor_1/01_measured_fixed_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_anchor_1/sequence_summary.json",
+      "bytes": 1225
+    },
+    {
+      "path": "fixed_check/summary.json",
+      "bytes": 73095
+    },
+    {
+      "path": "fixed_check/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_first_jit/summary.json",
+      "bytes": 70102
+    },
+    {
+      "path": "fixed_graph_check/summary.json",
+      "bytes": 74778
+    },
+    {
+      "path": "fixed_graph_check/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_graph_first_jit/summary.json",
+      "bytes": 71379
+    },
+    {
+      "path": "fixed_graph_validate/summary.json",
+      "bytes": 4446073
+    },
+    {
+      "path": "fixed_graph_validate/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "fixed_validate/summary.json",
+      "bytes": 4444387
+    },
+    {
+      "path": "fixed_validate/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "full_anchor_0/00_warmup_full_none/summary.json",
+      "bytes": 68805
+    },
+    {
+      "path": "full_anchor_0/00_warmup_full_none/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "full_anchor_0/01_measured_full_none/summary.json",
+      "bytes": 68783
+    },
+    {
+      "path": "full_anchor_0/01_measured_full_none/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "full_anchor_0/sequence_summary.json",
+      "bytes": 1242
+    },
+    {
+      "path": "full_anchor_1/00_warmup_full_none/summary.json",
+      "bytes": 68807
+    },
+    {
+      "path": "full_anchor_1/00_warmup_full_none/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "full_anchor_1/01_measured_full_none/summary.json",
+      "bytes": 68779
+    },
+    {
+      "path": "full_anchor_1/01_measured_full_none/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "full_anchor_1/sequence_summary.json",
+      "bytes": 1222
+    },
+    {
+      "path": "full_check/summary.json",
+      "bytes": 68267
+    },
+    {
+      "path": "full_check/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "full_first_jit/summary.json",
+      "bytes": 65316
+    },
+    {
+      "path": "full_validate/summary.json",
+      "bytes": 1838388
+    },
+    {
+      "path": "full_validate/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "g0_fixed_graph_host/00_warmup_fixed_graph_none/summary.json",
+      "bytes": 74921
+    },
+    {
+      "path": "g0_fixed_graph_host/00_warmup_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_fixed_graph_host/01_measured_fixed_graph_none/summary.json",
+      "bytes": 74903
+    },
+    {
+      "path": "g0_fixed_graph_host/01_measured_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_fixed_graph_host/02_measured_fixed_graph_host_m0/host_analysis.json",
+      "bytes": 6361
+    },
+    {
+      "path": "g0_fixed_graph_host/02_measured_fixed_graph_host_m0/launch_observation.json",
+      "bytes": 23630
+    },
+    {
+      "path": "g0_fixed_graph_host/02_measured_fixed_graph_host_m0/summary.json",
+      "bytes": 75349
+    },
+    {
+      "path": "g0_fixed_graph_host/02_measured_fixed_graph_host_m0/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_fixed_graph_host/03_measured_fixed_graph_host_m1/host_analysis.json",
+      "bytes": 9825
+    },
+    {
+      "path": "g0_fixed_graph_host/03_measured_fixed_graph_host_m1/launch_observation.json",
+      "bytes": 43770
+    },
+    {
+      "path": "g0_fixed_graph_host/03_measured_fixed_graph_host_m1/summary.json",
+      "bytes": 75354
+    },
+    {
+      "path": "g0_fixed_graph_host/03_measured_fixed_graph_host_m1/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_fixed_graph_host/04_measured_fixed_graph_none/summary.json",
+      "bytes": 74897
+    },
+    {
+      "path": "g0_fixed_graph_host/04_measured_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_fixed_graph_host/sequence_summary.json",
+      "bytes": 2780
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/00_warmup_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77484
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/00_warmup_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/01_measured_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77457
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/01_measured_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m0/host_analysis.json",
+      "bytes": 6750
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m0/launch_observation.json",
+      "bytes": 32000
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m0/summary.json",
+      "bytes": 77906
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m0/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m1/host_analysis.json",
+      "bytes": 14837
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m1/launch_observation.json",
+      "bytes": 117583
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m1/summary.json",
+      "bytes": 77912
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m1/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/04_measured_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77451
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/04_measured_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_after_ffn_graph_host/sequence_summary.json",
+      "bytes": 3010
+    },
+    {
+      "path": "g0_post_aux_graph_host/00_warmup_post_aux_graph_none/summary.json",
+      "bytes": 77445
+    },
+    {
+      "path": "g0_post_aux_graph_host/00_warmup_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_graph_host/01_measured_post_aux_graph_none/summary.json",
+      "bytes": 77402
+    },
+    {
+      "path": "g0_post_aux_graph_host/01_measured_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_graph_host/02_measured_post_aux_graph_host_m0/host_analysis.json",
+      "bytes": 6386
+    },
+    {
+      "path": "g0_post_aux_graph_host/02_measured_post_aux_graph_host_m0/launch_observation.json",
+      "bytes": 27830
+    },
+    {
+      "path": "g0_post_aux_graph_host/02_measured_post_aux_graph_host_m0/summary.json",
+      "bytes": 77856
+    },
+    {
+      "path": "g0_post_aux_graph_host/02_measured_post_aux_graph_host_m0/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_graph_host/03_measured_post_aux_graph_host_m1/host_analysis.json",
+      "bytes": 12828
+    },
+    {
+      "path": "g0_post_aux_graph_host/03_measured_post_aux_graph_host_m1/launch_observation.json",
+      "bytes": 109331
+    },
+    {
+      "path": "g0_post_aux_graph_host/03_measured_post_aux_graph_host_m1/summary.json",
+      "bytes": 77847
+    },
+    {
+      "path": "g0_post_aux_graph_host/03_measured_post_aux_graph_host_m1/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_graph_host/04_measured_post_aux_graph_none/summary.json",
+      "bytes": 77407
+    },
+    {
+      "path": "g0_post_aux_graph_host/04_measured_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g0_post_aux_graph_host/sequence_summary.json",
+      "bytes": 2859
+    },
+    {
+      "path": "g1_fixed_graph_host/00_warmup_fixed_graph_none/summary.json",
+      "bytes": 74930
+    },
+    {
+      "path": "g1_fixed_graph_host/00_warmup_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_fixed_graph_host/01_measured_fixed_graph_none/summary.json",
+      "bytes": 74897
+    },
+    {
+      "path": "g1_fixed_graph_host/01_measured_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_fixed_graph_host/02_measured_fixed_graph_host_m1/host_analysis.json",
+      "bytes": 9798
+    },
+    {
+      "path": "g1_fixed_graph_host/02_measured_fixed_graph_host_m1/launch_observation.json",
+      "bytes": 43770
+    },
+    {
+      "path": "g1_fixed_graph_host/02_measured_fixed_graph_host_m1/summary.json",
+      "bytes": 75355
+    },
+    {
+      "path": "g1_fixed_graph_host/02_measured_fixed_graph_host_m1/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_fixed_graph_host/03_measured_fixed_graph_host_m0/host_analysis.json",
+      "bytes": 6373
+    },
+    {
+      "path": "g1_fixed_graph_host/03_measured_fixed_graph_host_m0/launch_observation.json",
+      "bytes": 23630
+    },
+    {
+      "path": "g1_fixed_graph_host/03_measured_fixed_graph_host_m0/summary.json",
+      "bytes": 75348
+    },
+    {
+      "path": "g1_fixed_graph_host/03_measured_fixed_graph_host_m0/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_fixed_graph_host/04_measured_fixed_graph_none/summary.json",
+      "bytes": 74897
+    },
+    {
+      "path": "g1_fixed_graph_host/04_measured_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_fixed_graph_host/sequence_summary.json",
+      "bytes": 2769
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/00_warmup_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77481
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/00_warmup_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/01_measured_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77467
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/01_measured_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m1/host_analysis.json",
+      "bytes": 14844
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m1/launch_observation.json",
+      "bytes": 117583
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m1/summary.json",
+      "bytes": 77910
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/02_measured_post_aux_after_ffn_graph_host_m1/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m0/host_analysis.json",
+      "bytes": 6744
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m0/launch_observation.json",
+      "bytes": 32000
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m0/summary.json",
+      "bytes": 77909
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/03_measured_post_aux_after_ffn_graph_host_m0/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/04_measured_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77455
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/04_measured_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_after_ffn_graph_host/sequence_summary.json",
+      "bytes": 2983
+    },
+    {
+      "path": "g1_post_aux_graph_host/00_warmup_post_aux_graph_none/summary.json",
+      "bytes": 77433
+    },
+    {
+      "path": "g1_post_aux_graph_host/00_warmup_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_graph_host/01_measured_post_aux_graph_none/summary.json",
+      "bytes": 77407
+    },
+    {
+      "path": "g1_post_aux_graph_host/01_measured_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_graph_host/02_measured_post_aux_graph_host_m1/host_analysis.json",
+      "bytes": 12837
+    },
+    {
+      "path": "g1_post_aux_graph_host/02_measured_post_aux_graph_host_m1/launch_observation.json",
+      "bytes": 109331
+    },
+    {
+      "path": "g1_post_aux_graph_host/02_measured_post_aux_graph_host_m1/summary.json",
+      "bytes": 77859
+    },
+    {
+      "path": "g1_post_aux_graph_host/02_measured_post_aux_graph_host_m1/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_graph_host/03_measured_post_aux_graph_host_m0/host_analysis.json",
+      "bytes": 6404
+    },
+    {
+      "path": "g1_post_aux_graph_host/03_measured_post_aux_graph_host_m0/launch_observation.json",
+      "bytes": 27830
+    },
+    {
+      "path": "g1_post_aux_graph_host/03_measured_post_aux_graph_host_m0/summary.json",
+      "bytes": 77862
+    },
+    {
+      "path": "g1_post_aux_graph_host/03_measured_post_aux_graph_host_m0/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_graph_host/04_measured_post_aux_graph_none/summary.json",
+      "bytes": 77416
+    },
+    {
+      "path": "g1_post_aux_graph_host/04_measured_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "g1_post_aux_graph_host/sequence_summary.json",
+      "bytes": 2825
+    },
+    {
+      "path": "host_study_analysis.json",
+      "bytes": 231105
+    },
+    {
+      "path": "host_study_plan.json",
+      "bytes": 1569
+    },
+    {
+      "path": "launch_receipt.json",
+      "bytes": 750
+    },
+    {
+      "path": "post_aux_after_ffn_graph_check/summary.json",
+      "bytes": 77343
+    },
+    {
+      "path": "post_aux_after_ffn_graph_check/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "post_aux_after_ffn_graph_first_jit/summary.json",
+      "bytes": 73865
+    },
+    {
+      "path": "post_aux_after_ffn_graph_validate/summary.json",
+      "bytes": 4448621
+    },
+    {
+      "path": "post_aux_after_ffn_graph_validate/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "post_aux_graph_check/summary.json",
+      "bytes": 77285
+    },
+    {
+      "path": "post_aux_graph_check/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "post_aux_graph_first_jit/summary.json",
+      "bytes": 73830
+    },
+    {
+      "path": "post_aux_graph_validate/summary.json",
+      "bytes": 4448571
+    },
+    {
+      "path": "post_aux_graph_validate/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/00_check_full_none/summary.json",
+      "bytes": 68801
+    },
+    {
+      "path": "reset_check/00_check_full_none/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "reset_check/01_check_fixed_none/summary.json",
+      "bytes": 73619
+    },
+    {
+      "path": "reset_check/01_check_fixed_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/02_check_fixed_graph_none/summary.json",
+      "bytes": 74906
+    },
+    {
+      "path": "reset_check/02_check_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/03_check_post_aux_graph_none/summary.json",
+      "bytes": 77402
+    },
+    {
+      "path": "reset_check/03_check_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/04_check_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77451
+    },
+    {
+      "path": "reset_check/04_check_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/05_check_post_aux_after_ffn_graph_none/summary.json",
+      "bytes": 77451
+    },
+    {
+      "path": "reset_check/05_check_post_aux_after_ffn_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/06_check_post_aux_graph_none/summary.json",
+      "bytes": 77407
+    },
+    {
+      "path": "reset_check/06_check_post_aux_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/07_check_fixed_graph_none/summary.json",
+      "bytes": 74896
+    },
+    {
+      "path": "reset_check/07_check_fixed_graph_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/08_check_fixed_none/summary.json",
+      "bytes": 73609
+    },
+    {
+      "path": "reset_check/08_check_fixed_none/terminal.pt",
+      "bytes": 12920457
+    },
+    {
+      "path": "reset_check/09_check_full_none/summary.json",
+      "bytes": 68778
+    },
+    {
+      "path": "reset_check/09_check_full_none/terminal.pt",
+      "bytes": 53822101
+    },
+    {
+      "path": "reset_check/sequence_summary.json",
+      "bytes": 5122
+    },
+    {
+      "path": "resource_monitor.py",
+      "bytes": 16629
+    },
+    {
+      "path": "resource_precheck.json",
+      "bytes": 611
+    },
+    {
+      "path": "review.py",
+      "bytes": 13632
+    },
+    {
+      "path": "run/child_exits.jsonl",
+      "bytes": 6190
+    },
+    {
+      "path": "run/current_stage",
+      "bytes": 18
+    },
+    {
+      "path": "run/disk_before.txt",
+      "bytes": 136
+    },
+    {
+      "path": "run/exit_code",
+      "bytes": 2
+    },
+    {
+      "path": "run/finished_at",
+      "bytes": 26
+    },
+    {
+      "path": "run/fixed_after_fixed_graph.log",
+      "bytes": 247
+    },
+    {
+      "path": "run/fixed_after_post_aux_after_ffn_graph.log",
+      "bytes": 260
+    },
+    {
+      "path": "run/fixed_after_post_aux_graph.log",
+      "bytes": 250
+    },
+    {
+      "path": "run/fixed_anchor_0.log",
+      "bytes": 1297
+    },
+    {
+      "path": "run/fixed_anchor_1.log",
+      "bytes": 1280
+    },
+    {
+      "path": "run/fixed_check.log",
+      "bytes": 232
+    },
+    {
+      "path": "run/fixed_first_jit.log",
+      "bytes": 240
+    },
+    {
+      "path": "run/fixed_graph_check.log",
+      "bytes": 238
+    },
+    {
+      "path": "run/fixed_graph_first_jit.log",
+      "bytes": 246
+    },
+    {
+      "path": "run/fixed_graph_validate.log",
+      "bytes": 244
+    },
+    {
+      "path": "run/fixed_validate.log",
+      "bytes": 238
+    },
+    {
+      "path": "run/full_anchor_0.log",
+      "bytes": 1289
+    },
+    {
+      "path": "run/full_anchor_1.log",
+      "bytes": 1269
+    },
+    {
+      "path": "run/full_check.log",
+      "bytes": 229
+    },
+    {
+      "path": "run/full_first_jit.log",
+      "bytes": 237
+    },
+    {
+      "path": "run/full_validate.log",
+      "bytes": 235
+    },
+    {
+      "path": "run/g0_fixed_graph_host.log",
+      "bytes": 3307
+    },
+    {
+      "path": "run/g0_post_aux_after_ffn_graph_host.log",
+      "bytes": 3667
+    },
+    {
+      "path": "run/g0_post_aux_graph_host.log",
+      "bytes": 3416
+    },
+    {
+      "path": "run/g1_fixed_graph_host.log",
+      "bytes": 3296
+    },
+    {
+      "path": "run/g1_post_aux_after_ffn_graph_host.log",
+      "bytes": 3640
+    },
+    {
+      "path": "run/g1_post_aux_graph_host.log",
+      "bytes": 3382
+    },
+    {
+      "path": "run/host_memory_before.txt",
+      "bytes": 207
+    },
+    {
+      "path": "run/host_study_review.log",
+      "bytes": 119
+    },
+    {
+      "path": "run/idle_preflight.log",
+      "bytes": 2576
+    },
+    {
+      "path": "run/launch.log",
+      "bytes": 95000
+    },
+    {
+      "path": "run/monitor_unit.log",
+      "bytes": 2416
+    },
+    {
+      "path": "run/post_aux_after_ffn_graph_check.log",
+      "bytes": 251
+    },
+    {
+      "path": "run/post_aux_after_ffn_graph_first_jit.log",
+      "bytes": 259
+    },
+    {
+      "path": "run/post_aux_after_ffn_graph_validate.log",
+      "bytes": 257
+    },
+    {
+      "path": "run/post_aux_graph_check.log",
+      "bytes": 241
+    },
+    {
+      "path": "run/post_aux_graph_first_jit.log",
+      "bytes": 249
+    },
+    {
+      "path": "run/post_aux_graph_validate.log",
+      "bytes": 247
+    },
+    {
+      "path": "run/preflight.json",
+      "bytes": 1144
+    },
+    {
+      "path": "run/preflight.log",
+      "bytes": 1144
+    },
+    {
+      "path": "run/reset_check.log",
+      "bytes": 6278
+    },
+    {
+      "path": "run/resource_gaps.jsonl",
+      "bytes": 0
+    },
+    {
+      "path": "run/resource_gate.json",
+      "bytes": 1334
+    },
+    {
+      "path": "run/resource_gate_history.jsonl",
+      "bytes": 85003
+    },
+    {
+      "path": "run/resource_gate_observation.json",
+      "bytes": 1079
+    },
+    {
+      "path": "run/resource_monitor.log",
+      "bytes": 0
+    },
+    {
+      "path": "run/resource_monitor_ready.json",
+      "bytes": 683
+    },
+    {
+      "path": "run/resource_monitor_status.json",
+      "bytes": 5101
+    },
+    {
+      "path": "run/resource_query_attempts.jsonl",
+      "bytes": 572623
+    },
+    {
+      "path": "run/resource_samples.jsonl",
+      "bytes": 3395270
+    },
+    {
+      "path": "run/resource_stage_gates.jsonl",
+      "bytes": 46939
+    },
+    {
+      "path": "run/server_gpu_before.txt",
+      "bytes": 10022
+    },
+    {
+      "path": "run/smoke_fixed_after_fixed_graph.log",
+      "bytes": 262
+    },
+    {
+      "path": "run/smoke_fixed_after_post_aux_after_ffn_graph.log",
+      "bytes": 275
+    },
+    {
+      "path": "run/smoke_fixed_after_post_aux_graph.log",
+      "bytes": 265
+    },
+    {
+      "path": "run/smoke_fixed_graph_check.log",
+      "bytes": 244
+    },
+    {
+      "path": "run/smoke_fixed_graph_validate.log",
+      "bytes": 250
+    },
+    {
+      "path": "run/smoke_fixed_validate.log",
+      "bytes": 244
+    },
+    {
+      "path": "run/smoke_post_aux_after_ffn_graph_check.log",
+      "bytes": 257
+    },
+    {
+      "path": "run/smoke_post_aux_after_ffn_graph_validate.log",
+      "bytes": 263
+    },
+    {
+      "path": "run/smoke_post_aux_graph_check.log",
+      "bytes": 247
+    },
+    {
+      "path": "run/smoke_post_aux_graph_validate.log",
+      "bytes": 253
+    },
+    {
+      "path": "run/stage_roots.jsonl",
+      "bytes": 4990
+    },
+    {
+      "path": "run/stages.tsv",
+      "bytes": 4897
+    },
+    {
+      "path": "run/started_at",
+      "bytes": 26
+    },
+    {
+      "path": "run/unit_checks.log",
+      "bytes": 1157
+    },
+    {
+      "path": "run/unit_checks.xml",
+      "bytes": 41616
+    },
+    {
+      "path": "run/unit_gate.log",
+      "bytes": 26
+    },
+    {
+      "path": "run/validation_gate.json",
+      "bytes": 1488
+    },
+    {
+      "path": "run/validation_gate.log",
+      "bytes": 62
+    },
+    {
+      "path": "run_observation.sh",
+      "bytes": 15597
+    },
+    {
+      "path": "smoke/fixed_graph_check/summary.json",
+      "bytes": 28278
+    },
+    {
+      "path": "smoke/fixed_graph_check/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "smoke/fixed_graph_validate/summary.json",
+      "bytes": 1202847
+    },
+    {
+      "path": "smoke/fixed_graph_validate/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "smoke/fixed_validate/summary.json",
+      "bytes": 1201193
+    },
+    {
+      "path": "smoke/fixed_validate/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "smoke/post_aux_after_ffn_graph_check/summary.json",
+      "bytes": 30847
+    },
+    {
+      "path": "smoke/post_aux_after_ffn_graph_check/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "smoke/post_aux_after_ffn_graph_validate/summary.json",
+      "bytes": 1205428
+    },
+    {
+      "path": "smoke/post_aux_after_ffn_graph_validate/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "smoke/post_aux_graph_check/summary.json",
+      "bytes": 30788
+    },
+    {
+      "path": "smoke/post_aux_graph_check/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "smoke/post_aux_graph_validate/summary.json",
+      "bytes": 1205363
+    },
+    {
+      "path": "smoke/post_aux_graph_validate/terminal.pt",
+      "bytes": 2326665
+    },
+    {
+      "path": "startup_observation.json",
+      "bytes": 2665
+    },
+    {
+      "path": "test_resource_monitor.py",
+      "bytes": 17433
+    }
+  ],
+  "total_bytes": 1190764816,
+  "root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261208_host_submission_node01_r22",
+  "tmux": "%179 dead=1 status=0"
+}

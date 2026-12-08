@@ -2,7 +2,11 @@
 
 本项目基于 NVIDIA 的 KVPress 框架，研究论文 **KVzap: Fast, Adaptive, and Faithful KV Cache Pruning** 的稀疏行为，以及如何将保留的 KV 组织成适合后续读取的存储与执行方式。当前重点是弄清算法、软件管理和硬件各自需要承担什么，并评估 packing、调度与资源管理的成本。
 
-**当前停止点（2026-12-07）：** r19普通性能与r21机制观测已复核，当前只整理、保存并同步研究记录，等待用户与GPT讨论后决定下一步。Graph相对原deferred有改善证据；FFN先入队实现了部分实际交叠，但尚无可靠净收益。保留fixed基线、全部失败及Unknown，不自动继续优化或启动实验。详见[讨论交接§16.32](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1632-当前尝试的作用与讨论交接2026-12-07)。
+**当前结果（2026-12-08，r22完整复核）：** GPU3的第一阶段O/M0/M1于13:13:02正常完成；45阶段、76摘要、71终态/1088 Tensor与冻结参考exact，267单元无skip，10次reset及原资源门槛通过。监视829样本/1658查询正常STOPPED，约1.19GB制品已取回。共同Host终点已统一；组合第二次检查在M1中约17.255µs，但局部插桩扰动明显，普通O两组排名反转，不能归因完整请求差额或宣称净收益。无新实验，等待下一步讨论。详见[结果§16.36](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1636-r22完整复核额外检查可定位普通请求因果贡献尚未闭合2026-12-08)。
+
+**前轮实现记录（2026-12-08，当时未启动）：** 已实现三条Graph路径的O/M0/M1观测，统一到后继norm终点，保留原验证、资源监视与完整计费；共28测量请求的调度仅已准备。CPU回归236通过、31项CUDA检查跳过，监视器故障注入24通过；真实模型、扰动和因果归因仍Unknown。未部署或运行远端任务，也未实现新优化候选。详见[实现与复审§16.34](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1634-第一阶段host-om0m1实现与本地复审2026-12-08)。
+
+**前次离线进展（2026-12-08）：** r21的108中心点已导出事件表、依赖DAG和分开的资源/请求账本。T中FFN先入队及组合通常提前完成局部GPU工作，M中原定义的Host区间通常增长，但其跨路径终点不等价，不能直接解释为新增Host工作或普通请求差额。72/72辅助消费者的ready Event可由同stream后续活动给出完成上界，均在消费者到达前就绪。普通O关键路径、精确交接成本及资源竞争仍Unknown。保留原件和fixed基线，未补测；下一步由用户决定。详见[离线结果§16.33](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1633-r21事件级离线补齐局部完成提前host推进及消费者边界2026-12-08)。
 
 **当前结果（2026-12-07，r21最小O/M/T完整复核）：** GPU3于15:43:03正常结束103阶段、120请求；113份实际终态共1760个Tensor与冻结参考逐值一致，原数值/无oracle/14次重置检查通过。监视器正常STOPPED，1546样本/3092查询，无gap/query failure/foreign，207次gate通过；467份制品约1.77GB已取回。12份Trace/108个中心点从SQLite复算一致：deferred与辅助Graph无主stream Kernel交叠，FFN先入队与组合分别有8/18、16/18点与FFN交叠；四路辅助72/72点的评分/成熟均早于下一同层消费者到达下界约47—54ms结束。Graph显著缩短M中的Predictor提交窗口，同stream Graph也呈O改善方向，支持提交组织收益；组合实际交叠仍未带来O净收益。每路仅2次O，Full为首尾锚点；T完整请求扰动+72.5%—82.2%，不能替代r19普通配对结果。精确消费者stall、资源竞争和完整因果成本仍Unknown，本轮未启动新实验。详见[系统报告§16.31](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1631-r21完成复核graph提交收益与真实重叠的分离)。
 

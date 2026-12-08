@@ -409,11 +409,22 @@ def _validate_sample(summary, variant, mode, reference, *, action, jit_entries, 
     # to reject all launch observation, including marker-only requests.
     observation = summary.get('launch_observation')
     if launch_observation is not None:
-        if launch_observation not in {'nvtx', 'nsys'} or mode != 'O' or observation is None:
+        if launch_observation not in {'nvtx', 'nsys', 'host_m0', 'host_m1'} or mode != 'O' or observation is None:
             raise AssertionError('invalid separate launch observation contract')
         counts = observation.get('counts', {})
         profiled = int(launch_observation == 'nsys')
-        if (observation.get('schema') != 'kvzap-launch-observation-1'
+        host = launch_observation in {'host_m0', 'host_m1'}
+        if host:
+            if (variant not in {'fixed_graph', 'post_aux_graph', 'post_aux_after_ffn_graph'}
+                    or observation.get('schema') != 'kvzap-host-observation-1'
+                    or observation.get('mode') != launch_observation or observation.get('window') != [128, 131]
+                    or observation.get('status') != 'HOST_CAPTURED_UNREVIEWED'
+                    or counts.get('decode_steps') != 4 or not counts.get('host_begin')
+                    or counts.get('host_begin') != counts.get('host_end')
+                    or any(counts.get(key) != 0 for key in ('nvtx_push', 'nvtx_pop', 'cuda_profiler_start',
+                                                          'cuda_profiler_stop', 'device_synchronize'))):
+                raise AssertionError('Host observation window or no-CUDA contract differs')
+        elif (observation.get('schema') != 'kvzap-launch-observation-1'
                 or observation.get('mode') != launch_observation or observation.get('window') != [124, 132]
                 or counts.get('decode_steps') != 9 or not counts.get('nvtx_push')
                 or counts.get('nvtx_push') != counts.get('nvtx_pop')
