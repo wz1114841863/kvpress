@@ -475,7 +475,8 @@ class LivePair:
                             not torch.equal(task["keep_cpu"], expected)):
                         raise AssertionError("GPU KEEP differs from native selection/boundary")
                 stats = self.attention.validate_attention(query, *self.raw, selected, *packed, lengths, scale,
-                                                         actual_output=outputs[path])
+                    actual_output=outputs[path], **({'on_numerical_error': self.on_numerical_error}
+                        if getattr(self, 'on_numerical_error', None) is not None else {}))
                 for slot, source in ((c.query_slot, query), (c.key_slot, key[:, :, -1:]), (c.value_slot, value[:, :, -1:])):
                     if not torch.equal(slot, source):
                         raise AssertionError("current Q/K/V staging changed data")

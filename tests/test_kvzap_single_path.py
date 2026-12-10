@@ -15,25 +15,27 @@ from tests.test_sparse_kv_live import current_reader, produce_current
 from tests.test_sparse_kv_paged_triton import pytestmark as requires_cuda
 
 
-def test_backend_owned_cache_keeps_positions_but_releases_selected_history():
+@pytest.mark.parametrize('layer_count, selected', [(3, (0, 2)), (36, tuple(range(36)))])
+def test_backend_owned_cache_keeps_positions_but_releases_selected_history(layer_count, selected):
     from transformers.cache_utils import DynamicCache
     producer = single.load_research('sparse_kv_producer')
     cache = DynamicCache()
-    for layer in range(3):
+    for layer in range(layer_count):
         cache.update(torch.randn(1, 8, 192, 128), torch.randn(1, 8, 192, 128), layer)
-    untouched = cache.layers[1]
-    old_keys = [weakref.ref(cache.layers[layer].keys) for layer in (0, 2)]
+    untouched = {layer: cache.layers[layer] for layer in range(layer_count) if layer not in selected}
+    old_keys = [weakref.ref(cache.layers[layer].keys) for layer in selected]
     adapters = {}
-    for layer in (0, 2):
+    for layer in selected:
         slots = SimpleNamespace(qkv=tuple(torch.empty(1, h, 1, 128) for h in (32, 8, 8)),
                                 current_call=0, closed=False, owner_check=lambda: None)
         pair = SimpleNamespace(producer=slots, call=0, initial_tokens=192, initial=None,
                                contexts={'full': SimpleNamespace(call=0, phase='ready')})
         adapters[layer] = SimpleNamespace(pair=pair, slots=slots, backend_takeover='full')
     receipt = producer.handoff_selected_cache(cache, adapters)
-    assert receipt['released_native_storage_bytes'] == 2*2*8*192*128*4
+    assert receipt['released_native_storage_bytes'] == len(selected)*2*8*192*128*4
     assert all(ref() is None for ref in old_keys)
-    assert cache.layers[1] is untouched and cache.get_seq_length() == 192
+    assert all(cache.layers[layer] is value for layer, value in untouched.items())
+    assert cache.get_seq_length() == 192
     # Transformers 5.0 takes cache_position; 5.2 (local check environment) takes
     # query_length. In both versions the inherited mask contract must use the
     # original-position extent rather than the one-row backing.
@@ -42,7 +44,7 @@ def test_backend_owned_cache_keeps_positions_but_releases_selected_history():
         cache.layers[0].get_mask_sizes).parameters else 1
     assert cache.layers[0].get_mask_sizes(mask_arg) == (193, 0)
     for call in range(1, 131):
-        for layer in (0, 2):
+        for layer in selected:
             pair = adapters[layer].pair
             pair.producer.current_call = call
             kv = pair.producer.qkv[1:]
@@ -53,8 +55,10 @@ def test_backend_owned_cache_keeps_positions_but_releases_selected_history():
             assert cache.get_seq_length(layer) == 192 + call
             assert cache.layers[layer].keys.shape[2] == 1
             pair.call = call
-        cache.update(torch.zeros(1, 8, 1, 128), torch.zeros(1, 8, 1, 128), 1)
-        assert cache.get_seq_length() == cache.layers[1].keys.shape[2] == 192 + call
+        for layer in untouched:
+            cache.update(torch.zeros(1, 8, 1, 128), torch.zeros(1, 8, 1, 128), layer)
+            assert cache.layers[layer].keys.shape[2] == 192 + call
+        assert cache.get_seq_length() == 192 + call
     with pytest.raises(ValueError, match='next published'):
         cache.update(*adapters[0].slots.qkv[1:], 0)
     with pytest.raises(NotImplementedError, match='single-request'):
@@ -1328,3 +1332,26 @@ def test_launch_sample_gate_requires_explicit_mode_and_end_drain_accounting():
     sample['launch_observation']['counts']['device_synchronize'] = 0
     with pytest.raises(AssertionError, match='synchronization'):
         _validate_sample(sample, 'post_aux_graph', 'O', reference, launch_observation='nsys', **kwargs)
+
+
+def test_cached_output_proof_requires_original_reference_and_binding():
+    contract = dict(path='full', layers=[0], output_views='cached_alias_v1')
+    proof = dict(schema=single.SCHEMA, contract=contract, status='PASS', action='validate', steps=1,
+        generation_checks=[True, True], selector_posts=0, frontends=[],
+        results=[dict(completed_calls=1, checks=[dict(finite=True, copied_kv_exact=True,
+            max_abs_error=0., allowed_max_abs_error=.01)], terminal={'full': dict(
+                phase='closed', call=1, post_version=3,
+                accounting=dict(registered_future_input_views=0, decision_tape_bytes=0))})],
+        adapters=[dict(qkv_exact=1, projection_exact=1, backend_calls=1, native_decode=0,
+            native_prefill=1, readers=1, cached_output_views=True, output_view_bindings=1,
+            view_binding_host_us=3.)], selection_reference={'status': 'PASS'})
+    single.check_gate(proof, contract, 1)
+    for field, value in [('cached_output_views', False), ('output_view_bindings', 0),
+                         ('view_binding_host_us', float('nan'))]:
+        changed = copy.deepcopy(proof)
+        changed['adapters'][0][field] = value
+        with pytest.raises(ValueError, match='binding or setup'):
+            single.check_gate(changed, contract, 1)
+    proof.pop('selection_reference')
+    with pytest.raises(ValueError, match='original-path reference'):
+        single.check_gate(proof, contract, 1)

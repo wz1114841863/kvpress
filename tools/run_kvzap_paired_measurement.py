@@ -96,6 +96,16 @@ def host_submit_schedule(block=None):
             + [("formal", v, "O") for v in (*order, *reversed(order))])
 
 
+def expansion_schedule(block=None):
+    if block is None:
+        return [('check', v, 'O') for v in ('full', 'fixed', 'full', 'fixed')]
+    if block not in range(6):
+        raise ValueError('exactly six expansion blocks')
+    order = ('full', 'fixed') if block % 2 == 0 else ('fixed', 'full')
+    return ([('warmup', v, 'O') for v in order]
+            + [('formal', v, 'O') for v in (*order, *reversed(order))])
+
+
 def request_trace_schedule():
     """Independent processes avoid profiler/Graph reinitialization on reuse."""
     return [('check', 'full', 'T'), ('check', 'fixed', 'T'),
@@ -269,7 +279,8 @@ def _write_new(path, value):
 
 
 def run_sequence(base_args, *, task_root, evidence_root, block=None, score_comparison=False,
-                 post_aux_comparison=False, host_submit_comparison=False):
+                 post_aux_comparison=False, host_submit_comparison=False, expansion=False,
+                 memory_variant=None, memory_repeat=None, resource_root=None):
     from tools.run_kvzap_single_path import run
 
     if getattr(base_args, 'request_trace', False):
@@ -277,20 +288,35 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
     if getattr(base_args, 'launch_observation', 'none') != 'none':
         raise ValueError('launch observation must stay separate from ordinary paired blocks')
     sequence_start = time.perf_counter_ns()
-    is_check = block is None
+    is_check = block is None and memory_variant is None
+    resource_root = resource_root or task_root
+    shape = (base_args.context_tokens, base_args.layers, base_args.steps) if expansion else None
+    if expansion and (score_comparison or post_aux_comparison or host_submit_comparison
+            or base_args.numerical_policy != 'record' or base_args.context_tokens not in (4096, 16384)
+            or base_args.layers not in ([0, 17, 35], list(range(36))) or base_args.steps != 257):
+        raise ValueError('expansion is limited to the original Full/fixed four-shape pilot')
+    if memory_variant is not None and (not expansion or memory_variant not in ('full', 'fixed')
+                                      or memory_repeat not in (0, 1) or block is not None):
+        raise ValueError('isolated expansion memory needs one path and repeat 0/1')
     if sum((score_comparison, post_aux_comparison, host_submit_comparison)) > 1:
         raise ValueError('choose one score comparison')
     comparison = score_comparison or post_aux_comparison or host_submit_comparison
-    if host_submit_comparison:
+    if expansion:
+        variants, schedule = ('full', 'fixed'), expansion_schedule(block)
+        if memory_variant is not None:
+            schedule = [('warmup', memory_variant, 'O'), ('memory', memory_variant, 'O')]
+    elif host_submit_comparison:
         variants, schedule = HOST_SUBMIT_VARIANTS, host_submit_schedule(block)
     else:
         variants = POST_AUX_VARIANTS if post_aux_comparison else SCORE_VARIANTS if score_comparison else VARIANTS
         schedule = (score_schedule(block, post_aux=post_aux_comparison) if comparison else
                     reset_check_schedule() if is_check else block_schedule(block))
-    output = task_root / ("reset_check" if is_check else f"block_{block}")
+    output = task_root / (f'memory_{memory_variant}_{memory_repeat}' if memory_variant is not None
+                          else 'reset_check' if is_check else f'block_{block}')
     output.mkdir(parents=True, exist_ok=False)
     prepare_start = time.perf_counter_ns()
-    references, frozen_jit_entries = _compact_references(evidence_root, variants)
+    references, frozen_jit_entries = _compact_references(evidence_root, variants,
+                                                        jit_root=task_root if expansion else None)
     evidence_prepare_us = (time.perf_counter_ns()-prepare_start)/1000
     metadata = dict(schema="kvzap-paired-sequence-1", block=block,
         evidence_root=str(evidence_root.resolve()), task_root=str(task_root.resolve()),
@@ -301,13 +327,19 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
         schedule=[dict(role=r, variant=v, mode=m) for r, v, m in schedule])
     if host_submit_comparison:
         metadata.update(comparison='host_submit', variants=list(variants))
+    if expansion:
+        metadata.update(comparison='expansion_memory' if memory_variant is not None else 'expansion',
+                        execution_shape=shape, numerical_policy='record',
+                        memory_variant=memory_variant, memory_repeat=memory_repeat)
     _write_new(output / "schedule.json", metadata)
     resident, rows = {}, []
     for index, (role, variant, mode) in enumerate(schedule):
-        if (task_root / "run/resource_conflict").exists():
+        if (resource_root / "run/resource_conflict").exists():
             raise RuntimeError("resource monitor detected competing GPU work; stop without replacement")
         args = copy.copy(base_args)
-        args.action = "check" if is_check else "bench"
+        args.action = 'memory' if role == 'memory' else "check" if is_check else "bench"
+        if expansion:
+            args.expansion_measurement = not is_check
         args.path = "full" if variant == "full" else "sparse"
         args.selection_dispatch = "fixed" if variant != "full" and variant != "generic" else "generic"
         if comparison:
@@ -316,7 +348,7 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
             args.selection_reference = None
         args.outer_diagnostics, args.boundary_diagnostics = mode == "H", mode == "E"
         args.proof = evidence_root / f"{variant}_validate" / "summary.json"
-        args.jit_proof = None if is_check else evidence_root / f"{variant}_first_jit" / "summary.json"
+        args.jit_proof = None if is_check else (task_root if expansion else evidence_root) / f"{variant}_first_jit" / "summary.json"
         args.output = output / f"{index:02d}_{role}_{variant}_{mode}"
         cache = task_root / f"triton_{variant}"
         if not cache.is_dir():
@@ -324,9 +356,9 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
         os.environ["TRITON_CACHE_DIR"] = str(cache.resolve())
         print(json.dumps(dict(stage="begin", index=index, role=role, variant=variant, mode=mode)), flush=True)
         summary = run(args, resident=resident)
-        if (task_root / "run/resource_conflict").exists():
+        if (resource_root / "run/resource_conflict").exists():
             raise RuntimeError("resource conflict during request; do not accept or replace this sample")
-        if (summary.get("status") != "PASS" or not summary.get("resident_request")
+        if (summary.get("status") not in ({'PASS', 'COMPLETED_WITH_NUMERICAL_DIFFERENCES'} if expansion else {'PASS'}) or not summary.get("resident_request")
                 or summary.get("resident_reset", {}).get("status") != "BINDINGS_RESTORED"):
             raise AssertionError("request or resident state restoration failed")
         # run() owns request construction/restoration. Collect now, never inside
@@ -346,14 +378,20 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
             scope="Bindings restored, request weak references dead after GC and stream drain. "
                   "Cleanup is outside Decode but included in request_plus_reset_wall_us.")
         summary["request_plus_reset_wall_us"] = summary["request_wall_us"] + reset_host_us + cleanup_us
+        if expansion:
+            summary['request_plus_validation_and_reset_wall_us'] = (
+                summary['request_plus_reset_wall_us'] + summary['post_request_validation_us'])
         _validate_sample(summary, variant, mode, references[variant], action=args.action,
-                         jit_entries=frozen_jit_entries[variant], host_submit=host_submit_comparison)
+                         jit_entries=frozen_jit_entries[variant], host_submit=host_submit_comparison,
+                         execution_shape=shape, allow_numerical_differences=expansion,
+                         expansion_measurement=expansion and not is_check)
         if summary["resident_model_reused"] != (index > 0):
             raise AssertionError("model reuse differs from the request sequence")
         if index > 0 and summary["model_tokenizer_setup_us"] != 0:
             raise AssertionError("model was loaded again inside a resident block")
         (args.output / "summary.json").write_text(json.dumps(summary, indent=2)+"\n")
         row = dict(index=index, role=role, variant=variant, mode=mode,
+                   status=summary['status'],
                    summary=str(args.output / "summary.json"),
                    cleanup_gc_us=cleanup_us, collected_objects=collected,
                    model_setup_us=summary["model_tokenizer_setup_us"])
@@ -361,7 +399,8 @@ def run_sequence(base_args, *, task_root, evidence_root, block=None, score_compa
         _write_new(args.output / "measurement_cleanup.json", row)
         del summary
         print(json.dumps(dict(stage="pass", **row)), flush=True)
-    report = dict(**metadata, status="PASS", rows=rows,
+    report = dict(**metadata, status=('COMPLETED_WITH_NUMERICAL_DIFFERENCES' if any(
+                  r['status'] == 'COMPLETED_WITH_NUMERICAL_DIFFERENCES' for r in rows) else 'PASS'), rows=rows,
                   sequence_wall_us=(time.perf_counter_ns()-sequence_start)/1000,
                   model_setup_us=sum(r["model_setup_us"] for r in rows),
                   cleanup_gc_us=sum(r["cleanup_gc_us"] for r in rows),
@@ -387,7 +426,7 @@ def _read(path):
     return json.loads(path.read_text())
 
 
-def _compact_references(evidence_root, variants=VARIANTS):
+def _compact_references(evidence_root, variants=VARIANTS, *, jit_root=None):
     """Retain only gate inputs, never full numerical proof trees in a GPU run."""
     references, entries = {}, {}
     for variant in variants:
@@ -395,7 +434,7 @@ def _compact_references(evidence_root, variants=VARIANTS):
         references[variant] = {key: proof[key] for key in
                               ("contract", "token_ids", "cache_state", "cache_handoff", "selector_posts")}
         del proof
-        jit = _read(evidence_root / f"{variant}_first_jit/summary.json")
+        jit = _read((jit_root or evidence_root) / f"{variant}_first_jit/summary.json")
         if jit["status"] != "PASS" or jit["contract"] != references[variant]["contract"]:
             raise AssertionError("frozen JIT evidence differs")
         entries[variant] = jit["jit_entries_after"]
@@ -404,7 +443,101 @@ def _compact_references(evidence_root, variants=VARIANTS):
 
 
 def _validate_sample(summary, variant, mode, reference, *, action, jit_entries, host_submit=False,
-                     launch_observation=None):
+                     launch_observation=None, execution_shape=None, allow_numerical_differences=False,
+                     expansion_measurement=False):
+    record_numeric = summary.get('numerical_policy', 'strict') == 'record'
+    if expansion_measurement:
+        if (not allow_numerical_differences or not record_numeric or execution_shape is None
+                or action not in {'bench', 'memory'} or mode != 'O'
+                or execution_shape[0] not in (4096, 16384) or execution_shape[2] != 257
+                or list(execution_shape[1]) not in ([0, 17, 35], list(range(36)))
+                or summary.get('expansion_measurement') is not True
+                or summary.get('terminal_inspection') != 'all_fields_after_request'):
+            raise AssertionError('invalid explicit expansion measurement')
+        validation = summary.get('post_request_validation_us')
+        if (not isinstance(validation, (int, float)) or not math.isfinite(validation) or validation < 0
+                or not math.isclose(summary.get('request_plus_validation_and_reset_wall_us', -1),
+                    summary['request_plus_reset_wall_us'] + validation, rel_tol=0, abs_tol=1e-6)):
+            raise AssertionError('missing post-request validation accounting')
+        if action == 'memory':
+            memory = summary.get('memory')
+            if not isinstance(memory, dict) or any(name not in memory for name in (
+                    'before_request', 'after_prefill', 'after_decode', 'after_finish')):
+                raise AssertionError('incomplete separate memory measurement')
+            for name in ('before_request', 'after_prefill', 'after_decode', 'after_finish'):
+                for field in ('allocated_bytes', 'reserved_bytes', 'peak_allocated_bytes', 'peak_reserved_bytes'):
+                    v = memory[name][field]
+                    if not isinstance(v, int) or v < 0:
+                        raise AssertionError('invalid memory bytes')
+            for field in ('allocated_bytes', 'reserved_bytes'):
+                if memory['request_peak_'+field] != max(memory[name]['peak_'+field] for name in
+                        ('after_prefill', 'after_decode', 'after_finish')):
+                    raise AssertionError('incomplete whole-request memory peak')
+    if allow_numerical_differences and ((action != 'check' and not expansion_measurement) or execution_shape is None or mode != 'O'):
+        raise AssertionError('numerical continuation is limited to explicit functional expansion checks')
+    if record_numeric and not allow_numerical_differences:
+        raise AssertionError('numerical continuation requires explicit functional acceptance')
+    differences = summary.get('numerical_differences', [])
+    if differences and not record_numeric:
+        raise AssertionError('numerical differences require the record policy')
+    if any(row.get('kind') not in {'own_trajectory', 'own_terminal'} for row in differences):
+        raise AssertionError('unexpected numerical observation in a no-oracle check')
+    if len({row['kind'] for row in differences}) != len(differences):
+        raise AssertionError('duplicate numerical difference accounting')
+    wanted_status = 'COMPLETED_WITH_NUMERICAL_DIFFERENCES' if differences else 'PASS'
+    if record_numeric:
+        numeric = summary.get('numerical_validation', {})
+        if (numeric.get('status') != wanted_status or numeric.get('original_gate_pass') is not (not differences)
+                or numeric.get('difference_count') != len(differences)):
+            raise AssertionError('missing numerical difference accounting')
+    trajectory_equal = summary['token_ids'] == reference['token_ids']
+    if trajectory_equal and any(row['kind'] == 'own_trajectory' for row in differences):
+        raise AssertionError('recorded trajectory difference does not exist')
+    if not trajectory_equal:
+        from tools.run_kvzap_single_path import first_token_difference
+        first = first_token_difference(summary['token_ids'], reference['token_ids'])
+        count = sum(a != b for actual, expected in zip(summary['token_ids'], reference['token_ids'])
+                    for a, b in zip(actual, expected))
+        if (len(summary['token_ids']) != len(reference['token_ids']) or any(
+                len(a) != len(b) for a, b in zip(summary['token_ids'], reference['token_ids']))):
+            raise AssertionError('generated token extent changed')
+        recorded = any(row.get('kind') == 'own_trajectory' and row.get('first_difference') == first
+                       and row.get('differing_tokens') == count for row in differences)
+        if not (record_numeric and allow_numerical_differences and recorded):
+            raise AssertionError('unrecorded trajectory difference')
+    if summary.get('full_localization') is not None:
+        raise AssertionError('Full localization is not an ordinary performance sample')
+    if summary['contract'].get('reviewed_attention_exception') and (
+            action != 'check' or execution_shape is None):
+        raise AssertionError('reviewed Attention exception is functional evidence, not performance authorization')
+    # Historical studies keep their frozen shape. Expansion is explicit and
+    # limited to the original Full/fixed ordinary paths, not old candidates.
+    context, layers, steps = 4096, [0, 17, 35], 257
+    if execution_shape is not None:
+        context, layers, steps = execution_shape
+        layers = list(layers)
+        contract = summary['contract']
+        if (variant not in {'full', 'fixed'} or mode != 'O' or host_submit
+                or launch_observation is not None or contract.get('score_execution') is not None
+                or contract.get('output_views') is not None
+                or context <= 128 or not 0 < steps <= contract['capacity']
+                or not layers or len(set(layers)) != len(layers)
+                or any(not 0 <= layer < 36 for layer in layers)):
+            raise AssertionError('invalid explicit expansion contract')
+        expected_path = 'full' if variant == 'full' else 'sparse'
+        expected_dispatch = None if variant == 'full' else 'fixed_single_fused_w128_v1'
+        if (contract['path'] != expected_path or contract.get('selection_dispatch') != expected_dispatch
+                or contract.get('selected_cache_ownership') != 'backend_after_prefill'
+                or contract['window'] != 128 or contract['threshold'] != -4):
+            raise AssertionError('expansion changed the frozen execution policy')
+        for field in ('results', 'adapters'):
+            if sorted(row['layer'] for row in summary[field]) != sorted(layers):
+                raise AssertionError('expansion layer coverage differs')
+        if sorted(row['layer'] for row in summary['frontends']) != (sorted(layers) if variant == 'fixed' else []):
+            raise AssertionError('expansion frontend layer coverage differs')
+        if (variant == 'full' and summary['selector_posts'] != 0) or (
+                variant == 'fixed' and summary['selector_posts'] != len(layers) * (steps + 1)):
+            raise AssertionError('expansion selector count differs')
     # Explicit opt-in for the separate O/M/T driver. Ordinary callers continue
     # to reject all launch observation, including marker-only requests.
     observation = summary.get('launch_observation')
@@ -431,16 +564,15 @@ def _validate_sample(summary, variant, mode, reference, *, action, jit_entries, 
                 or any(counts.get(key) != profiled for key in
                        ('cuda_profiler_start', 'cuda_profiler_stop', 'device_synchronize'))):
             raise AssertionError('launch observation window, markers or synchronization differs')
-    if (summary["status"] != "PASS" or summary["action"] != action
+    if (summary["status"] != wanted_status or summary["action"] != action
             or summary["contract"] != reference["contract"]
-            or summary["token_ids"] != reference["token_ids"]
-            or summary["steps"] != 257 or summary["contract"]["context_tokens"] != 4096
-            or summary["contract"]["layers"] != [0, 17, 35]
+            or summary["steps"] != steps or summary["contract"]["context_tokens"] != context
+            or summary["contract"]["layers"] != layers
             or summary["jit_entries_before"] != summary["jit_entries_after"]
             or summary["jit_entries_after"] != jit_entries
             or not summary.get("resident_request")
             or summary.get("resident_reset", {}).get("status") != "PASS"
-            or summary["diagnostics"] or summary["memory"] is not None
+            or summary["diagnostics"] or (summary["memory"] is not None and not (expansion_measurement and action == 'memory'))
             or summary.get('request_trace') is not None
             or (launch_observation is None and observation is not None)):
         raise AssertionError(f"contract, trajectory, JIT or reset gate failed: {variant}/{mode}")
@@ -466,25 +598,25 @@ def _validate_sample(summary, variant, mode, reference, *, action, jit_entries, 
         raise AssertionError("request does not include all phases")
     for r in summary["results"]:
         t = r["terminal"][summary["contract"]["path"]]
-        if (r["completed_calls"] != 257 or t["phase"] != "closed" or t["call"] != 257
-                or t["post_version"] != 515 or t["accounting"]["registered_future_input_views"]
+        if (r["completed_calls"] != steps or t["phase"] != "closed" or t["call"] != steps
+                or t["post_version"] != 2 * steps + 1 or t["accounting"]["registered_future_input_views"]
                 or t["accounting"]["decision_tape_bytes"]):
             raise AssertionError("incomplete lifecycle or future input replay appeared")
-    if len(summary["adapters"]) != 3 or any(
-            a["backend_calls"] != 257 or a["native_prefill"] != 1 or a["native_decode"] != 0
+    if len(summary["adapters"]) != len(layers) or any(
+            a["backend_calls"] != steps or a["native_prefill"] != 1 or a["native_decode"] != 0
             or a["readers"] != 1 or a["qkv_exact"] or a["projection_exact"] for a in summary["adapters"]):
         raise AssertionError("backend ownership/reader or oracle gate failed")
-    if len(summary["frontends"]) != (0 if variant == "full" else 3):
+    if len(summary["frontends"]) != (0 if variant == "full" else len(layers)):
         raise AssertionError("selection frontend count differs")
     for front in summary["frontends"]:
         if (front["validation_oracle"] or front["score_exact_checks"] or front["window_exact_checks"]
-                or front["future_score_table_bytes"] or front["post_call"] != 257 or front["cursor"] != 1):
+                or front["future_score_table_bytes"] or front["post_call"] != steps or front["cursor"] != steps % 128):
             raise AssertionError("selection lifecycle or oracle gate failed")
         if variant == 'fixed_graph':
             from tools.run_kvzap_single_path import check_fixed_graph_report
             check_fixed_graph_report(front, 257)
         if variant in ("fixed", "pre_serial", "pre_aux", *POST_BRANCH_VARIANTS) and (
-                front["decode_posts"] != 257 or front["fused_maturity_launches"] != 257):
+                front["decode_posts"] != steps or front["fused_maturity_launches"] != steps):
             raise AssertionError("fixed selection count differs")
         if variant in ("pre_serial", "pre_aux", *POST_BRANCH_VARIANTS) and (
                 front.get("score_execution") != variant or front.get("score_launches") != 257

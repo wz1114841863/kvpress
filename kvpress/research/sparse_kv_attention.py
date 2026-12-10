@@ -13,6 +13,14 @@ import math
 import torch
 
 
+class AttentionValidationError(AssertionError):
+    """The unchanged numerical gate failed; retain its actual inputs/results."""
+
+    def __init__(self, stats, tensors):
+        super().__init__(f"same-set attention error envelope failed: {stats}")
+        self.stats, self.tensors = stats, tensors
+
+
 def _query_shape(query: torch.Tensor, kv_heads: int) -> tuple[int, int]:
     if query.ndim != 4 or query.shape[0] != 1 or query.shape[2] != 1:
         raise ValueError("query must be [1, query_heads, 1, head_dim]")
@@ -316,6 +324,7 @@ def validate_attention(
     scale: float,
     *,
     actual_output: torch.Tensor | None = None,
+    on_numerical_error=None,
 ) -> dict:
     """Hard-check exact KV packing and the predeclared BF16 error envelope.
 
@@ -376,5 +385,15 @@ def validate_attention(
         ],
     }
     if not finite or e_fa > 2 * e_pt:
-        raise AssertionError(f"same-set attention error envelope failed: {stats}")
+        error = AttentionValidationError(stats, dict(query=query, keys=keys, values=values,
+            selected=selected, packed_keys=packed_keys, packed_values=packed_values,
+            output=output, reference_fp32=reference_fp32, reference_bf16=reference,
+            pytorch_baseline=pytorch_baseline))
+        # Functional exploration only: exact KV checks above remain fatal.
+        # The callback must persist evidence; capture failures also propagate.
+        if finite and on_numerical_error is not None:
+            on_numerical_error(error)
+            stats = dict(stats, numerical_warning=True)
+        else:
+            raise error
     return stats

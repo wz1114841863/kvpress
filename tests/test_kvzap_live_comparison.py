@@ -504,7 +504,9 @@ def test_frontend_profiler_observes_mlp_without_changing_output_and_removes_hook
     assert not module._forward_pre_hooks and not module._forward_hooks
 
 
-def test_sparse_graph_output_reaches_real_output_projection_without_native_attention(monkeypatch):
+@pytest.mark.parametrize("cached", [False, True])
+@pytest.mark.parametrize("projection_failure", [False, True])
+def test_sparse_graph_output_reaches_real_output_projection_without_native_attention(monkeypatch, cached, projection_failure):
     producer = comparison.load_research("sparse_kv_producer")
     adapter = producer.Qwen3ProducerAdapter.__new__(producer.Qwen3ProducerAdapter)
     hidden = torch.arange(4096, dtype=torch.float32).reshape(1, 1, 4096) / 4096
@@ -528,11 +530,38 @@ def test_sparse_graph_output_reaches_real_output_projection_without_native_atten
     adapter.slots = SimpleNamespace(qkv=(q, k, k), begin_current=lambda call: None,
                                    publish_current=lambda call: None, owner_check=lambda: None)
     adapter.output_window, adapter.takeover_output = False, None
+    adapter.cache_output_views = cached
+    adapter.backend_takeover = "sparse"
+    adapter.bound_context = adapter.bound_output = None
+    adapter.output_view = adapter.projection_view = None
+    adapter.view_binding_host_us = 0.0
+    context = adapter.pair.contexts["sparse"]
+    context.graph, context.producer = None, adapter.slots
     adapter.qkv_exact_checks = adapter.sparse_attention_calls = adapter.native_prefill_calls = 0
     adapter.native_decode_calls = adapter.projection_input_exact_checks = 0
+    def attention(*args, **kwargs):
+        if cached and context.graph is None:
+            context.graph = object()
+            context.output_view_binding()
+        return adapter.sparse_attention(graph_output)
     adapter.globals = {"rotate_half": None, "apply_rotary_pos_emb": lambda q, k, *pos: (q, k),
-        "ALL_ATTENTION_FUNCTIONS": {"sdpa": lambda *args, **kwargs: adapter.sparse_attention(graph_output)}}
+        "ALL_ATTENTION_FUNCTIONS": {"sdpa": attention}}
     monkeypatch.setattr(producer, "project_fixed", lambda *args: (q, k, k))
+    if projection_failure:
+        def fail_projection(*args):
+            raise RuntimeError("projection failed")
+        failure_handle = projection.register_forward_pre_hook(fail_projection)
+        with torch.inference_mode(), pytest.raises(RuntimeError, match="projection failed"):
+            adapter.forward(hidden, (None, None), None, cache, torch.tensor([192]))
+        assert "update" not in cache.__dict__ and adapter.takeover_output is graph_output
+        adapter.had_forward, adapter.original_attr = True, lambda: None
+        adapter.slots.close = lambda: None
+        adapter.close()
+        if cached:
+            assert adapter.projection_view is adapter.bound_output is adapter.takeover_output is None
+        failure_handle.remove()
+        handle.remove()
+        return
     with torch.inference_mode():
         output, weights = adapter.forward(hidden, (None, None), None, cache, torch.tensor([192]))
         expected = graph_output.transpose(1, 2).reshape(1, 1, 4096)
@@ -580,3 +609,122 @@ def test_takeover_free_trajectory_difference_is_explicit_not_a_same_hidden_claim
         [{"layer": 17, "posts": [{"call": 0}, {"call": 1, "drop_count": 3}]}])
     assert result["token_ids_equal"] is False and result["first_different_token_1based"] == 2
     assert result["posts"] == [{"layer": 17, "different_posts": 1, "first_different_post": 1}]
+
+
+def cached_view_adapter(raw):
+    producer = comparison.load_research('sparse_kv_producer')
+    a = producer.Qwen3ProducerAdapter.__new__(producer.Qwen3ProducerAdapter)
+    c = SimpleNamespace(graph_output=raw, phase='await_post', graph=object())
+    a.cache_output_views, a.backend_takeover, a.sparse_takeover = True, 'full', False
+    a.bound_context, a.bound_output = c, None
+    a.output_view = a.projection_view = a.takeover_output = None
+    a.view_binding_host_us, a.call = 0., 1
+    a.pair = SimpleNamespace(contexts={'full': c})
+    a.slots = SimpleNamespace(qkv=(raw,), owner_check=lambda: None, close=lambda: None)
+    a.module = SimpleNamespace(masked_key_indices=None, forward=lambda: None)
+    a.had_forward, a.original_attr = True, a.module.forward
+    return a
+
+
+def test_cached_views_live_alias_and_dynamic_guards():
+    raw = torch.zeros(1, 32, 1, 128)
+    a = cached_view_adapter(raw)
+    a.bind_output_views()
+    view = a.projection_view
+    for value in (1., 7., -3.):
+        raw.fill_(value)  # CPU alias proof, NOT a CUDA replay claim.
+        out, _ = a.backend_attention(raw)
+        assert out is a.output_view
+        assert view.untyped_storage().data_ptr() == raw.untyped_storage().data_ptr()
+        assert torch.equal(view, raw.transpose(1, 2).reshape(1, 1, 4096))
+        with pytest.raises(AssertionError):
+            a.backend_attention(raw)  # Outstanding borrow is still rejected.
+        a.takeover_output = None
+    a.bound_context.phase = 'ready'
+    with pytest.raises(AssertionError):
+        a.backend_attention(raw)
+    a.bound_context.phase = 'await_post'
+    a.module.masked_key_indices = ([],)
+    with pytest.raises(AssertionError):
+        a.backend_attention(raw)
+    a.module.masked_key_indices = None
+    with pytest.raises(AssertionError):
+        a.backend_attention(raw.clone())
+    def wrong_owner():
+        raise ValueError('wrong owner')
+    a.slots.owner_check = wrong_owner
+    with pytest.raises(ValueError, match='wrong owner'):
+        a.backend_attention(raw)
+    c = a.bound_context
+    a.close()
+    assert c.output_view_binding is None
+    assert a.bound_output is a.projection_view is a.takeover_output is None
+
+
+def test_cached_views_refuse_copy_and_drain_before_release():
+    raw = torch.empty(1, 32, 1, 256)[..., ::2]
+    a = cached_view_adapter(raw)
+    with pytest.raises(ValueError, match='without copying'):
+        a.bind_output_views()
+    assert a.bound_output is None
+    a = cached_view_adapter(torch.zeros(1, 32, 1, 128))
+    a.bind_output_views()
+    def failed_drain():
+        raise RuntimeError('drain failed')
+    a.slots.close = failed_drain
+    with pytest.raises(RuntimeError, match='drain failed'):
+        a.close()
+    assert a.bound_output is not None  # Do not release while readers may be live.
+
+
+@requires_cuda
+def test_cached_views_follow_real_cuda_graph_replays():
+    device = torch.device('cuda')
+    with torch.inference_mode():
+        source = torch.zeros(1, 32, 1, 128, device=device)
+        raw = torch.empty_like(source)
+        warm = torch.cuda.Stream()
+        warm.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(warm):
+            raw.copy_(source)
+        warm.synchronize()
+        graph = torch.cuda.CUDAGraph()
+        with torch.cuda.graph(graph, stream=warm):
+            raw.copy_(source)
+        a = cached_view_adapter(raw)
+        a.bind_output_views()
+        for value in (1., 7., -3.):
+            source.fill_(value)
+            graph.replay()
+            assert torch.equal(a.projection_view, torch.full_like(a.projection_view, value))
+
+
+@pytest.mark.parametrize('binding_failure', [False, True])
+def test_output_view_binding_runs_before_first_replay_only(binding_failure):
+    live = comparison.load_research('sparse_kv_live')
+    c = live._FixedProducerConsumer()
+    events = []
+    c._owner_check = lambda: None
+    c.producer = SimpleNamespace(current_call=1, post_call=0)
+    c.phase, c.call, c.capacity, c.published_call, c.post_version = 'ready', 0, 2, 0, 1
+    c.graph, c.graph_output, c.full = None, torch.zeros(1, 32, 1, 128), True
+    c.state = SimpleNamespace(tokens=192)
+    def build():
+        events.append('build')
+        c.graph = SimpleNamespace(replay=lambda: events.append('replay'))
+    def bind():
+        events.append('bind')
+        if binding_failure:
+            raise RuntimeError('binding failed')
+    c._build_graph, c.output_view_binding = build, bind
+    if binding_failure:
+        with pytest.raises(RuntimeError, match='binding failed'):
+            c.execute_fixed(1)
+        assert events == ['build', 'bind'] and c.call == 0 and c.state.tokens == 192
+    else:
+        c.execute_fixed(1)
+        c.phase, c.published_call = 'ready', 1
+        c.producer.current_call, c.producer.post_call = 2, 1
+        c.execute_fixed(2)
+        assert events == ['build', 'bind', 'replay', 'replay']
+        assert c.call == 2 and c.state.tokens == 194 and c.phase == 'await_post'

@@ -2,6 +2,8 @@
 
 本项目基于 NVIDIA 的 KVPress 框架，研究论文 **KVzap: Fast, Adaptive, and Faithful KV Cache Pruning** 的稀疏行为，以及如何将保留的 KV 组织成适合后续读取的存储与执行方式。当前重点是弄清算法、软件管理和硬件各自需要承担什么，并评估 packing、调度与资源管理的成本。
 
+**当前离线研究（2026-12-08）：** 原始完整Trace已补齐36层活动与后继端点；三层Attention活动节省9.754ms，占完整Decode Kernel活动0.1713%，不是wall加速比。源码审查未发现Graph→o_proj必须等待GPU或额外复制；普通O没有Trace的o_proj观察Hook。fixed Predictor/Mature位于o_proj之后，不能解释前面的提交间隔。后继norm较常提前提交与FFN完成前的剩余时间有关；现已区分API开始/返回，收紧原“多数已提前排队”措辞。另发现Setup静态供给计数把捕获调用计入执行，影响资源账本解释，不改变wall结果。A缩短Host路径、B扩展Graph均未实现，普通O可消除延迟及完整收益仍Unknown。详见[活动账本§17](analysis/co_design/03_system_research_convergence_and_timeline_review.md#17-三层attention与完整36层执行原始trace离线研究2026-12-08)、[后继端点§18](analysis/co_design/03_system_research_convergence_and_timeline_review.md#18-attention局部节省能否推进后继模型提交关系与端点离线审查2026-12-08)及[源码审查§19](analysis/co_design/03_system_research_convergence_and_timeline_review.md#19-attention至o_proj的源码审查host路径与graph边界分开判断2026-12-08)。
+
 **当前结果（2026-12-08，r22完整复核）：** GPU3的第一阶段O/M0/M1于13:13:02正常完成；45阶段、76摘要、71终态/1088 Tensor与冻结参考exact，267单元无skip，10次reset及原资源门槛通过。监视829样本/1658查询正常STOPPED，约1.19GB制品已取回。共同Host终点已统一；组合第二次检查在M1中约17.255µs，但局部插桩扰动明显，普通O两组排名反转，不能归因完整请求差额或宣称净收益。无新实验，等待下一步讨论。详见[结果§16.36](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1636-r22完整复核额外检查可定位普通请求因果贡献尚未闭合2026-12-08)。
 
 **前轮实现记录（2026-12-08，当时未启动）：** 已实现三条Graph路径的O/M0/M1观测，统一到后继norm终点，保留原验证、资源监视与完整计费；共28测量请求的调度仅已准备。CPU回归236通过、31项CUDA检查跳过，监视器故障注入24通过；真实模型、扰动和因果归因仍Unknown。未部署或运行远端任务，也未实现新优化候选。详见[实现与复审§16.34](analysis/co_design/03_system_research_convergence_and_timeline_review.md#1634-第一阶段host-om0m1实现与本地复审2026-12-08)。

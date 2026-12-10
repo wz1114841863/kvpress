@@ -851,7 +851,8 @@ Dynamic control calls the original forward. Both modes use the same temporary
 Cache.update observation boundary so QKV production is not hidden before ready.
 No tensor source or decision is registered for any future step.
     """
-    def __init__(self, module, pair, *, fixed, validate, sparse_takeover=False, backend_takeover=None):
+    def __init__(self, module, pair, *, fixed, validate, sparse_takeover=False, backend_takeover=None,
+                 cache_output_views=False):
         from transformers import __version__
         if (__version__ != "5.0.0" or type(module).__name__ != "Qwen3Attention" or module.training
                 or module.config._attn_implementation != "sdpa" or module.sliding_window is not None
@@ -865,6 +866,12 @@ No tensor source or decision is registered for any future step.
                 or not fixed or sparse_takeover or pair.paths != (backend_takeover,)):
             raise ValueError("single takeover requires exactly one matching fixed backend")
         self.backend_takeover = backend_takeover
+        if cache_output_views and backend_takeover is None:
+            raise ValueError("cached output views require a single fixed backend")
+        self.cache_output_views = cache_output_views
+        self.bound_context = self.bound_output = None
+        self.output_view = self.projection_view = None
+        self.view_binding_host_us = 0.0
         self.sparse_takeover = sparse_takeover
         self.backend_attention_calls = 0
         self.sparse_attention_calls = self.native_prefill_calls = self.projection_input_exact_checks = 0
@@ -890,6 +897,34 @@ No tensor source or decision is registered for any future step.
             return self.forward(hidden_states, position_embeddings, attention_mask,
                                 past_key_values, cache_position, **kwargs)
         module.forward = MethodType(wrapped, module)
+
+    def bind_output_context(self):
+        """U1 preparation; the Graph output does not exist at request Setup."""
+        start = time.perf_counter_ns()
+        if self.call != 1 or self.bound_context is not None:
+            raise ValueError("output context binding requires a fresh U1")
+        c = self.pair.contexts[self.backend_takeover]
+        if c.graph is not None or c.producer is not self.slots:
+            raise ValueError("output binding requires this producer's fresh Graph")
+        self.bound_context = c
+        c.output_view_binding = self.bind_output_views
+        self.view_binding_host_us += (time.perf_counter_ns() - start) / 1000
+
+    def bind_output_views(self):
+        """Metadata only, after capture and before the first real replay."""
+        start = time.perf_counter_ns()
+        c = self.bound_context
+        raw = c.graph_output
+        if self.bound_output is not None or raw.shape != (1, 32, 1, 128):
+            raise ValueError("output views require one fresh fixed-shape Graph output")
+        view = raw.transpose(1, 2)
+        flat = view.view(1, 1, 4096)  # Never reshape/contiguous with a copy fallback.
+        if (not flat.is_contiguous() or any(
+                x.untyped_storage().data_ptr() != raw.untyped_storage().data_ptr()
+                or x.storage_offset() != raw.storage_offset() for x in (view, flat))):
+            raise ValueError("output views must alias the complete Graph output without copying")
+        self.bound_output, self.output_view, self.projection_view = raw, view, flat
+        self.view_binding_host_us += (time.perf_counter_ns() - start) / 1000
 
     def _begin(self, stage):
         r = self.pair.recorder
@@ -925,21 +960,30 @@ No tensor source or decision is registered for any future step.
         the next replay occurs only on the next model call on that same stream.
         """
         path = getattr(self, "backend_takeover", None) or ("sparse" if self.sparse_takeover else None)
+        cached = getattr(self, "cache_output_views", False)
+        context = self.bound_context if cached else self.pair.contexts.get(path)
+        if cached and self.pair.contexts.get(path) is not context:
+            raise AssertionError("cached output context changed during the request")
         if (path is None or self.call <= 0
                 or self.takeover_output is not None
-                or output is not self.pair.contexts[path].graph_output
-                or self.pair.contexts[path].phase != "await_post"
+                or context is None or output is not context.graph_output
+                or context.phase != "await_post"
                 or output.shape != (1, 32, 1, 128)
                 or output.dtype != self.slots.qkv[0].dtype or output.device != self.slots.qkv[0].device
                 or getattr(self.module, "masked_key_indices", None) is not None):
             raise AssertionError("Sparse takeover requires the current unmasked Graph output")
         self.slots.owner_check()
+        if getattr(self, "cache_output_views", False):
+            if (self.pair.contexts[path] is not self.bound_context
+                    or output is not self.bound_output):
+                raise AssertionError("cached output binding changed during the request")
         self.takeover_output = output
         self.backend_attention_calls = getattr(self, "backend_attention_calls", 0) + 1
         if path == "sparse":
             self.sparse_attention_calls += 1
         # Backend [B,Hq,Q,D] -> Transformers [B,Q,Hq,D], preserving GQA head order.
-        return output.transpose(1, 2), None
+        return (self.output_view if getattr(self, "cache_output_views", False)
+                else output.transpose(1, 2)), None
 
     def forward(self, hidden, positions, mask, cache, cache_position, **kwargs):
         if cache is None or type(cache).__name__ != "DynamicCache":
@@ -966,6 +1010,8 @@ No tensor source or decision is registered for any future step.
                                        past_key_values=cache, cache_position=cache_position, **kwargs)
             else:
                 s, m = self.slots, self.module
+                if getattr(self, "cache_output_views", False) and self.call == 1:
+                    self.bind_output_context()
                 s.begin_current(self.call)
                 q, k, v = project_fixed(m, hidden, positions, s, self.globals["rotate_half"])
                 if self.validate:
@@ -983,7 +1029,12 @@ No tensor source or decision is registered for any future step.
                 attention = self.globals["ALL_ATTENTION_FUNCTIONS"][m.config._attn_implementation]
                 output, weights = attention(m, q, k, v, mask, dropout=0.0, scaling=m.scaling,
                                              sliding_window=m.sliding_window, **kwargs)
-                output = output.reshape(*hidden.shape[:-1], -1).contiguous()
+                if getattr(self, "cache_output_views", False):
+                    if output is not self.output_view or self.projection_view is None:
+                        raise AssertionError("attention did not return the bound output view")
+                    output = self.projection_view
+                else:
+                    output = output.reshape(*hidden.shape[:-1], -1).contiguous()
                 takeover = self.sparse_takeover or getattr(self, "backend_takeover", None)
                 if takeover:
                     expected = self.takeover_output
@@ -1013,6 +1064,12 @@ No tensor source or decision is registered for any future step.
             self.slots.close()
         else:
             torch.cuda.current_stream(self.module.q_proj.weight.device).synchronize()
+        if getattr(self, "cache_output_views", False):
+            if self.bound_context is not None:
+                self.bound_context.output_view_binding = None
+            self.bound_context = self.bound_output = None
+            self.output_view = self.projection_view = None
+            self.takeover_output = None
         if self.had_forward:
             self.module.forward = self.original_attr
         else:

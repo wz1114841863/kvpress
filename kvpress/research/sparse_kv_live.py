@@ -166,6 +166,9 @@ class _FixedProducerConsumer:
         self.last_predecessor = self.post_version
         if self.graph is None:
             run("first_input_graph_setup", self._build_graph)
+            binding = getattr(self, "output_view_binding", None)
+            if binding is not None:
+                binding()
         run("graph_replay", self.graph.replay)
         if self.full:
             self.state.tokens += 1

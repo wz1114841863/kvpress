@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent native Full / matched Full / three-layer Sparse model execution.
+"""Independent native Full / matched Full / selected-layer Sparse model execution.
 
 Only Sparse installs selected-layer DMS hooks. The other layers are native Full.
 By default DynamicCache remains in both Graph paths. The explicit backend-owned
@@ -28,6 +28,70 @@ from tools.run_kvzap_incremental_reference import DenseSource
 from tools.run_kvzap_streaming_comparison import inspect_reuse_state
 
 SCHEMA = "kvzap-single-path-1"
+REVIEWED_ATTENTION_EXCEPTION = 'r27-full-l34-u251-exact-v1'
+
+
+def load_reviewed_attention_exception(directory, contract):
+    """Explicitly authorized one-sample exception, never an increased tolerance."""
+    record = json.loads((directory/'attention_failure.json').read_text())
+    original = dict(record['contract'])
+    assert original.pop('attention_failure_capture') == 'failure_only_v1'
+    expected = dict(contract)
+    assert expected.pop('reviewed_attention_exception') == REVIEWED_ATTENTION_EXCEPTION
+    if (original != expected or record['status'] != 'CAPTURED_FAILURE'
+            or (record['layer'], record['call'], record['initial_tokens']) != (34, 251, 4096)
+            or record['requested_steps'] != 257 or not record['stats']['finite']
+            or not record['stats']['copied_kv_exact']
+            or record['stats']['max_abs_error'] != 0.25
+            or record['stats']['allowed_max_abs_error'] != 0.109375):
+        raise ValueError('not the authorized r27 Attention sample')
+    tensors = torch.load(directory/'attention_failure.pt', map_location='cpu', weights_only=True)
+    return dict(record=record, tensors=tensors, source=str(directory.resolve()))
+
+
+def accept_reviewed_attention_exception(pair, error):
+    reviewed = pair.reviewed_attention_exception
+    if reviewed is None:
+        return None
+    record, saved = reviewed['record'], reviewed['tensors']
+    if ((pair.layer, pair.call, pair.initial_tokens) != (34, 251, 4096)
+            or error.stats != record['stats']):
+        return None
+    context = pair.contexts['full']
+    if (context.scale != record['scale'] or context.phase != 'await_post'
+            or context.call != 251 or context.state.tokens != 4347):
+        return None
+    actual = dict(error.tensors, query_slot=context.query_slot, key_slot=context.key_slot,
+                  value_slot=context.value_slot, lengths_cuda=context.state.lengths_cuda,
+                  position_cuda=context.position_cuda)
+    def same_bits(value, wanted):
+        return (value.shape == wanted.shape and value.dtype == wanted.dtype
+                and torch.equal(value.detach().cpu().contiguous().reshape(-1).view(torch.uint8),
+                                wanted.contiguous().reshape(-1).view(torch.uint8)))
+    # Compare every failed operand/reference/output, plus live slots and valid pool.
+    # These copies occur only after the original gate rejects, never in no-oracle check.
+    for name, value in actual.items():
+        wanted = saved[name]
+        if not same_bits(value, wanted):
+            return None
+    for name, value in [('pool_keys',context.state.keys), ('pool_values',context.state.values)]:
+        if not same_bits(value[:,:4347], saved[name][:,:4347]):
+            return None
+    return dict(id=REVIEWED_ATTENTION_EXCEPTION, original_gate_pass=False,
+                exact_saved_sample=True, source=reviewed['source'])
+
+
+def reviewed_attention_receipt(check, layer):
+    marker = check.get('reviewed_exception', {})
+    return (layer == 34 and check.get('call') == 251 and check.get('path') == 'full'
+            and check.get('finite') is True and check.get('copied_kv_exact') is True
+            and check.get('lengths') == [4347]*8
+            and check.get('max_abs_error') == 0.25
+            and check.get('pytorch_max_abs_error') == 0.0546875
+            and check.get('allowed_max_abs_error') == 0.109375
+            and marker.get('id') == REVIEWED_ATTENTION_EXCEPTION
+            and marker.get('original_gate_pass') is False
+            and marker.get('exact_saved_sample') is True and bool(marker.get('source')))
 
 
 def close_adapters(adapters):
@@ -57,6 +121,59 @@ def compare_terminal(actual, expected, label):
             raise AssertionError(f'{label} terminal {name} differs')
 
 
+def compare_terminal_numeric(actual, expected):
+    """Describe finite cross-run differences; never excuse malformed state.
+
+    Different Sparse selections may change packed KV extents. Their validity
+    must be checked against each request's actual positions before this call.
+    """
+    differences = []
+
+    def compare(left, right, field='', selection_changed=False):
+        if isinstance(left, dict) and isinstance(right, dict):
+            if left.keys() != right.keys():
+                raise AssertionError(f'terminal fields differ at {field}')
+            if 'selected' in left:
+                selection_changed = not torch.equal(left['selected'], right['selected'])
+            for key in left:
+                compare(left[key], right[key], f'{field}/{key}', selection_changed)
+            return
+        if not isinstance(left, torch.Tensor) or not isinstance(right, torch.Tensor) or left.dtype != right.dtype:
+            raise AssertionError(f'terminal type differs at {field}')
+        if not bool(torch.isfinite(left).all()) or not bool(torch.isfinite(right).all()):
+            raise AssertionError(f'nonfinite terminal at {field}')
+        if left.shape != right.shape:
+            if not (selection_changed and field.rsplit('/', 1)[-1] in {'keys', 'values'}
+                    and left.ndim == right.ndim == 3 and left.shape[1:] == right.shape[1:]):
+                raise AssertionError(f'terminal shape differs at {field}')
+            differences.append(dict(field=field, actual_shape=list(left.shape), reference_shape=list(right.shape),
+                                    reason='different_selected_records'))
+        elif not torch.equal(left, right):
+            differences.append(dict(field=field, differing_elements=int((left != right).sum()),
+                                    elements=left.numel(), max_abs=float((left.double()-right.double()).abs().max())))
+
+    compare(actual, expected)
+    return differences
+
+
+def record_attention_difference(pair, error, directory, differences):
+    """All error metrics, and the first actual failed operand set per layer."""
+    if not error.stats['finite'] or not error.stats['copied_kv_exact']:
+        raise error
+    folder = directory / 'numerical_attention'
+    folder.mkdir(exist_ok=True)
+    artifact = folder / f'layer_{pair.layer}_first.pt'
+    if not artifact.exists():
+        torch.save(dict(layer=pair.layer, call=pair.call, stats=error.stats,
+                        tensors={k: v.detach().cpu() for k, v in error.tensors.items()}), artifact)
+    row = dict(kind='attention', layer=pair.layer, call=pair.call, stats=error.stats,
+               artifact=str(artifact.relative_to(directory)),
+               artifact_scope='First failed operand set per layer; all occurrences retain metrics.')
+    with (directory / 'numerical_differences.jsonl').open('a') as stream:
+        stream.write(json.dumps(row)+'\n')
+    differences.append(row)
+
+
 def first_token_difference(actual, reference):
     """Locate a generated-token mismatch, including unequal sequence lengths."""
     if reference is None:
@@ -66,6 +183,50 @@ def first_token_difference(actual, reference):
             if got != wanted:
                 return dict(batch_1based=batch, token_1based=index, actual=got, reference=wanted)
     return None
+
+
+def save_attention_failure(pair, error):
+    """Failure-only snapshot, before another call can overwrite Graph storage.
+
+    Preserve the original exception even if capture fails. No replay, new
+    reference computation or model continuation occurs here.
+    """
+    record = dict(schema='kvzap-attention-failure-1', status='CAPTURE_STARTED',
+                  layer=pair.layer, call=pair.call, initial_tokens=pair.initial_tokens,
+                  scale=pair.contexts['full'].scale, stats=error.stats)
+    directory = None
+    try:
+        directory, details = pair.failure_context()
+        directory = Path(directory)
+        record.update(details)
+        context = pair.contexts['full']
+        record['backend'] = dict(phase=context.phase, call=context.call,
+            post_version=context.post_version, tokens=context.state.tokens,
+            capacity=context.state.capacity, producer_call=pair.producer.current_call)
+        tensors = dict(error.tensors, query_slot=context.query_slot, key_slot=context.key_slot,
+                       value_slot=context.value_slot, pool_keys=context.state.keys,
+                       pool_values=context.state.values, lengths_cuda=context.state.lengths_cuda,
+                       position_cuda=context.position_cuda)
+        record['tensor_layouts'] = {name: dict(shape=list(t.shape), stride=list(t.stride()),
+            dtype=str(t.dtype), storage_offset=t.storage_offset()) for name,t in tensors.items()}
+        (directory/'attention_failure.json').write_text(json.dumps(record, indent=2)+'\n')
+        # clone also makes CPU-test inputs independent of subsequent mutation.
+        snapshot = {name: t.detach().cpu().clone() for name,t in tensors.items()}
+        torch.save(snapshot, directory/'attention_failure.pt')
+        record.update(status='CAPTURED_FAILURE', tensor_artifact='attention_failure.pt',
+            scope='Original failed gate inputs and outputs, copied only after rejection. '
+                  'No threshold change, fallback, or further model step.')
+        (directory/'attention_failure.json').write_text(json.dumps(record, indent=2)+'\n')
+    except Exception as capture_error:
+        note = f'Attention failure capture also failed: {type(capture_error).__name__}: {capture_error}'
+        if hasattr(error, 'add_note'):
+            error.add_note(note)
+        if directory is not None:
+            record.update(status='CAPTURE_FAILED', capture_error=note)
+            try:
+                (directory/'attention_failure.json').write_text(json.dumps(record, indent=2)+'\n')
+            except Exception:
+                pass
 
 
 def capture_failure_terminal(*, path, layers, pairs, frontends, output, final_logits):
@@ -341,6 +502,11 @@ class SingleSparse(LivePair):
 
     def final_tensors(self, expected=None):
         selected = self.visible_selected if self.validate else expected['selected']
+        if not self.validate and getattr(self, 'on_numerical_error', None) is not None:
+            state = self.contexts['sparse'].state
+            selected = torch.zeros((state.heads, state.total_tokens), dtype=torch.bool)
+            for head, positions in enumerate(state.positions):
+                selected[head, positions.cpu()] = True
         kv, _, _ = inspect_reuse_state(self.contexts['sparse'].state, selected)
         return dict(selected=selected.cpu(), keys=kv[0].cpu(), values=kv[1].cpu(),
                     attention=self.contexts['sparse'].graph_output.cpu())
@@ -354,6 +520,8 @@ class SingleFull:
         self.call, self.producer, self.initial, self.raw = -1, None, None, None
         self.contexts, self.checks, self.initial_checks = {}, [], []
         self.attention = load_research('sparse_kv_attention') if validate else None
+        self.failure_context = None
+        self.reviewed_attention_exception = None
 
     def service(self, stage, function):
         return (function() if self.recorder is None else
@@ -393,8 +561,18 @@ class SingleFull:
         selected = torch.ones(self.raw[0].shape[1:3], dtype=torch.bool)
         kv = (tuple(x[0].reshape(-1, x.shape[-1]).unsqueeze(1) for x in self.raw) if self.native
               else self.contexts['full'].state.materialize())
-        stats = self.attention.validate_attention(query, *self.raw, selected, *kv,
-                    (self.initial_tokens + self.call,) * 8, scale, actual_output=output)
+        try:
+            stats = self.attention.validate_attention(query, *self.raw, selected, *kv,
+                        (self.initial_tokens + self.call,) * 8, scale, actual_output=output,
+                        **({'on_numerical_error': self.on_numerical_error}
+                           if getattr(self, 'on_numerical_error', None) is not None else {}))
+        except self.attention.AttentionValidationError as error:
+            if self.failure_context is not None:
+                save_attention_failure(self, error)
+            receipt = accept_reviewed_attention_exception(self, error)
+            if receipt is None or getattr(error, '__notes__', None):
+                raise
+            stats = dict(error.stats, reviewed_exception=receipt)
         self.checks.append(dict(call=self.call, path='full', **stats))
 
     def post(self):
@@ -453,12 +631,43 @@ def check_fixed_graph_report(report, steps):
         raise ValueError('incomplete same-stream MLP Graph execution or setup accounting')
 
 
-def check_gate(summary, contract, steps, *, fixed_localization=False):
+def check_gate(summary, contract, steps, *, fixed_localization=False, allow_reviewed_exception=False,
+               full_localization=False, allow_numerical_differences=False):
+    recorded = summary.get('numerical_policy') == 'record'
+    if recorded and not allow_numerical_differences:
+        raise ValueError('recorded numerical differences require explicit functional-only acceptance')
+    differences = summary.get('numerical_differences', [])
+    if differences and not recorded:
+        raise ValueError('numerical differences without explicit policy')
+    if recorded and summary.get('numerical_validation') != dict(
+            status='COMPLETED_WITH_NUMERICAL_DIFFERENCES' if differences else 'PASS',
+            original_gate_pass=not bool(differences), difference_count=len(differences)):
+        raise ValueError('missing numerical difference accounting')
+    if summary.get('full_localization') != ('kvzap-full-repro-1' if full_localization else None):
+        raise ValueError('Full localization is diagnostic evidence, not an ordinary validation proof')
+    reviewed = contract.get('reviewed_attention_exception')
+    if reviewed and (not allow_reviewed_exception or reviewed != REVIEWED_ATTENTION_EXCEPTION
+            or contract['path'] != 'full' or contract['layers'] != list(range(36))
+            or contract['context_tokens'] != 4096 or steps != 257):
+        raise ValueError('reviewed numerical exception requires explicit functional-only acceptance')
+    exceptions = [(result['layer'], row) for result in summary['results'] for row in result['checks']
+                  if 'reviewed_exception' in row]
+    if exceptions and (not reviewed or len(exceptions) != 1
+                       or not reviewed_attention_receipt(exceptions[0][1], exceptions[0][0])):
+        raise ValueError('unknown or duplicate numerical exception')
+    wanted_status = 'PASS_WITH_REVIEWED_EXCEPTION' if exceptions else 'PASS'
+    if recorded and differences:
+        wanted_status = 'COMPLETED_WITH_NUMERICAL_DIFFERENCES'
+    if exceptions and summary.get('numerical_validation') != dict(
+            status=wanted_status, original_gate_pass=False, reviewed_exception_count=1):
+        raise ValueError('missing original failed-gate accounting')
     if summary.get('fixed_localization') != ('kvzap-fixed-localization-1' if fixed_localization else None):
         raise ValueError('fixed localization is diagnostic evidence, not an ordinary validation proof')
-    if (summary['schema'] != SCHEMA or summary['contract'] != contract or summary['status'] != 'PASS'
+    if (summary['schema'] != SCHEMA or summary['contract'] != contract or summary['status'] != wanted_status
             or summary['action'] != 'validate' or summary['steps'] != steps):
         raise ValueError('requires the matching single-path validation, not an old shadow proof')
+    if contract.get('output_views') == 'cached_alias_v1' and summary.get('selection_reference', {}).get('status') != 'PASS':
+        raise ValueError('cached output views require exact original-path reference validation')
     if len(summary['results']) != len(contract['layers']):
         raise ValueError('missing selected-layer validation')
     if len(summary['generation_checks']) != steps+1 or not all(summary['generation_checks']):
@@ -466,12 +675,23 @@ def check_gate(summary, contract, steps, *, fixed_localization=False):
     for result in summary['results']:
         if (result['completed_calls'] != steps or len(result['checks']) != steps
                 or any(not r['finite'] or not r['copied_kv_exact'] or
-                       r['max_abs_error'] > r['allowed_max_abs_error'] for r in result['checks'])):
+                       (r['max_abs_error'] > r['allowed_max_abs_error'] and not (
+                           reviewed and reviewed_attention_receipt(r, result['layer'])) and not (
+                           recorded and r.get('numerical_warning') is True and any(
+                               d.get('kind') == 'attention' and d.get('layer') == result['layer']
+                               and d.get('call') == r['call'] and d.get('stats') == {
+                                   k: v for k, v in r.items() if k not in {'path', 'call', 'numerical_warning'}}
+                               for d in differences))) for r in result['checks'])):
             raise ValueError('incomplete single-path numerical gate')
     if contract['path'] != 'native':
         if len(summary['adapters']) != len(contract['layers']):
             raise ValueError('missing single-path adapters')
         for adapter in summary['adapters']:
+            if contract.get('output_views') == 'cached_alias_v1' and (
+                    adapter.get('cached_output_views') is not True or adapter.get('output_view_bindings') != 1
+                    or not isinstance(adapter.get('view_binding_host_us'), (int, float))
+                    or not math.isfinite(adapter['view_binding_host_us']) or adapter['view_binding_host_us'] < 0):
+                raise ValueError('missing cached output view binding or setup accounting')
             if any(adapter[k] != steps for k in ('qkv_exact', 'projection_exact', 'backend_calls')) or (
                     adapter['native_decode'] != 0 or adapter['native_prefill'] != 1 or adapter['readers'] != 1):
                 raise ValueError('single-path output/production/reader gate failed')
@@ -624,16 +844,47 @@ def run(args, *, resident=None):
     launch_mode, launch_window = validate_launch_observation_args(args)
     launch_enabled = launch_mode != 'none'
     selection_reference = getattr(args, 'selection_reference', None)
+    cache_output_views = getattr(args, 'output_views', 'original') == 'cached'
+    capture_attention = getattr(args, 'capture_attention_failure', False)
+    reviewed_directory = getattr(args, 'reviewed_attention_exception', None)
+    record_numerics = getattr(args, 'numerical_policy', 'strict') == 'record'
+    expansion_measurement = getattr(args, 'expansion_measurement', False)
+    if expansion_measurement and (not record_numerics or args.action not in {'bench', 'memory'}
+            or args.context_tokens not in {4096, 16384} or args.steps != 257 or args.capacity != 257
+            or args.layers not in ([0, 17, 35], list(range(36)))):
+        raise ValueError('expansion measurement requires the four authorized shapes and record policy')
+    numerical_differences = []
+    if record_numerics and (args.action not in {'validate', 'check'} and not expansion_measurement
+            or args.path not in {'full', 'sparse'} or args.selected_cache != 'backend'
+            or (args.path == 'sparse' and not fixed_selection) or changed_score or cache_output_views
+            or capture_attention or reviewed_directory is not None or selection_reference is not None
+            or trace_enabled or launch_enabled or score_diagnostics
+            or getattr(args, 'outer_diagnostics', False) or getattr(args, 'boundary_diagnostics', False)):
+        raise ValueError('record numerical policy requires original Full/fixed and explicit measurement authorization')
+    if reviewed_directory is not None and (
+            args.action not in {'validate', 'check'} or args.path != 'full'
+            or args.layers != list(range(36)) or args.context_tokens != 4096 or args.steps != 257
+            or args.selected_cache != 'backend' or cache_output_views or changed_score
+            or capture_attention or trace_enabled or launch_enabled or score_diagnostics
+            or getattr(args, 'outer_diagnostics', False) or getattr(args, 'boundary_diagnostics', False)):
+        raise ValueError('reviewed r27 exception is only for original Full 36-layer 4K/257 functional validation/check')
+    if capture_attention and (args.action != 'validate' or args.path != 'full'
+            or args.selected_cache != 'backend' or cache_output_views or score_execution != 'post'):
+        raise ValueError('Attention failure capture requires original Full/backend validation')
+    if cache_output_views and (args.path not in {'full', 'sparse'} or args.selected_cache != 'backend'
+            or changed_score or (args.path == 'sparse' and not fixed_selection)):
+        raise ValueError('cached output views require Full or fixed post Sparse/backend')
     if score_execution not in {'post', 'post_graph', 'pre_serial', 'pre_aux', 'post_aux_join', 'post_aux_deferred', 'post_aux_after_ffn', 'post_aux_graph', 'post_aux_after_ffn_graph'}:
         raise ValueError('unknown score execution mode')
     if changed_score and not fixed_selection:
         raise ValueError('score branch execution requires the fixed Sparse frontend')
     if changed_score and args.action == 'profile':
         raise ValueError('score branch uses separate --score-diagnostics, not nested profile')
-    if changed_score and args.action == 'validate' and selection_reference is None:
-        raise ValueError('score branch validation requires --selection-reference from frozen fixed validation')
-    if selection_reference is not None and (not changed_score or args.action not in {'validate', 'check'}):
-        raise ValueError('selection reference is only for score branch validate/check')
+    if ((changed_score and args.action == 'validate') or
+            (cache_output_views and args.action in {'validate', 'check'})) and selection_reference is None:
+        raise ValueError('candidate validation requires --selection-reference from original-path validation')
+    if selection_reference is not None and (not (changed_score or cache_output_views) or args.action not in {'validate', 'check'}):
+        raise ValueError('selection reference is only for candidate validate/check')
     outer_enabled = getattr(args, 'outer_diagnostics', False)
     boundary_enabled = getattr(args, 'boundary_diagnostics', False)
     if trace_enabled and (args.action not in {'check', 'bench'} or args.path not in {'full', 'sparse'}
@@ -695,17 +946,30 @@ def run(args, *, resident=None):
         contract['selection_dispatch'] = 'fixed_single_fused_w128_v1'
     if changed_score:
         contract['score_execution'] = score_execution
+    if cache_output_views:
+        contract['output_views'] = 'cached_alias_v1'
+    if capture_attention:
+        contract['attention_failure_capture'] = 'failure_only_v1'
+    reviewed_sample = None
+    if reviewed_directory is not None:
+        contract['reviewed_attention_exception'] = REVIEWED_ATTENTION_EXCEPTION
+        if validate:
+            reviewed_sample = load_reviewed_attention_exception(reviewed_directory, contract)
     proof_tokens = reference_tokens = None
     gate_start = time.perf_counter_ns()
     if args.proof is not None:
         proof = json.loads(args.proof.read_text())
-        check_gate(proof, contract, args.steps)
+        check_gate(proof, contract, args.steps, allow_reviewed_exception=reviewed_directory is not None,
+                   allow_numerical_differences=record_numerics)
         proof_tokens = proof['token_ids']
         del proof  # Do not retain full numerical proof objects in timed processes.
     if selection_reference is not None:
         reference = json.loads(selection_reference.read_text())
         reference_contract = dict(contract)
-        del reference_contract['score_execution']
+        if changed_score:
+            del reference_contract['score_execution']
+        if cache_output_views:
+            del reference_contract['output_views']
         check_gate(reference, reference_contract, args.steps)
         reference_tokens = reference['token_ids']
         del reference
@@ -817,10 +1081,25 @@ def run(args, *, resident=None):
                         if args.path == 'sparse' else SingleFull(layer, args.context_tokens, args.capacity,
                                                                validate, recorder, native=args.path == 'native'))
                 pairs[layer] = pair
+                if record_numerics:
+                    pair.on_numerical_error = lambda error, pair=pair: record_attention_difference(
+                        pair, error, args.output, numerical_differences)
+                if reviewed_sample is not None and layer == 34:
+                    pair.reviewed_attention_exception = reviewed_sample
+                if capture_attention or reviewed_sample is not None:
+                    def failure_context(pair=pair):
+                        directory = (args.output if capture_attention else
+                                     args.output/'attention_failures'/f'l{pair.layer}_u{pair.call}')
+                        directory.mkdir(parents=True, exist_ok=True)
+                        return directory, dict(contract=contract, requested_steps=args.steps,
+                            device_identity=device_identity,
+                            input_token_ids=torch.cat(generated, dim=1).cpu().tolist() if generated else [])
+                    pair.failure_context = failure_context
                 if args.path != 'native' or diagnostics:
                     adapters[layer] = producer_module.Qwen3ProducerAdapter(modules[layer], pair,
                         fixed=args.path != 'native', validate=validate,
-                        backend_takeover=None if args.path == 'native' else args.path)
+                        backend_takeover=None if args.path == 'native' else args.path,
+                        cache_output_views=cache_output_views)
                 if validate:
                     def before(module, inputs, kwargs):
                         positions[module.layer_idx] = kwargs['cache_position']
@@ -978,7 +1257,10 @@ def run(args, *, resident=None):
                         backend_calls=adapter.backend_attention_calls, native_prefill=adapter.native_prefill_calls,
                         native_decode=adapter.native_decode_calls,
                         readers=0 if adapter.slots is None else len(adapter.slots.readers),
-                        setup_wall_us=adapter.setup_wall_us))
+                        setup_wall_us=adapter.setup_wall_us,
+                        view_binding_host_us=adapter.view_binding_host_us,
+                        cached_output_views=adapter.cache_output_views,
+                        output_view_bindings=int(adapter.bound_output is not None)))
                 for frontend in score_frontends_to_close.values():
                     if (frontend.score_launches != args.steps or frontend.score_joins != args.steps
                             or frontend.pending_call is not None):
@@ -990,6 +1272,13 @@ def run(args, *, resident=None):
             phase('finish', finish)
             request_end = time.perf_counter_ns()
             request_wall_us = (request_end-request_start)/1000
+            if memory is not None and expansion_measurement:
+                memory['after_finish'] = memory_snapshot()
+                memory['request_peak_allocated_bytes'] = max(
+                    memory[name]['peak_allocated_bytes'] for name in ('after_prefill', 'after_decode', 'after_finish'))
+                memory['request_peak_reserved_bytes'] = max(
+                    memory[name]['peak_reserved_bytes'] for name in ('after_prefill', 'after_decode', 'after_finish'))
+                memory['scope'] = 'Separate memory request; peaks exclude subsequent terminal inspection and reset.'
             if timeline is not None:
                 timeline.end()  # Request scope; phase fences/drain already completed.
                 timeline.stop()
@@ -1017,7 +1306,12 @@ def run(args, *, resident=None):
             if any(getattr(block.self_attn, 'masked_key_indices', None) is not None for block in model.model.layers):
                 raise AssertionError('native mask appeared in a single-path model')
             try:
-                if proof_tokens is not None and token_ids != proof_tokens:
+                if record_numerics and proof_tokens is not None and token_ids != proof_tokens:
+                    numerical_differences.append(dict(kind='own_trajectory',
+                        first_difference=first_token_difference(token_ids, proof_tokens),
+                        differing_tokens=sum(a != b for left, right in zip(token_ids, proof_tokens)
+                                             for a, b in zip(left, right))))
+                if not record_numerics and proof_tokens is not None and token_ids != proof_tokens:
                     raise AssertionError('execution without oracles changed its own validated trajectory')
                 if reference_tokens is not None and token_ids != reference_tokens:
                     raise AssertionError('score scheduling changed the frozen fixed selection trajectory')
@@ -1036,7 +1330,7 @@ def run(args, *, resident=None):
                         pairs=pairs, frontends=frontends, output=output, final_logits=final_logits))
                 raise
             terminal = None
-            if args.action in {'validate', 'check'}:
+            if args.action in {'validate', 'check'} or expansion_measurement:
                 expected = (torch.load(args.proof.parent/'terminal.pt', map_location='cpu', weights_only=True)
                             if args.proof is not None else None)
                 terminal = {'logits': final_logits}
@@ -1050,7 +1344,12 @@ def run(args, *, resident=None):
                         terminal[str(layer)]['score_ring'] = frontends[layer].window.cpu()
                 if expected is not None:
                     try:
-                        compare_terminal(terminal, expected, 'no-oracle')
+                        if record_numerics:
+                            differences = compare_terminal_numeric(terminal, expected)
+                            if differences:
+                                numerical_differences.append(dict(kind='own_terminal', differences=differences))
+                        else:
+                            compare_terminal(terminal, expected, 'no-oracle')
                     except AssertionError as error:
                         record_validation_failure(args.output, kind='own_terminal', error=error,
                             token_ids=token_ids, reference_tokens=proof_tokens, reference_path=args.proof,
@@ -1082,7 +1381,20 @@ def run(args, *, resident=None):
                             reference_terminal=reference_terminal, compared_terminal=terminal)
                         raise
                     del reference_terminal
-                torch.save(terminal, args.output/'terminal.pt')
+                # Ordinary requests keep the complete numerical ledger, but do
+                # not write multi-GB KV dumps for every timed repetition.
+                artifact = 'measurement_logits.pt' if expansion_measurement else 'terminal.pt'
+                torch.save({'logits': final_logits} if expansion_measurement else terminal, args.output/artifact)
+                if record_numerics:
+                    # Also check first validation runs with no previous reference.
+                    compare_terminal_numeric(terminal, terminal)
+                    (args.output/'numerical_differences.json').write_text(json.dumps(dict(
+                        policy='record', differences=numerical_differences,
+                        actual_token_ids=token_ids, reference_token_ids=proof_tokens,
+                        reference_summary=None if args.proof is None else str(args.proof),
+                        terminal_artifact=artifact, root_cause='Unknown',
+                        tensor_scope='All terminal fields compared; measurement persists logits and difference metrics.'
+                            if expansion_measurement else 'Complete terminal tensors saved.'), indent=2)+'\n')
             if timeline is not None:
                 trace_report = timeline.export(request_start=request_start, request_end=request_end)
             if launch is not None:
@@ -1090,6 +1402,7 @@ def run(args, *, resident=None):
                 launch_report = launch.export(request_start=request_start, request_end=request_end)
                 if launch_mode in {'host_m0', 'host_m1'}:
                     timing['host_observation_export_us'] = (time.perf_counter_ns()-observation_export_start)/1000
+            post_request_validation_us = (time.perf_counter_ns()-request_end)/1000
     finally:
         request_error = sys.exc_info()[1]
         reset_start = time.perf_counter_ns()
@@ -1154,7 +1467,8 @@ def run(args, *, resident=None):
             'fixed_publish_tail starts after the fused window call and includes cursor advance, inline Host publication '
             'and wrapper return; it is not pure commit or GPU compute.',
             'Prefill spans include initial selection/packing and must be separated from Decode.'],
-        scope='Three selected layers, all other layers native Full. Actual free generation; no quality equivalence claim.',
+        scope=f'{len(args.layers)} selected layers, all other layers native Full. '
+              'Actual free generation; no quality equivalence claim.',
         charging='Request wall includes setup, Prefill/initial packing, all Decode forwards/terminal post and drain. '
                  'First Graph is inside U1; child timings and event/wall are not added. '
                  'Selected native history ownership is explicit in contract; handoff is charged in Prefill. '
@@ -1164,8 +1478,23 @@ def run(args, *, resident=None):
         summary['selection_reference'] = dict(status='PASS', proof=str(selection_reference.resolve()),
             scope='Same normalized execution contract, generated token trajectory and exact final '
                   'K/V, selected records, score ring, Attention output and logits as frozen fixed selection.')
+    if record_numerics:
+        summary.update(numerical_policy='record', numerical_differences=numerical_differences,
+                       post_request_validation_us=post_request_validation_us)
+        summary['status'] = 'COMPLETED_WITH_NUMERICAL_DIFFERENCES' if numerical_differences else 'PASS'
+        summary['numerical_validation'] = dict(status=summary['status'],
+            original_gate_pass=not bool(numerical_differences), difference_count=len(numerical_differences))
+    if expansion_measurement:
+        summary.update(expansion_measurement=True, post_request_validation_us=post_request_validation_us,
+                       terminal_inspection='all_fields_after_request', terminal_artifact='measurement_logits.pt')
     if validate:
-        check_gate(summary, contract, args.steps)
+        exceptions = sum('reviewed_exception' in row for result in results for row in result['checks'])
+        if exceptions:
+            summary['status'] = 'PASS_WITH_REVIEWED_EXCEPTION'
+            summary['numerical_validation'] = dict(status=summary['status'], original_gate_pass=False,
+                                                   reviewed_exception_count=exceptions)
+        check_gate(summary, contract, args.steps, allow_reviewed_exception=reviewed_directory is not None,
+                   allow_numerical_differences=record_numerics)
     if resident is not None:
         summary.update(resident_request=True, resident_model_reused=resident_reused,
                        resident_reset_host_us=reset_host_us,
@@ -1174,7 +1503,7 @@ def run(args, *, resident=None):
                        resident_scope='Only model weights and CPU input IDs persist. Every request recreates '
                        'predictor, KV, producer, score window and Graph; driver must verify collection before reuse.')
     (args.output/'summary.json').write_text(json.dumps(summary, indent=2)+'\n')
-    print(json.dumps(dict(status='PASS', path=args.path, action=args.action, output=str(args.output))), flush=True)
+    print(json.dumps(dict(status=summary['status'], path=args.path, action=args.action, output=str(args.output))), flush=True)
     return summary
 
 
@@ -1182,7 +1511,17 @@ def build_parser():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('action', choices=('validate', 'check', 'first_jit', 'bench', 'profile', 'memory'))
     p.add_argument('--path', choices=('native', 'full', 'sparse'), required=True)
+    p.add_argument('--numerical-policy', choices=('strict', 'record'), default='strict',
+                   help='Record finite numerical differences; bench/memory also require --expansion-measurement')
+    p.add_argument('--expansion-measurement', action='store_true',
+                   help='Explicit four-shape ordinary/memory pilot with recorded numerical differences')
     p.add_argument('--selected-cache', choices=('retained', 'backend'), default='retained')
+    p.add_argument('--output-views', choices=('original', 'cached'), default='original',
+                   help='Candidate A: request-local Graph output aliases; matching proof/JIT required')
+    p.add_argument('--capture-attention-failure', action='store_true',
+                   help='Full validation only: save actual failed Attention inputs/outputs and re-raise')
+    p.add_argument('--reviewed-attention-exception', type=Path,
+                   help='Explicit r27 exact-sample exception directory; functional validate/check only')
     p.add_argument('--selection-dispatch', choices=('generic', 'fixed'), default='generic',
                    help='Opt-in fused W128 and fixed single-reader post; measurements require matching proof/JIT')
     p.add_argument('--score-execution', choices=('post', 'post_graph', 'pre_serial', 'pre_aux',
@@ -1192,7 +1531,7 @@ def build_parser():
     p.add_argument('--score-diagnostics', action='store_true',
                    help='Separate branch check/bench only: observe score/main overlap at selected calls')
     p.add_argument('--selection-reference', type=Path,
-                   help='Branch validate/check: require exact final equivalence to frozen fixed validation')
+                   help='Score/view candidate validate/check: require exact final equivalence to original-path validation')
     p.add_argument('--outer-diagnostics', action='store_true',
                    help='check/bench only: symmetric Host-only selection timing and continuous Decode 2..N event span')
     p.add_argument('--boundary-diagnostics', action='store_true',

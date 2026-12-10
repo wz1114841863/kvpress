@@ -1,6 +1,22 @@
 # KVzap 系统层研究收敛与统一时间线审查
 
-更新：2026-12-02；实验于2026-12-01执行。
+更新：2026-12-10；最初完整请求观测于2026-12-01执行。
+
+**r33已完成复核，首批四配置按r32+r33补齐（2026-12-10），见§22.18。** 18:33:45退出0，9阶段、14次新请求及监视器正常，无新增数值差异。36层16K采用r32前五组+r33第六组，Sparse Decode慢13.820%、完整请求慢15.074%，均0/6回本；独立显存测得总allocated减少1315.675MiB，KV池减少63.084%。原失败组仍保留并排除；不同来源明确登记，不扩展配置或启动新实验。
+
+**r32已审查，属于部分完成（2026-12-10），见§22.16。** GPU1前三个配置的普通O和显存测量完整；3层4K、36层4K、3层16K完整请求分别慢2.209%、17.781%、1.437%。36层16K六组计时已落盘，但末组请求外终态检查期间出现资源观测缺口，17:10:19退出1，独立显存及最终汇总未执行；末组不改判通过。没有新数值差异类型，8组同路径reset终态彼此及r31对应无oracle结果exact。已分配显存减少不等于延迟收益；不追加实验。
+
+**r31扩展矩阵已完成并复核（2026-12-10），见§22.13。** 六个新配置、12次validate和24次无oracle重置均执行完成，监视器正常。三层4K、三层16K、36层16K全部原检查通过；18/36层短Full终态差异、36层4K的旧Full Attention样本超限及Sparse生成分歧按授权记录。没有新性能结果，根因仍未普遍归因于库。
+
+**最新结果：r30九层Y参考与完整重置通过，18层首次Full无oracle请求出现第72个生成token分歧，14:30:25退出1，见§22.11。** 监视器正常，扩展矩阵尚未完成；36层及本轮长输入阶段未执行。原X/Y记录和门槛保留，未启动新实验。
+
+**最新结果：r29第一阶段诊断于2026-12-10 13:08:35正常收尾，四次请求仍被r28原终态门槛拒绝，见§22.9。** A1/A2带oracle与B1/B2无oracle实际终态全部相同，且与r28失败请求、r26 GPU3已通过的九层Full参考逐值一致；本轮没有复现A/B彼此不同。因A未匹配r28参考，局部观测按预设条件未启动，没有首算子或历史行时间序列。监视器正常STOPPED；原门槛与失败记录保持，不启动新实验。
+
+**最新结果：r28于2026-12-10 11:43:12在GPU4因新的无oracle终态一致性失败停止，扩展功能验证未完成，见§22.7。** 三层短配置全部通过；九层短Full/fixed数值验证通过，但第一次Full无oracle请求的终态logits/KV/Attention不再与自身参考逐值一致。监视器正常STOPPED、无采样冲突或gap。36层4K尚未运行，r27已登记例外触发0次；不能称该例外的完整模型验证已通过。原门槛和失败证据保留，未启动新实验。
+
+**最新结果：r27 GPU4异卡复现与保存输入诊断已完成，详见§22.4。** 模型仍在原数值门槛下拒绝；已捕获Layer34/U251的实际张量。默认直接FA、Attention-only Graph与varlen逐位复现失败输出，num_splits=1单点对照通过；未修复生产路径、未放宽门槛或启动新实验。
+
+**后续离线定位见§22.5：** 源码与已安装二进制Host分派表明本次Full的num_splits=1会切换Kernel家族；默认分片路径的BF16中间权重转换能在CPU数学重建中产生跨舍入边界的误差。但CPU重建尚未解释单分片CUDA输出，指令级原因仍未闭合；研究验证受阻，生成质量影响未测。
 
 当前研究推进收敛为：在已完成旧制品审查的基础上，建立Full与fixed post完整请求的O/Trace观测，再重建执行依赖与生命周期期限，形成资源和延迟双账本，据此判断哪些系统机制值得继续研究。
 
@@ -1785,3 +1801,1154 @@ FFN先入队的10/18点，评分首Kernel实际到FFN结束后才开始；成熟
 **归档与Drive同步（2026-12-08）。** 已原位更新[系统研究文档§14](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)和[Phase 2第二十九节](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)，并更新两份文档首页状态；回读确认原历史正文和31张原生表格保留，新增普通O结果表逐格核对。同步涵盖r21端点修正、r22完成与监视证据、普通O、M0/M1扰动和Unknown，不作为后续执行授权。
 
 本次本地提交范围为O/M0/M1观测实现、测试、r21离线分析与r22复核脚本、必要的小型结果摘要及现有研究文档。准备器及测试依赖的r21启动器、review、监视器和监视器测试模板一并纳入，避免新检出缺失；大型Tensor、SQLite/Trace和源码压缩包留在原结果目录，不进入Git。238个部署源码文件与r22归档逐字节一致，沿用已完成的267项远端测试及24项监视器测试；本轮仅做语法、差异、提交范围及文档回读检查，没有重跑模型或性能实验，也不执行git push。
+
+## 17. 三层Attention与完整36层执行：原始Trace离线研究（2026-12-08）
+
+### 17.1 研究问题、原件与可复跑入口
+
+按用户授权，接续Drive系统文档§15及Phase 2第三十节，仅用本地完整模型Trace研究：L0/L17/L35的Attention节省在36层中占多少、能否推动模型完成，以及Predictor/Mature在依赖图中的作用。**没有扩大接管层、修改生产执行、启动GPU/模型/性能实验或新增Trace。** 以下活动与依赖观察来自2026-12-01 r2的原fixed同stream路径，不是r19/r22的MLP Graph成本，也不替代r21辅助分支交叠证据。
+
+重新流式读取`co_design_kvzap_request_trace_node01_20261201_r2/received/request_trace_comparison/`中的两份bench原件：
+
+| 原始请求目录 | request_trace.json字节数 | 原始事件数 | GPU活动／唯一API关联 |
+| --- | ---: | ---: | ---: |
+| `05_bench_full_T` | 1,621,318,864 | 5,420,966 | 555,236 / 555,236 |
+| `04_bench_fixed_T` | 1,635,609,482 | 5,473,093 | 560,063 / 560,063 |
+
+两份sidecar、summary、原资源审查、执行源码归档及旧逐事件审查均存在。解析复用`review_trace_stream.StreamJSON`及现有`analyze_kvzap_request_trace.py`的时钟、scope和CUPTI关联逻辑；新增实验内[离线脚本](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/review_model_layers.py)，schema为`kvzap-model-layers-1`。文件大小、mtime、解析器及关联覆盖写入`full/sparse_extraction.json`；没有为此增加原件哈希清单。两份bench的Host四端点偏移交集均通过；GPU使用同次CUPTI关联时钟，物理校准精度及绝对无活动丢失仍Unknown。
+
+输出在[offline_model_20261208](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_model_20261208/)，原始Trace及旧分析未覆盖。重新解析原件需指定一个不存在的新输出目录：
+
+```bash
+python3 -B analysis/experiments/co_design_kvzap_request_trace_node01_20261201_r2/review_model_layers.py --output /tmp/kvzap_model_layers_new
+```
+
+已生成目录可使用`--reuse-extract`重新计算表格和图；会先检查原件size/mtime与提取记录一致，不再重新读取巨型JSON。运行只用CPU；本轮完整解析放在本地`tmux kvzap:offline-model-1208`，没有远程任务。
+
+### 17.2 分类、覆盖与比较合同
+
+**Verified：** 每路四类模型范围均完整覆盖36×258；每路有9,252个实际Decode层调用、各9,252个Attention Main及Combine。三接管层各257次Replay，Full每次6个Kernel、Sparse每次5个。首次Graph准备中另有每路9个Main＋9个Combine预热活动，全部单列到`decode_graph_setup`，没有混入257次实际Attention；Prefill call0也单列。
+
+GPU活动先通过唯一correlation关联CUDA API，再沿同线程Host scope找layer/call，**不按GPU时间落入某个Host范围来猜层号**。QKV投影根据Attention范围内的`aten::linear`提交归属识别，每层每call恰好三次，36×258检查全部通过；o_proj、FFN及模型末端投影分别归属。Flash/FMHA实际Kernel按Main/Combine识别；后端fill/update与评分/成熟按源码、范围和Kernel共同识别。Attention范围内剩余的norm/RoPE/原生Cache等活动保留粗分类，未把它们全部归为KV搬运；未分类模型/runtime活动另列。分类为互斥Kernel活动，不相加父子Host跨度。
+
+**比较限制：** Full/Sparse提示、逻辑长度与Q/new-KV形状合同相同，但自由生成从第3个token分歧，Sparse历史KV集合不同；Trace关闭了逐算子shape/Tensor记录，也未保存逐步各head的真实可见KV长度。本轮逐call表采用“同层、同call索引的描述性对照”，不称为相同hidden/QKV输入的配对反事实。即使前两个输入token相同，也没有逐层激活相等的证据。Sparse可见长度缺项为Unknown，不能用4096+call逻辑长度冒充实际Sparse读取量。
+
+### 17.3 36层活动分布与三层收益规模
+
+**Verified，严格为捕获的Kernel活动累计。** 257步实际Decode中，Full全部36层Attention Main＋Combine为**316.961096ms**；其中三接管层25.731553ms，占全部Attention活动的**8.118%**，其余33层291.229543ms。三层在全部Full Decode Kernel活动5693.829515ms中只占**0.452%**。这不是根据3/36推算，也不是普通wall占比。
+
+三层局部账本如下，单位ms，均只计257次实际调用：
+
+| 层 | Full Main / Combine | Sparse Main / Combine | Attention活动减少 | Sparse Predictor | Sparse Mature |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 5.828 / 2.681 | 2.655 / 2.210 | 3.644 | 5.678 | 0.688 |
+| 17 | 5.920 / 2.704 | 4.290 / 2.523 | 1.811 | 5.732 | 0.645 |
+| 35 | 5.907 / 2.691 | 2.498 / 1.801 | 4.299 | 5.736 | 0.690 |
+| 合计 | 17.655 / 8.077 | 9.443 / 6.535 | **9.754** | **17.147** | **2.022** |
+
+三层Attention活动下降37.905%，但9.753562ms只相当于全部Full Decode Kernel活动的**0.1713%**，平均每个完整Decode步37.952µs、每个接管层调用12.650µs。这里的“每步”是257步Kernel活动差的算术平均，**不是普通单步wall加速**。L0/L17/L35的Full Attention每call均值分别33.109/33.557/33.457µs，Sparse为18.932/26.512/16.728µs；完整中位数、P05/P95及逐call原数据见CSV/JSON。
+
+三层QKV供给Full/Sparse为1.857425/2.703189ms，KV更新为4.658595/4.188913ms；后端Replay整体减少9.377480ms。Sparse另加Predictor/Mature 19.168858ms，因而这个有限设备活动账本净增9.791378ms。它说明当前实现增加的活动量不可忽略，**不等于算法必然开销、普通请求额外延迟或CPU成本**。
+
+![36层Attention分布及完整模型活动构成](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_model_20261208/model_activity.png)
+
+### 17.4 完整模型工作构成与未归属项
+
+下表为全部36层**实际Decode**的互斥Kernel活动，首次Graph准备单列，单位ms：
+
+| 类别 | Full | Sparse | Full活动占比 |
+| --- | ---: | ---: | ---: |
+| FFN | 2370.373 | 2378.299 | 41.635% |
+| QKV投影 | 533.767 | 537.380 | 9.375% |
+| Attention输出投影o_proj | 371.519 | 372.772 | 6.526% |
+| 模型末端LM head投影 | 220.142 | 220.229 | 3.867% |
+| 全部Attention Main＋Combine | 316.961 | 313.002 | 5.567% |
+| norm/残差/RoPE/原生Cache等粗分类 | 1853.586 | 1887.664 | 32.557% |
+| 三层供给与KV更新 | 6.516 | 6.892 | 0.114% |
+| 三层Predictor/Mature | 0 | 19.169 | 0 |
+| 其他模型/runtime未细分 | 20.420 | 20.878 | 0.359% |
+| 合计 | **5693.284** | **5756.286** | 100% |
+
+另有首次Graph准备Kernel活动Full/Sparse 0.545509/0.384319ms，加入后与旧§12账本5693.829515/5756.669864ms一致。Memcpy/Memset在机器可读账本中单列，不混入上表Kernel分母；Kernel内访存并未计为实际HBM事务。Prefill Attention活动41.289598/40.888076ms单独保留，不能混入Decode。
+
+未接管33层的Attention活动在两份Trace间也相差+5.794170ms，所以全部Attention的观察差为−3.959392ms，而非三层的−9.753562ms。它提示跨进程轨迹、频率和执行条件差异需要保留，**不能把未接管层的变化也归因于Sparse机制**。完整Kernel活动差也不能填入普通O的模块成本账本；较大的norm/RoPE/Cache粗分类仍不能精确分配到每种机制。
+
+### 17.5 依赖图、后继提交与关键路径边界
+
+导出完整CUDA API节点、GPU节点、同线程/stream顺序及CUPTI提交边，并补充来源于冻结源码/模型合同的hidden、投影、Attention、残差/FFN、层间和跨步生成依赖；稀疏部分另含W128成熟、post(t)→U(t+1)、DROP复用与KV Reader/Writer关系。每条边保留类型、依据及原始event index。资源竞争单独为Unknown，没有凭重叠建立竞争依赖。未恢复的Event目标、静态Graph内部拓扑及全部Tensor地址读写关系仍为空。
+
+**Verified：** 两份历史Trace的实际Decode捕获GPU活动均在stream7，跨stream活动交叠为0；三层Attention、Predictor/Mature因此确实位于这条观察到的stream执行链。**这不否定r21 FFN候选已有的交叠，也不证明它们都位于完整Host/GPU最长关键路径。** 当前图是有类型、已检查时间一致性的部分DAG，普通O以及完整Trace的可解释关键路径长度均保留null。
+
+进一步逐点检查后继API，得到以下Trace内边界，单位µs；每项均771个点：
+
+| 前驱GPU完成→后继Kernel启动API开始 | 均值 | 中位数 | P05—P95 | 正间隔点 |
+| --- | ---: | ---: | ---: | ---: |
+| Full Attention Combine→o_proj | 78.305 | 72.726 | 68.960—87.552 | 771/771 |
+| Sparse Attention Combine→o_proj | 91.971 | 89.729 | 79.543—103.817 | 771/771 |
+| Sparse Mature→残差/post-attention norm首活动 | 74.269 | 72.226 | 69.583—80.261 | 771/771 |
+| Sparse Mature→FFN首活动 | 356.174 | 341.274 | 332.726—403.076 | 771/771 |
+
+全量GPU流记录另外确认：三层Attention Combine的下一条捕获活动确实都是o_proj；Sparse Mature的下一条确实都是残差/post-attention norm，未在两者间观测到另一个GPU活动。Mature→FFN范围中包含残差、norm及其提交等必要工作，不能把341µs全部称为Host空等。上述全部是**实际GPU完成到实际launch API开始**，不是Host函数跨度，也不是Event等待时长；没有观测活动仍不构成绝对GPU空闲证明。
+
+**Inference（条件判断）：** 若保持这份Trace中的Host提交时序不变，仅让Attention更早结束，不能使尚未提交的o_proj提前执行；仅缩短Mature也不自动让残差/norm提前提交。这为“局部Kernel变快不一定推动模型完成”提供了具体边界，但不证明普通O收益为零，也不确定是否存在可通过改变提交组织消除的间隔。Profiler/Hook自身、Python运行时、库准备及真实同步各占多少仍Unknown，不能把这些间隔都算成可消除CPU成本。
+
+三层U129代表性图使用实际活动端点（相对本层Attention Main开始），节点同时标活动累计和首尾范围，二者不混算：
+
+![L0 U129部分执行DAG](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_model_20261208/dag_L0_U129.png)
+
+![L17 U129部分执行DAG](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_model_20261208/dag_L17_U129.png)
+
+![L35 U129部分执行DAG](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_model_20261208/dag_L35_U129.png)
+
+### 17.6 Predictor与Mature在图中的职责
+
+Predictor读本层Attention输入hidden，不依赖当前Attention输出；`Attention/o_proj→Predictor`是当前fixed执行顺序，不是评分算法的数据依赖。当前评分`s_t`到`D(t+128)`的关系来自算法；当前融合Mature同时读旧环槽、产生DROP并写入新评分，因此`Predictor(t)→Mature(t)`也是现有融合实现的输入耦合，不能只挪调用而忽视环槽/hidden/DROP所有权。
+
+本次成熟决定`D_t`由下一步`U(t+1)`消费；它不直接作为本步FFN的数据输入，但在fixed同stream中先执行，Host也先完成post再推进后续模型。768个请求内存在下一消费者的点，Mature完成至下一同层后端Graph启动API的间隔最小64.818ms、中位65.897ms；最后三次post没有下一消费者，不补造。该结果只证明这些Trace选点的成熟工作已经提前完成，**不是65ms空闲资源、可任意延期的slack或消费者GPU stall测量**。
+
+因此前端有两种不同作用：提供算法必需的未来选择结果；在当前实现中增加GPU活动及Host提交/状态交接关系。19.169ms的设备活动、与其他活动的执行顺序、暴露在普通关键路径上的延迟，是三个不同结果。不能由“评分分支理论独立”推出“移到辅助stream一定有收益”。
+
+### 17.7 条件收益边界、普通O与研究判断
+
+| 情景 | 活动量/ms | 相对Full完整Decode Kernel活动 | 能否作为普通wall收益上限 |
+| --- | ---: | ---: | --- |
+| 本次三层Attention活动差 | 9.754 | 0.1713% | 不能；描述性Trace差 |
+| 假设三层Main/Combine全部消除 | 25.732 | 0.4519% | 不能；仅可消除活动量上限 |
+| 假设36层都具有三层加权37.905%的活动降低率 | 120.144 | 2.1101% | 不能；纯情景，未计新增前端，未验证全层质量/实现 |
+
+禁止将这些比例代入Amdahl公式制造普通wall上限。Trace本身对原O的扰动为Full2.277倍、Sparse1.829倍，且快慢顺序反转。普通O必须独立看：[ordinary_cohorts.csv](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_model_20261208/ordinary_cohorts.csv)保留r2、r19、r21、r22各自样本和合同，不合并、不以Trace活动回填O。r19仍是六block普通配对依据：fixed/辅助Graph相对Full请求分别多197.216/165.149ms，所有Sparse 0/6组请求回本；r21只有每路2次O，r22有组间方向反转及前后O波动，不能用它们验证0.1713%的普通收益或关闭关键路径归因。
+
+**Verified：** 三层局部Attention活动降低，且它们的结果进入真实36层模型依赖；这项节省只覆盖本工作负载很小的全模型Kernel活动。当前fixed Trace中前端确实串入执行链，但在下一消费者之前很早完成。后继提交存在已观测间隔，完整普通请求尚无稳定净收益。
+
+**Inference：** 当前4K/257步、仅三层接管配置的收益预算很小，是局部优化难以产生可见模型增益的重要背景；仅增加并行机会不足以保证收益。后续研究应先决定该覆盖范围/工作负载是否适合验证目标效应，以及需要怎样的因果对照，再决定是否改机制。
+
+**Unknown：** 普通O中Attention的真实边际收益及可信wall上限，Host间隔的可消除部分，Predictor/Mature的关键路径暴露比例，真实资源竞争、HBM/L2和能耗，长输入/输出与全层Sparse的质量及系统表现。现有原件不缺失；缺的是这些原采集未记录或无法低扰动外推的字段。若要继续，只应另行讨论能隔离三层Attention变化的普通O对照，以及少量完成/提交边界是否能低扰动观察；本轮没有实现或启动补测。
+
+### 17.8 制品、复核与本轮修改范围
+
+| 制品 | 内容 |
+| --- | --- |
+| `attention_36_layers.csv/json`、`full/sparse_layer_distribution.csv` | Prefill/Decode分离的36层分布、样本数、均值、中位数与分位数；仅三层提供Sparse接管对照 |
+| `full/sparse_layer_calls.csv`、`selected_call_comparison.csv` | 两路各9,288个层调用，合同形状/逻辑长度、未知Sparse可见长度和同序号描述性对照 |
+| `selected_layer_ledger.csv`、`full/sparse_activity_composition.csv` | 三层Main/Combine、供给/更新、Predictor/Mature及全模型互斥活动账本 |
+| `full/sparse_gpu_nodes.csv.gz`、`*_api_nodes.csv.gz`、`*_observed_edges.csv.gz`、`*_semantic_edges.csv.gz` | 可追溯原始event index的节点、提交/顺序及源码语义边；完整Host/GPU关键路径仍未知 |
+| `full/sparse_handoffs.csv`、`*_representative_endpoints.json`及四张PNG | 实际后继提交边界、三层代表性部分DAG和整体活动图 |
+| `summary.json`、`conditional_scenarios.csv`、`ordinary_cohorts.csv`、`evidence_boundaries.json` | 收益规模、条件情景、分轮O对照及缺失字段/边界 |
+| `validation.json`、`full/sparse_extraction.json` | 覆盖、关联、时钟、排除预热、数值复算与DAG核验 |
+
+**已执行的CPU复核：** 两原件完整解析到EOF；各阶段Kernel累计与原分析器独立结果一致；全部逐层调用、QKV三投影、771次Replay及被排除的预热数量符合源码；提交API开始不晚于对应GPU开始；来源明确的依赖边时间顺序一致，并通过严格前进时间排序证明导出图无环。无环只证明该部分图自洽，不证明所有真实依赖已捕获。图像已查看，CSV/JSON与报告数值相互核对。
+
+离线脚本首次汇总将`token_ids`的`[batch,tokens]`误按一维读取，汇总阶段退出；已修正为显式batch=1及257-token检查，原日志/退出码保留。两份原始提取不受影响，复用已通过提取重新完成汇总与复核；这是本地分析脚本问题，不是新的模型失败或原Trace损坏。
+
+本轮新增的仅为实验内离线分析脚本和派生制品，并更新本报告、总览及README；生产代码、环境、原始结果及冻结门槛不变。没有git提交/push或Drive写入。
+
+## 18. Attention局部节省能否推进后继模型：提交关系与端点离线审查（2026-12-08）
+
+### 18.1 范围与证据合同
+
+把问题A（Attention→o_proj提交）和问题B（三层节省向后传递）合并为同一个问题：**局部Attention更早完成，是否会使后继模型更早执行，直至改变完整Decode完成时间？** 本轮仍只审查原r2完整Full/fixed Trace和冻结源码，未启动新的模型、GPU、性能或Profile实验，未实现优化候选。r2的fixed为原同stream路径，不把结果直接套到后来的MLP Graph或辅助stream候选。
+
+复用§17的GPU/API关联与时钟结果，再完整流式读取两份原件中的CPU算子，专门保留每个接管层`cudaGraphLaunch`返回至o_proj启动API之间的活动；每路771个窗口。入口为[review_model_successors.py](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/review_model_successors.py)，派生结果独立保存在[offline_successors_20261208](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_successors_20261208/)，未覆盖§17结果。可复跑命令如下，输出目录必须不存在：
+
+```bash
+python3 -B analysis/experiments/co_design_kvzap_request_trace_node01_20261201_r2/review_model_successors.py --output /tmp/kvzap_successors_new
+```
+
+Full/Sparse是两个受扰动的独立请求，自由生成轨迹不同。跨路径比较只能对齐相同layer/call的**相对时间偏移**；没有共同GPU时钟原点，也没有“只改变该Attention、其余相同”的干预。以下所有端点差均为描述性观察，不叫因果传递量。§17的72.7/89.7µs仍是Trace中位间隔，不是普通O已确认的可消除延迟。
+
+### 18.2 A：源码没有要求CPU等Attention完成才能提交o_proj
+
+已对照r2的`code.tar.gz`与当前源码。以下7个方法的AST相同：`_FixedProducerConsumer.execute_fixed`，`Qwen3ProducerAdapter.backend_attention/forward`，`RequestTrace.begin/end/_module_hooks`，`FixedSingleKVzapFrontend.forward_hook`；具体旧/新行号在`source_and_endpoint_review.json`。
+
+当前热路径是：
+
+1. [execute_fixed](../../kvpress/research/sparse_kv_live.py#L154)提交后端Graph；更新Host的token/call/phase计数，返回持有的`graph_output`。Graph包含供给、KV更新、Attention Main/Combine。
+2. 经pair服务包装返回到[backend_attention](../../kvpress/research/sparse_kv_producer.py#L920)，检查输出对象、shape/dtype/device、phase及owner，保存借用引用，作transpose。
+3. [adapter.forward](../../kvpress/research/sparse_kv_producer.py#L944)作reshape/contiguous，确认当前输出存在，然后调用`m.o_proj(output)`。bench的`validate=False`，数值oracle、`torch.equal`及finite检查不在这个热路径中。
+4. Trace的o_proj pre-hook先建立记录范围；Linear内部再作视图/转置/矩阵乘法分派，最终提交投影Kernel。
+
+**Verified（源码合同）：** Python顺序要求先走完前面的Host调用，再走到o_proj；它不要求前面的GPU Kernel已结束。`graph_output`地址在Graph构建后已存在，shape和视图也不需要把结果读回CPU。当前稳态Replay不再逐步调用FlashAttention Python/C++前端；FlashAttention调用已在首次准备/捕获阶段形成Graph节点。首次构建的同步仍完整计入U1，不能拿它解释之后每步的间隔。
+
+官方[PyTorch 2.10 CUDA语义](https://docs.pytorch.org/docs/2.10/notes/cuda.html#asynchronous-execution)说明CUDA操作通常异步排队，同stream执行顺序负责依赖；[2.10的CUDAGraph实现](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/cuda/CUDAGraph.cpp#L184-L208)在当前stream调用`cudaGraphLaunch`，只有旧于CUDA 11.4的driver分支另有同步。当前cu128路径及实测API均不支持“Replay必须等Attention执行完”的解释。这里是接口允许提前提交，不是保证每次API一定在GPU完成前返回，也不是保证提前提交有净收益。
+
+### 18.3 A：全量Trace把“接口等待”与“Host尚未走到提交”区分开了
+
+**Verified：** Full/Sparse各771次Graph启动API都在对应Attention完成前返回；但o_proj启动API均在Attention完成后才开始。两路每个窗口只捕获到一次`cudaDriverGetVersion`；没有捕获到`Synchronize`、Event Wait、Memcpy、Malloc或Free API。CPU算子只有transpose/as_strided/reshape/view、Linear/t/matmul/mm；没有捕获到输出clone/copy活动。这与返回同一Graph结果视图、随后同stream投影的源码吻合。
+
+从Graph启动API返回至o_proj启动API，按Host端点切成不重叠区间，均值如下，单位µs：
+
+| 端点区间 | Full | Sparse | 可以说明什么 |
+| --- | ---: | ---: | --- |
+| Graph API返回→Graph记录范围结束 | 15.524 | 13.172 | Replay尾部、driver版本查询及记录范围收尾 |
+| Graph范围结束→后端step范围结束 | 13.179 | 13.616 | Host状态更新、包装及记录器收尾所在区间 |
+| step结束→o_proj记录范围开始 | 53.737 | 57.106 | pair/adapter返回、元数据检查、视图与模块pre-hook所在区间 |
+| o_proj记录范围开始→aten::linear开始 | 9.873 | 9.879 | 记录器/Hook返回至Linear入口 |
+| aten::linear开始→启动API开始 | 32.378 | 32.275 | PyTorch/库分派准备所在区间 |
+| 总计 | **124.691** | **126.047** | 每个样本的区间和均已核对 |
+
+这些是边界之间的经过时间，**不是各函数独占CPU工作，也不是普通O可删除费用**。总区间与Attention执行有部分重叠，所以不能再把它加到Attention Kernel时间或72.7/89.7µs上。CPU算子区间去重后的覆盖中位数约36.6/36.4µs，其余未落在CPU算子范围中的中位数约82.4/85.7µs；后者仍混有Python、Hook、Profiler、库/系统调度等，不能全部标成Python执行或空等。
+
+**Inference：** 在这份Trace里，短Attention已经执行完，Host仍在后继提交路径上。它解释了为何缩短Attention并不自动让o_proj同比提前；没有发现需要解除的显式GPU→CPU同步屏障。具体哪段普通Host路径值得缩短及其收益仍Unknown。
+
+### 18.4 B：逐层跟踪实际开始/完成端点
+
+两路各771行`*_successor_endpoints.csv`保留原始事件关联，以及Attention、o_proj、残差/norm、FFN、层输出、下一消费者、LM head、当前call最后GPU活动、Host模型返回的起止时间。所有“前驱完成≤后继实际执行开始”的检查通过。**L35之后是final norm和LM head，没有同一步的Layer 36；下一token的Layer 0另列，未冒充相邻层。** final norm按源码顺序及8个算子Kernel归属识别，没有声称捕获了Tensor地址。
+
+下表以每路每call自己的Attention Main开始为零，对相同call计算`Sparse偏移−Full偏移`，然后取257个差的中位数；单位µs。负数仅表示该相对偏移更短，正数表示更长，**不是跨请求共享时钟下的提前/延后，更不是因果效应**。
+
+| 层 | Attention结束 | o_proj开始 | FFN开始 | 下一消费者开始 | 同一步LM head结束 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| L0 | −14.048 | +3.552 | +335.618 | +340.450（L1） | +956.314 |
+| L17 | −6.977 | +2.879 | +347.043 | +347.938（L18） | +665.489 |
+| L35 | −16.703 | +2.465 | +342.467 | +346.818（final norm） | +346.788 |
+
+这里Attention用的是实际Main首开始到Combine末完成的跨度，包含两Kernel之间间隔，故不等于§17的Kernel活动累计。完整CSV还包含o_proj、FFN、下一消费者的结束端点，以及以层首GPU活动、Host模型调用开始为锚的另外两组对齐，避免只选择一个有利原点。
+
+**Verified（描述性）：** 三层Attention跨度都更短，但o_proj的相对开始没有显示相同幅度的缩短；相对FFN开始的偏移反而更大。Sparse的o_proj→FFN之间确实执行了fixed Predictor/Mature、Host检查和发布，另有残差/norm。约335—347µs的偏移差混合了这些活动、提交和观测扰动，不能称作Predictor/Mature纯成本，不能证明将它们并行就能回收该数值。
+
+![U129实际后继端点范围](../experiments/co_design_kvzap_request_trace_node01_20261201_r2/offline_successors_20261208/successor_ranges_U129.png)
+
+图中横条是实际首尾端点范围而非Kernel活动累计；每条路径独立以其Attention开始对齐，只展示U129代表调用，结论统计仍使用全部257次。
+
+### 18.5 FFN之后不是同一种提交现象；模型返回也不是GPU完成
+
+从FFN最后Kernel结束到下一消费者首Kernel开始，中位数为：
+
+| 层／下一消费者 | Full | Sparse | 下一消费者启动API开始早于本层最后残差完成的次数（Full / Sparse） |
+| --- | ---: | ---: | ---: |
+| L0→L1 input norm | 6.784µs | 10.496µs | 223/257 / 192/257 |
+| L17→L18 input norm | 6.881µs | 7.488µs | 217/257 / 222/257 |
+| L35→final norm | 6.656µs | 6.816µs | 249/257 / 246/257 |
+
+这段还包含必需的层末残差，不能全部叫等待。表中统计的是API**开始**，不是API返回或内部enqueue时刻；此前“多数后继已提前提交”的表述过强。§19进一步区分API开始/返回：部分调用确有API返回早于前驱完成的证据，证明Python模型能够提前提交有数据依赖的后继计算，但不能将原表所有调用称作提交已完成。Attention边界的“晚提交”不能推广到所有模型边界。当前同stream Trace未提供这里存在跨stream资源竞争的证据；未恢复完整地址依赖、资源计数器，竞争归因仍Unknown。
+
+两路全部257次Host模型调用返回都早于该call最后捕获GPU活动（本轮为LM head）完成。因此不能用Python `model(...)`返回时刻当作单步GPU完成，更不能把这些Host跨度与GPU跨度相加。完整Decode采用原阶段末Event同步后的wall time。
+
+还需要解释为何这份Trace的Sparse完整Decode反而更短：
+
+| 观测范围 | Full | Sparse | 解释边界 |
+| --- | ---: | ---: | --- |
+| U1的Host模型调用跨度 | 3852.950ms | 2201.942ms | 含首次Graph准备等；不是Attention服务时间 |
+| U2—U257的Host模型调用跨度之和 | 16911.563ms | 17205.720ms | Sparse多约294.157ms；仍是Trace，不是普通O |
+| 全部Decode阶段wall，含U1及末端同步 | 20770.595ms | 19413.988ms | Sparse少约1356.606ms，不能归因于三层Attention |
+
+首次调用的Host跨度差约1651.008ms在算术上主导了两份Trace的整体方向；没有证明这1651ms均是Graph成本，也没有证明Sparse机制导致它下降。U1没有从正式计费中删除，单列只是解释为何“Trace总时间更短”与局部后继偏移更长可以同时出现。对应普通O的完整Decode仍为Full8911.597ms、Sparse10093.453ms，且是不同于后续常驻配对的r2冷进程合同，不混入r19/r22均值。
+
+### 18.6 可改变什么：只列机制假设，不实现候选
+
+**Proposed，接口上可行但收益未验证：** 可以让CPU在Attention仍执行时，将读取其结果的o_proj排到同一个owner stream。设备执行仍必须遵守Attention写完→o_proj读取；提前的是提交，不是让o_proj抢读未完成结果。当前context持续持有Graph输出，模型也持续持有o_proj权重；代码支持请求内地址稳定的组织方式，但Trace没有逐调用指针证据，扩展Graph仍需显式确认权重和输出地址合同，详见§19。
+
+值得讨论的具体执行关系是**后端Graph的提交与o_proj提交之间的Host路径**：能否准备固定输出视图、缩短返回/分派路径，或者把o_proj放进同一个Graph，使依赖在设备端保留而减少中间Host提交边界。必须保留状态/owner校验的语义、o_proj数值合同、原成熟及post边界；不能仅删除检查来制造收益。扩展Graph还必须重新核对首次捕获造成的KV状态变更、恢复、输出所有权和Setup计费，两路Full/Sparse均应用适用的通用改动。
+
+缓冲区安全要求是：Attention写`graph_output`完成后o_proj才能读；下一次Replay覆盖该输出前，上一o_proj必须读完。同stream顺序加持有引用可以满足当前单请求路径。若换stream，则必须同时建立产出就绪和复用安全两条依赖，并保留缓冲区生命周期；仅记录allocator生命周期或只等待“输出就绪”都不足以防止下一次覆盖。扩展到后继FFN时，还需保留残差输入和当前评分hidden的所有权，不能把现有W128未来消费合同误移到本步Attention之前。
+
+这些只是源码支持的组织可能性，不是本轮性能结论，也不自动授权实现或实验。需要普通O因果对照才能回答“是否推动完成”；现有受扰动Trace只能帮助选择要隔离的执行关系。
+
+### 18.7 本轮问题表与未闭合项
+
+| 研究问题 | 本轮回答 | 证据状态 |
+| --- | --- | --- |
+| Attention→o_proj是否存在可改变的Host提交延迟？ | 接口允许提前排队；源码和Trace都未发现此处必须等待Attention的CPU同步。当前Host返回/分派路径存在可讨论的组织空间；普通O可消除多少未知。 | 合同/活动Verified；收益Unknown |
+| o_proj→FFN是否传递局部提前？ | 相对Attention开始对齐，三层o_proj没有同比提前，FFN开始偏移更长；fixed前端位于中间。无法把差额全归给前端或观测器。 | Trace端点Verified；因果归因Unknown |
+| FFN→下一层是否有新等待/竞争？ | 多数后继启动API在前驱残差完成前开始，其中提前返回的子集详见§19；局部GPU间隔较短，且含必要残差。无资源计数器，不能宣称无竞争或给等待分配成本。 | API/端点Verified；竞争Unknown |
+| 三层哪些节省进入关键路径？ | 它们位于真实模型数据依赖链，但没有证据量化普通完成关键路径上的边际贡献。 | 数据依赖Verified；贡献Unknown |
+| 完整Decode是否真正受益？ | r2 Trace整体方向受U1差异主导，普通O方向相反。现有结果不能给出三层Attention导致的完成时间变化。 | 各自总时间Verified；局部因果收益Unknown |
+
+离线脚本完成两原件EOF复读，771窗口/Linear入口匹配、所有后继执行顺序、Host互斥分段求和与CPU算子区间去重检查通过；源代码7处方法AST对照一致。输出保留逐call端点、CPU/API原event index、相对偏移表、代表图及`validation.json`，没有把PASS当作模型数值验证。本轮仅新增离线研究制品和更新本地记录，未改生产代码、环境、验证门槛，未提交/push或写Drive。
+
+## 19. Attention至o_proj的源码审查：Host路径与Graph边界分开判断（2026-12-08）
+
+### 19.1 范围、版本与结论
+
+按用户要求先审查七项源码问题，不实现候选A（缩短Host路径）或B（扩展Graph），不修改Python Hook。本轮复用§17—18的原始Trace关联和逐调用CSV，只进行源码阅读、现成CPU数据复算与文档修订；未运行模型、GPU、Profile或测试，未访问远程资源。
+
+当前分支`research/kvzap-latest`、HEAD `bf9ab06`；进入本轮时README、总览和本报告已有未提交内容，均保留。项目热路径采用§18已与r2存档AST核对一致的方法。第三方源码按实验冻结的Transformers **5.0.0**、Torch **2.10.0**官方标签核对；本地`.venv`为Transformers5.2.0、Torch2.11.0+cu130，不能代替远程版本的事实。FlashAttention上游v2.8.3接口仅作辅助阅读，不声称与远程2.8.3.post1二进制逐字相同。
+
+**Verified：** 现有源码没有要求稳态CPU等Attention设备完成后才调用o_proj；原Trace也未捕获这个窗口的同步或输出复制。普通O没有Trace添加的o_proj观察Hook。context持有Graph结果，同owner stream负责读完后再覆盖。未在本次审查范围找到确定的KV/输出覆盖错误。
+
+**Unknown：** 这不是证明所有实现无bug，也没有确定普通O中可消除的Host费用。72.7/89.7µs仍只是受扰动Trace的间隔。A、B均未实现或验证收益。此外发现一个Setup静态计数字段把捕获调用计入执行次数，见§19.7；不能将它解释成实测GPU工作量。
+
+### 19.2 完整调用链与评分所在位置
+
+官方[Qwen3 v5.0.0](https://github.com/huggingface/transformers/blob/v5.0.0/src/transformers/models/qwen3/modeling_qwen3.py)的Decoder顺序为input norm→self_attn→残差→post-attention norm→MLP→残差。原Attention执行QKV、Q/K norm、RoPE、Cache.update、attention interface，再reshape/contiguous和o_proj。
+
+项目在[adapter初始化](../../kvpress/research/sparse_kv_producer.py#L847)替换选中模块的实例forward。因此接管Decode执行以下路径，**不是先执行完整原forward，再运行adapter**；Prefill才调用保存的`self.original`：
+
+```text
+Decoder input norm
+  → self_attn Module调用／实例wrapped forward
+  → Qwen3ProducerAdapter.forward
+      → begin_current、project_fixed(QKV/Norm/RoPE)、publish_current
+      → Cache.update及attention registry observer
+      → pair.before_attention／后端service
+      → execute_fixed: ready → [仅U1 build] → graph.replay
+          → Host token/call/phase更新 → 返回context.graph_output
+      → backend_attention: 身份/元数据/owner检查、借用、transpose
+      → reshape、contiguous、确认当前借用输出
+      → m.o_proj(output)
+      → 清借用标志、finally恢复cache.update、返回
+  → self_attn功能post hook
+      → fixed Sparse: 检查 → Predictor → Mature → post发布
+      → Full: 对应post/commit
+  → Decoder残差 → norm → FFN → 残差 → 后继层
+```
+
+关键实现为[execute_fixed](../../kvpress/research/sparse_kv_live.py#L154)、[backend_attention与forward](../../kvpress/research/sparse_kv_producer.py#L920)、[registry observer](../../tools/run_kvzap_single_path.py#L885)与[fixed frontend post hook](../../kvpress/research/sparse_kv_producer.py#L231)。Predictor读取Attention的输入hidden；功能post hook在o_proj之后才运行，**不能用Predictor/Mature解释前面的Graph返回→o_proj提交间隔**。它们仍可能影响随后残差、norm和FFN的提交。
+
+临时`cache.update`包装在Graph之前建立，finally恢复在o_proj之后；不能把这两项完整成本都放进候选A所针对的窗口。后端更新Host计数不是设备完成确认；`publish_current`源码也明确只表示写入已经排队。
+
+### 19.3 输出Tensor、视图和o_proj分派
+
+| 对象／操作 | 当前合同与观察 | 安全或证据边界 |
+| --- | --- | --- |
+| 固定生产者Q/K/V、DROP | slots与context共同持有；绑定检查owner、shape/dtype/device及与可写状态不别名；Graph捕获固定输入地址 | U(t)只读取当前QKV与上一post，下一次覆盖仍须排在当前读者之后 |
+| Attention输出 | 后端结果reshape为`[1,32,1,128]`，context强引用为`graph_output`；`backend_attention`要求对象身份相同 | 不是每步新借一个不受控结果；未捕获每次stride/data_ptr，地址稳定来自代码合同 |
+| adapter输出视图 | transpose至`[1,1,32,128]`，reshape为`[1,1,4096]`后contiguous | 当前Q=1，Trace中reshape对应view、没有clone/copy；不能推广到任意形状/布局 |
+| o_proj输入与输出 | Linear读上述视图，生成投影输出供残差使用 | 当前投影输出不是原Graph结果；无cudaMalloc API不等于没有缓存分配器分配 |
+| `takeover_output=None` | o_proj的Host调用返回后清借用标志，context仍持有底层Tensor | 不是GPU读完或可以跨stream覆盖的证明；同owner stream顺序保证本次读在下次Replay写之前 |
+
+[PyTorch 2.10 transpose/reshape源码](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/TensorShape.cpp)中，普通dense transpose调整元数据；reshape在stride可兼容时生成view，否则可能复制。[contiguous实现](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/TensorProperties.cpp)在已经连续时直接返回，否则clone。因此这里的“没有额外设备复制”由**当前形状、实现与Trace共同支持**，并非根据函数名推断。Python视图对象和算子分派仍有Host开销。
+
+[Module调用实现](https://github.com/pytorch/pytorch/blob/v2.10.0/torch/nn/modules/module.py)有无Hook时路径不同。普通O未安装o_proj功能Hook；Trace则由[RequestTrace.install_model](../../kvpress/research/sparse_kv_timeline.py#L195)给decoder/self_attn/o_proj/MLP安装pre/post观察Hook，包含state字典、计时与record_function。它们不直接安装在norm上。不能把删除Trace观察Hook称为普通O优化。
+
+当前无bias的[o_proj Linear分派](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/Linear.cpp)进入matmul(input, weight.t())；[matmul实现](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/LinearAlgebra.cpp)在此形状把输入展为二维执行mm。每个Trace窗口的两次transpose分别包括adapter输出与权重转置，两次reshape包括输出变形和matmul展平；不能把它们全部算作KV搬运或Attention输出复制。
+
+### 19.4 哪些检查或同步需要保留
+
+| 位置 | 审查结果 |
+| --- | --- |
+| ready／owner／call／phase／post／借用状态 | 保证当前输入、成熟代次、禁止重入和复用顺序；主要读取Host元数据，不读取GPU数值。动态语义必须保留 |
+| shape/dtype/device及对象身份 | 当前每步检查；若讨论绑定阶段核验，先证明请求内不变，不能仅删检查制造“收益” |
+| `torch.equal`与finite转bool、位置/oracle检查 | 可能读回或同步，但在validate路径；普通bench的`validate=False`，不是其稳态间隔来源 |
+| Graph构建、phase末Event.synchronize、finish/close reader drain | 存在实际同步，分别在首次准备、阶段完成与收尾；全部保留完整计费，不搬到计时外 |
+| Graph返回→o_proj启动API | 原Trace各771个窗口只有cudaDriverGetVersion，无捕获到sync/wait/memcpy/malloc/free；未找到此处必须等待设备结果的实现 |
+
+没有捕获到同步API不等于完整排除运行时调度或驱动开销；Host范围未覆盖部分也不能直接标成纯Python成本。A需要针对普通路径的实际工作，B需要针对设备依赖和缓冲区合同，二者不能由这段Trace间隔直接获得收益预算。
+
+### 19.5 为什么后继norm较常能提前提交
+
+复用`offline_model_20261208/*_gpu_nodes.csv.gz`与`offline_successors_20261208/*_successor_endpoints.csv`，逐调用关联最后FFN GEMM的启动API。三层每路257次，最后GEMM按源码对应down_proj。下表均为中位数，单位µs：
+
+| 路径／层 | down_proj设备执行 | 其API返回→FFN设备完成 | 同一API返回→后继norm API开始 | 层末残差完成→norm设备开始 |
+| --- | ---: | ---: | ---: | ---: |
+| Full L0 | 83.328 | 135.238 | 127.910 | 1.696 |
+| Full L17 | 83.649 | 135.011 | 128.851 | 1.761 |
+| Full L35 | 83.265 | 134.330 | 105.648 | 1.664 |
+| Sparse L0 | 83.937 | 134.802 | 133.181 | 5.504 |
+| Sparse L17 | 83.969 | 135.319 | 130.101 | 2.176 |
+| Sparse L35 | 83.457 | 135.427 | 106.210 | 1.728 |
+
+down_proj启动API返回至实际Kernel开始约51µs，随后执行约83—84µs的GEMM；返回至设备完成的剩余跨度约134—135µs。前面的51µs不能全部归为已确认GPU活动，仍可能包含排队、调度与空隙。Host经过后继路径，约106—133µs后开始norm API，因此经常赶得上。Attention Graph API返回至Attention完成的剩余跨度仅Full约45.8—46.2µs、Sparse约29.7—39.6µs，而走到o_proj API约119—123µs。**区别是Host与GPU推进的相对进度；并非norm具有越过依赖的特殊接口，也不是其Host路径必然短于o_proj。**
+
+Trace的Hook位置也不同：o_proj有自身pre-hook；下一层input norm没有自身Hook，但须经过下一decoder pre-hook。L35后是final norm，没有下一decoder Hook。约106µs与128—133µs的差异与此结构一致，不能把整段差额都归给Hook。
+
+同时修正§18的措辞：原表用的是**启动API开始**，不能等同于提交已经完成。补充API返回统计如下，所有分母均为257：
+
+| 路径／层 | norm API开始早于FFN完成 | norm API返回早于FFN完成 | norm API开始早于层末残差完成 | norm API返回早于层末残差完成 |
+| --- | ---: | ---: | ---: | ---: |
+| Full L0 | 210 | 63 | 223 | 183 |
+| Full L17 | 194 | 45 | 217 | 157 |
+| Full L35 | 247 | 243 | 249 | 246 |
+| Sparse L0 | 152 | 20 | 192 | 86 |
+| Sparse L17 | 195 | 29 | 222 | 129 |
+| Sparse L35 | 243 | 233 | 246 | 241 |
+
+API返回早于前驱完成是更强的提前提交证据；Sparse L0只有86/257次在最后残差完成前返回，不能叫“多数已完成提交”。实际enqueue发生在API内部，当前未记录，因此返回较晚也不证明enqueue一定晚。所有norm实际设备开始均晚于残差完成，设备数据依赖没有被越过。上述统计只解释原Trace，普通O是否有同样队列关系仍Unknown。
+
+### 19.6 候选A与B：不同的改动及成立条件
+
+| 项目 | A：缩短Graph返回到o_proj提交的Host路径 | B：Attention与o_proj放入同一Graph |
+| --- | --- | --- |
+| 改变什么 | 返回、单路径路由、视图准备、模块调用前的Host组织 | 捕获范围、Graph输出、后继消费方式及观测边界 |
+| 设备依赖 | 仍是Graph写输出→同stream Linear读输出 | Attention节点→投影节点由Graph内部顺序表达；并不是融合成一个Kernel |
+| 可讨论位置 | 固定路径dict/service包装、预绑定模块/输出视图、已证明不变的检查 | 把投影设备计算纳入捕获，adapter返回已投影结果，避免再做一次o_proj |
+| 必须保留 | 动态owner/call/phase/post/borrow语义、模块调用合同、成熟边界 | 原始Attention输出验证、投影与完整模型验证、逐步Host状态更新及post边界 |
+| 输出复用 | 保持context引用，同stream排在投影读完后再Replay | 原始Attention输出和投影输出分开持有；投影输出必须等残差读完才能被下一次Replay覆盖 |
+| Setup | 若预构造视图/绑定或检查，仍计入请求 | 新的投影预热、capture/instantiate、库工作区、Graph pool及恢复费用全部计入请求 |
+| 可能的限制 | 普通O可缩短多少尚未测得，未必能赶上短Attention | 可能把Host晚提交转移到“投影输出→残差”；不自动消除post hook及后续Host路径 |
+
+**A，Proposed：** 当前同owner stream已能保证设备依赖，不需要让CPU等待输出数值；可研究Host路径是否有冗余。但直接将`m.o_proj`换成F.linear会绕过Module Hook/调用约定，不能未经确认称为等价修改。仅移除普通O本来没有的Trace Hook也不能证明优化。
+
+**B，Proposed：** 当前adapter主要核验QKV合同；新增捕获需要显式确认o_proj权重、输入/输出的地址、形状、dtype/device、别名和请求内不变性。context必须继续保留原Attention输出供已有验证及终态制品使用；新增BF16 `[1,1,4096]`投影输出每层逻辑8KiB，实际Graph pool/工作区增长Unknown。现有`final_tensors`的`attention`含义不能悄悄变成投影结果。
+
+不能直接把整个adapter、`execute_fixed`或post hook放进Graph：Python状态与Hook只在warmup/capture调用时执行，Replay不重放Python，call/phase和W128成熟发布仍须每步运行。若捕获`m.o_proj`，原观察Hook也只随Python调用运行，现有“一次Replay对应一次Host o_proj范围”的分析合同将失效，需要重新设计映射。跨stream还须同时保证产出就绪、读者完成和覆盖安全；当前同stream引用关系不能直接外推。
+
+两种候选若以后实施，Full与Sparse必须使用相同适用的通用改动；普通O、原验证门槛和完整计费保持。当前证据没有授权或支持直接选B，也没有证明A一定足以取得净收益。
+
+### 19.7 首次Graph完整费用与发现的计数问题
+
+当前首次Graph在真实Decode U1中建立，不是已经移出请求的预热。Full的[_build_graph](../../kvpress/research/sparse_kv_streaming.py#L95)与Sparse的[_build_graph](../../kvpress/research/sparse_kv_slot_reuse.py#L161)均依次执行：
+
+1. 快照全部可变KV/计数状态，owner同步，准备capture stream依赖。
+2. **3次实际设备warmup**，每次后提交restore。
+3. **1次Python `_device_step()`捕获调用**，记录Graph节点；不能计作第4次设备warmup执行。
+4. capture结束后再做一次restore，合计4次实际restore；完成同步并释放快照。
+5. 随后首次正式Replay执行U1，不混入warmup次数。
+
+[PyTorch 2.10 graph上下文](https://github.com/pytorch/pytorch/blob/v2.10.0/torch/cuda/graphs.py)在进入捕获时还会同步、按配置执行GC并调用empty_cache。这是首次准备的一部分，不能解释每步稳态间隔。B若按现有结构扩展，会增加3次实际投影预热与投影节点捕获/实例化、工作区等费用；不能把1次Python捕获再算成1次真实投影执行。
+
+**Verified（账本问题，未修代码）：** [sparse_kv_live.py的固定计费字段](../../kvpress/research/sparse_kv_live.py#L178)写死`graph_setup_fill_kernel_count=4`，以及按4次计算的`graph_setup_input_staging_bytes`。前者不能当作实际GPU供给Kernel次数，后者不能当作实测流量；捕获调用与执行混计。`graph_setup_keep_copy_bytes=32`也属于静态报告字段，不能据此宣称发生相应实测复制。实际活动以原Trace的3次warmup及后续正式Replay为准。这不改变wall/event计时，也不是模型数值失败证据；原始制品保留，当前仅标明解释问题，未改生产实现或历史输出。
+
+本轮修订已有报告、总览与README，并纠正“API已开始”被写成“提交已完成”的过强措辞；未新增研究附件或生产代码。源码审查与现有CPU制品复算不能替代新的模型验证。下一步先由用户选择研究方向，A/B均保持Proposed，普通O可回收延迟和完整Decode收益保持Unknown。
+
+## 20. 候选A逐项审查：哪些Host操作能够移出Graph返回至o_proj提交区间（2026-12-08）
+
+### 20.1 判定范围与方法
+
+本轮只审查候选A，不实现优化、不改Hook、不修§19计数字段，也不启动模型、测试、GPU或性能实验。保持`research/kvzap-latest / bf9ab06`及进入本轮已有文档修改。审查对象为当前单请求、单路径、BF16/Q=1、Full或fixed post的普通O与对应Trace；不把结论推广到原生Attention、多路径比较、并发请求、其他评分模式或任意第三方Hook。
+
+沿[execute_fixed](../../kvpress/research/sparse_kv_live.py#L154)→[SingleFull/SingleSparse与LivePair](../../tools/run_kvzap_single_path.py#L321)→registry→[backend_attention/forward](../../kvpress/research/sparse_kv_producer.py#L920)逐项检查：值由谁建立和修改、何时可知、之后谁读取、异常与收尾如何处理。除文本检索外，以Python标准库AST枚举相关文件的属性赋值位置；这是源码定位，不是运行时不可变性证明，也不覆盖任意外部动态修改。第三方沿用并复读官方Torch2.10.0源码，没有导入本地不同版本的Torch执行验证。
+
+**审查结论：** 可建立移位安全条件的主要是固定引用/分支准备、绑定期元数据核验和固定输出视图。当前call/phase、owner、借用与复用协议不属于可删除工作。把一个检查在另一处检查过，或把它的耗时测出来，都不足以证明冗余。**地址相同也不能证明本步Replay已提交，或输出属于当前call。**
+
+### 20.2 不变性必须限定到实际生命周期
+
+| 状态 | 写入与变化证据 | 能支持什么，不能支持什么 |
+| --- | --- | --- |
+| `backend_takeover`、`sparse_takeover`、module/pair/slots引用 | adapter构造时建立；当前入口未在请求中切换 | 路径选择与固定对象引用可请求内绑定；不能据此缓存call、phase或owner检查结果 |
+| `pair.contexts[path]` | Full在Prefill post建立；Sparse在LivePair的Prefill post建立；所审查Decode无替换路径 | context引用最早在Prefill结束后绑定；不能在adapter构造时假设它已经存在 |
+| `current_only` | Prefill后handoff才设为True | 不是从请求最初就恒定；本轮不改变Cache更新及其当前输入检查 |
+| `context.graph_output` | 初始化为None；U1的`_build_graph`捕获时赋值；正常Decode只Replay，不重建 | 原始输出和派生视图最早在U1捕获完成后绑定；请求重建、Graph替换必须使旧绑定失效 |
+| QKV槽及输出布局 | slots在构造时建立；Graph写数值；审查路径未发现对这些Tensor作resize_/set_/元数据原地变更 | 在同一Graph/slots生命周期内可建立布局不变量；仅保存对象引用不足以防止外部原地改布局 |
+| owner对象、`closed`、当前CUDA stream | owner引用建立后稳定；closed在close时改变；当前stream属于执行上下文，构建阶段也进入过其他stream | “owner对象不变”不能推出“当前执行仍在owner上”；这些动态检查不能绑定成常量 |
+| `masked_key_indices` | 当前接管层禁用原生mask；DMS其他路径和诊断源码仍有写入者 | 当前路径没有合法的新增mask操作，但不能当作普遍不可变字段；保留逐call无mask约束 |
+| o_proj模块及Hook | 当前入口无Decode中替换o_proj的代码；Trace安装观察Hook，finally移除 | 缓存模块对象仍可使用正常Module调用；缓存forward或直接F.linear则会改变Hook语义 |
+
+来源包括[Prefill context建立](../../tools/run_kvzap_single_path.py#L400)、[Sparse初始化](../../tools/run_kvzap_live_comparison.py#L485)、[handoff](../../kvpress/research/sparse_kv_producer.py#L50)、[Graph建立](../../kvpress/research/sparse_kv_slot_reuse.py#L161)和[mask维护](../../kvpress/presses/dms_press.py#L237)。现有`model_bindings`只检查forward/Hook/mask等身份，不证明权重存储、全部Tensor元数据或全局Hook不可变，不能直接拿它作为绕过Linear调用的充分证据。
+
+### 20.3 七类操作的处理判定
+
+| 用户要求的类别 | 当前具体操作 | 位置与安全判定 | 候选状态 |
+| --- | --- | --- | --- |
+| 不依赖Attention数值的准备 | 计算takeover/path，取得context、slots、o_proj模块引用 | 可在构造、Prefill绑定或本步Replay前完成；缓存对象，不缓存本步正确性判断 | **有条件可提前** |
+| 不依赖Attention数值的状态提交 | `state.tokens/appended/total_tokens += 1`，`c.call=call`，`phase=await_post` | 表示Replay成功提交后的逻辑进度；需保留在Replay成功返回后，不因“不读输出”而提前写入 | **保留提交位置** |
+| 请求内稳定的对象/元数据 | 输出shape/dtype/device与固定QKV槽匹配、固定路径合法性 | 分别在对象真正建立后核验；输出还要核验布局/存储别名。逐call仍确认返回对象对应绑定context与输出 | **有条件可绑定** |
+| 当前call/phase | `self.call>0`、无未结束借用、ready条件、`phase=await_post`、当前输出存在 | call合法性和无旧借用可研究提前检查；ready在Replay前、await_post在成功Replay后，各自证明不同状态，不能互相替代 | **保留动态检查，位置分开** |
+| owner和Reader/Writer | begin_current读者检查、execute owner/代次检查、backend owner_check | 本轮没有证明可以删除或合并；必须覆盖当前stream、closed、当前输入/上一post及后继读完后再覆盖 | **最小候选原样保留** |
+| Tensor视图 | backend transpose，adapter reshape/contiguous | U1捕获后可一次建立两级别名视图；只有确认同存储、正确索引映射、连续布局且不复制，才可重复使用 | **最明确的条件性移位对象** |
+| Linear分派 | `m.o_proj(output)`→Module→forward→F.linear | 可提前取得模块引用并仍调用Module；直接forward/F.linear绕过Hook，mm/out进一步改变算子或缓冲合同 | **模块引用可提前；直接接口暂不纳入** |
+| 输出生命周期 | `takeover_output`检查/赋值/清理，context持有raw输出，finish/close排空 | 借用在接受本步实际输出后建立，投影提交后解除临时标志；context及缓存视图一直存活到读者排空 | **完整保留** |
+
+这里把第一类中的“准备”和“提交”单列，避免把无数值依赖误写成无执行依赖。`execute_fixed`前移token/call/phase会使Replay失败时也显示已经推进；后移到o_proj之后则会破坏现有backend检查、验证与Trace状态观察。两种改法都超出简单Host准备移位，最小候选不做。
+
+### 20.4 每个关键检查应该在哪里，而不是是否耗时
+
+| 检查／维护 | 可讨论的位置 | 必须维持的判据 |
+| --- | --- | --- |
+| path是否合法、takeover是否启用 | adapter构造时 | 模式不得在请求中切换；Prefill仍走原路径 |
+| context/producer是否配对 | Prefill context建立后 | 同一个producer、单路径、owner/capacity一致；不能用旧请求绑定 |
+| 输出shape/dtype/device/layout | U1 Graph建立后、首次正式Replay前 | 只核对元数据；输出对象/布局不允许再变；每步仍检查真正返回的是绑定输出 |
+| `self.call>0`、`takeover_output is None` | 可研究本步adapter入口或Replay前 | 必须逐call检查；从检查到建立本次借用之间不能有重入或修改该状态的回调；当前接口下先保留原位置也完全成立 |
+| ready、上一post、当前QKV代次 | Replay前，保持现状 | 尚未执行本步，不能借未来post；这一条件不证明Replay随后成功 |
+| `phase == await_post`及输出身份 | Replay返回后、接受输出时 | 必须确认成功提交的本步状态；仅凭同一个地址不证明本步已执行 |
+| owner/closed/读者顺序 | 保留生产者覆盖前、Replay前和交给投影前的现有检查 | context的owner检查与producer的owner/closed检查并非完全同一命题；中间的构建、观测和调用边界不能直接忽略 |
+| 无native mask | 当前逐call边界；如移位也只能移到本步Replay前 | 需确认中间无写者；不能仅凭构造时为None永久取消检查 |
+| forward中的`expected is not None` | 接收attention返回之后、投影之前 | 确认真正经过本步backend接管；不能因为有缓存视图就绕过失败或错误路由 |
+
+借用标志与call检查有机会前移，但“提前检查”不等于“提前标记已完成”。最早可检查时刻、最后可能写入者和实际消费者之间若有回调，须重新审查。普通O、Trace、验证路径不能靠偷偷取消某一条门槛得到表面一致。
+
+Reader/Writer安全同时依赖逻辑协议与物理顺序：Host的ready/await_post只是提交进度，不是GPU完成证据；设备必须维持`Replay(t)写R → o_proj(t)读R → Replay(t+1)写R`，且同一owner stream上没有绕过该序列的读写者。context对Graph及R的强引用防止释放，finish/close继续同步排空；缓存视图不能替代任一条件，也不能据此删除owner检查。这里没有引入跨stream复用或新的投影输出缓冲区。
+
+### 20.5 固定视图的安全证明与限制
+
+令原始结果为`R[1,32,1,128]`。当前转换应满足`V[0,0,128*h+d] = R[0,h,0,d]`。当D方向stride=1、H方向stride=128，且其余单元素维符合该view布局时，这条映射可以只改变元数据，不读本步数值。官方[Torch2.10 reshape/transpose实现](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/TensorShape.cpp)支持此分析；[contiguous](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/TensorProperties.cpp)若不连续则会clone，所以不能凭方法名保证别名。
+
+可考虑在**U1 Graph构建完成后、首次正式Replay前**建立并持有`[1,1,32,128]`返回视图与`[1,1,4096]`投影输入视图。条件必须全部满足：
+
+1. 基于本context的真实Graph输出，而不是另分配或复制的结果；检查dtype/device/形状、storage、offset和索引布局。可以用不允许复制的view并核验连续性，不在不兼容时静默复制兜底。
+2. Graph、原输出、两个视图在该请求内持续持有且不重建、不改布局；异常、close和下一请求必须失效，不能缓存到常驻模型的跨请求状态中。
+3. Replay仍成功提交当前call；输出身份、phase、owner、借用和原有数值检查保留。若registry返回的不是约定视图，应报错，不能直接丢弃实际返回值而盲用缓存。
+4. 当前raw输出仅被Graph写、被投影读；下一次Replay仍排在上次投影读取之后。视图在Replay前存在不等于允许提前读取其内容。
+5. 首次创建和核验的Host费用仍计入U1完整请求；绑定不得引入GPU数值读回、额外设备副本或同步。
+
+最重要的失败情形是：首次reshape/contiguous产生了一个独立副本，然后复用这个副本；后续Replay只更新原Graph输出，投影将读到旧数据。当前Trace没有copy只提供支持证据，候选在真实对象上的别名核验仍是必要条件。缓存视图只减少外层transpose/reshape/contiguous的重复Host分派，**不消除F.linear内部的权重转置、matmul分派或GEMM**。
+
+### 20.6 Linear、服务包装和计数：不与视图候选混在一起
+
+[PyTorch2.10 Linear.forward](https://github.com/pytorch/pytorch/blob/v2.10.0/torch/nn/modules/linear.py)本来就是调用F.linear；[Module](https://github.com/pytorch/pytorch/blob/v2.10.0/torch/nn/modules/module.py)还处理compiled路径、本地/全局Hook和tracing。由此可以区分：
+
+| 接口 | 能省掉什么 | 尚未证明的条件／代价 |
+| --- | --- | --- |
+| 预存o_proj模块引用，仍调用模块 | 关键区间的属性查找 | 当前请求无模块替换；保留正常Hook和分派，安全条件最小，但费用很可能有限且未测 |
+| 直接调用forward或F.linear | 部分Module调用层 | 必须确认未编译、无需要保留的本地/全局Hook、无forward替换/参数化语义；Trace明确有观察Hook，当前合同不满足通用替换 |
+| 改为二维mm、预转置权重或linear.out | 可能改变更多分派/分配 | 需另证数值、库选择和权重别名；out还引入投影输出复用与残差读者合同，不属于单纯提前准备 |
+
+直接F.linear仍进入原[ATen Linear](https://github.com/pytorch/pytorch/blob/v2.10.0/aten/src/ATen/native/Linear.cpp)，不能把§18的整个Linear→启动API区间当作可省费用。故最小候选保持`m.o_proj`正常调用，不把直接接口加入。
+
+Sparse的`arm_order`在单路径时直接返回原paths；outputs字典和execute闭包在Replay前建立，只有结果写入、`.get`、函数返回和`nullcontext.__exit__`等位于返回后的窗口。固定单路径直接返回具有源码上的精简空间，但它属于另一个结构候选，须保留验证、Trace与错误传播；不能将全部路由准备费用都算进当前窗口。Full本来已有更直接的服务路径，比较时要按各自实际工作计算。
+
+`backend_attention_calls/sparse_attention_calls`不参与GPU依赖，但记录的是本步backend输出已被接受。移到Replay前会把失败算成功；移到投影成功之后又改变“backend成功、投影失败”的记录。若要后置，必须保留异常口径；本轮不为几个计数引入新的提交/回滚机制，保持原位置。
+
+### 20.7 是否已有最小候选的依据
+
+**Verified（源码）：** 固定引用和布局有明确的建立点与所审查路径内的写入边界；Graph返回后的多数正确性检查维护动态协议，并非可直接删除。当前准备步骤的一部分原本就在Replay之前，不是A窗口的新收益来源。
+
+**Proposed：** 若下一步决定实现，最小范围可限定为“固定路径/对象引用绑定＋U1后建立两级输出别名视图”，继续保留当前动态检查、状态提交、正常o_proj Module调用、功能/观察Hook和输出借用时序。第一版甚至可以保留逐步shape/dtype/device检查，先单独判断视图重复分派是否有实际影响，再决定是否按本节证明把静态核验移到绑定期。这样无需同时改变检查位置、Linear接口或Graph边界。这里仅说明可评估的最小范围，不代表已经实现或授权执行。
+
+**Unknown：** 普通O中上述操作的独占费用、移到Replay前是否挤占其他提交、增加绑定成本后的完整请求净变化，以及是否足以让o_proj赶在Attention结束前提交。本轮不以Trace的72.7/89.7µs或任何Host跨度给候选分配可回收预算。判断是否值得实验仍需用户决定，不能从“可安全组织”跳到“必有加速”。
+
+本轮只更新本报告和总览。已完成源码赋值/调用链复核、官方版本接口阅读及文档检查；未执行数值、模型或性能验证，未修改生产代码、测试、环境、原始制品、Git提交或Drive。
+
+## 21. 候选A第一版：仅固定引用与输出别名视图（2026-12-09）
+
+按用户收敛范围实现可选`--output-views cached`；默认`original`保留原转换方式，原有未提交文档内容不覆盖。本轮只完成实现、复查和本地CPU验证，未同步远程、启动模型或性能实验。
+
+实现修改三个文件：`sparse_kv_producer.py`中的adapter绑定本请求后端context；`sparse_kv_live.py`仅在首次Graph构建完成后、首次正式Replay前调用视图绑定；`run_kvzap_single_path.py`增加候选开关、匹配合同和原路径参考门槛。Graph捕获节点、成熟发布、KV更新、动态call/phase、owner与Reader/Writer检查保持原逻辑，逐步shape/dtype/device检查没有移走，投影仍直接执行原`m.o_proj(output)`。
+
+候选缓存真实Graph结果的`[1,1,32,128]`及`[1,1,4096]`视图。使用view并核对共享storage、offset及连续性；不支持需要复制的布局，不作clone/contiguous回退。每步确认实际返回对象属于绑定context和Graph输出，forward确认registry返回约定视图后才使用投影视图。仅绑定后端context引用，没有缓存forward函数、绕过Linear或调整功能/观察Hook。
+
+绑定发生在U1，因此`view_binding_host_us`单列为Decode首次准备费用，仍包含在Decode和完整请求wall内，不能再次相加。该字段包含context准备与视图创建；不声称它是相对基线的Setup增量，增量须经配对比较。原Graph准备子区间不包含其后的新视图绑定，分析时必须同时保留该字段及完整U1费用。adapter在读者排空成功后清理缓存引用和绑定回调；排空异常时保留引用。原始context仍持有Attention输出供终态检查。
+
+候选限定Full或fixed post Sparse/backend；不组合其他评分候选。validate/check使用已有`--selection-reference`读取相同路径的original验证，复用生成轨迹及完整终态exact比较。自身proof/JIT必须匹配`output_views=cached_alias_v1`合同；候选proof还要求原路径参考PASS、每层一次实际绑定和有限非负绑定计费。没有放宽已有数值、无oracle或状态重置门槛。
+
+**本地Verified：** 对相关两个测试文件执行`CUDA_VISIBLE_DEVICES='' .venv/bin/python -m pytest tests/test_kvzap_live_comparison.py tests/test_kvzap_single_path.py -q`，最终**98 passed / 42 skipped**。覆盖原路径与缓存路径的真实CPU Linear数值和Hook、别名随存储更新、旧借用/错误phase/mask/owner/错误输出拒绝、非连续副本拒绝、首次绑定在Replay之前且仅一次、绑定失败不提交Replay、投影异常恢复Cache包装、排空异常不释放引用及候选proof门槛。新增proof测试首次因测试样本缺少Full的`frontends=[]`字段失败；补齐测试样本后通过，未修改或放宽对应生产检查。代码复查及`git diff --check`通过。
+
+**Pending：** 42个CUDA相关测试本轮明确禁用，包含新增真实CUDAGraph多次Replay后视图读取最新值的检查。CPU原地更新只能证明别名行为，不能代替真实Replay。远程冻结环境下的GPU检查、Qwen3短/4K数值、无oracle与跨请求回收均未运行。只有这些通过后才进入普通O配对；现有配对驱动尚未增加本候选专用调度，本轮没有性能结果。
+
+后续比较保持Full original/cached与fixed original/cached各自配对，分别报告请求Setup、U1 Graph/绑定准备、完整Decode与完整请求，不把绑定子区间重复计费；监视和异常停止沿用原合同。是否启动及具体调度待后续决定。如果改善很小或普通O没有收益，记录结果并停止扩展本候选，不追加Linear绕行、检查迁移或Graph扩边来延长搜索。
+
+### 21.1 GPU3候选A真实验证启动（2026-12-09）
+
+用户授权检查GPU3并同步启动真实Replay、短/4K验证、无oracle与跨请求重置。两台服务器资源已只读查询，最终使用algorithm_new/node01的物理GPU3，UUID `GPU-6f7880e3-9b75-81cb-3abb-98e950db4989`。紧邻启动再次检查：A100-PCIE-40GB、17MiB已用、40310MiB空闲、0%利用率、无compute PID。没有终止其他任务或改动环境。
+
+北京时间10:28:18在`kvzap:views-validate-1209-r23-gpu3`（`@180/%180`，remain-on-exit）启动。新远端根为`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261209_output_views_node01_r23/`；本地启动记录在`analysis/experiments/co_design_kvzap_output_views_node01_20261209_r23/`。258份源码、3895136字节来自当前未提交工作树；本地与封包、远端解包与封包均逐文件比较，保留全部旧根。启动器复用r22原资源监视/登记/前后gate及异常停止流程；shell、Python脚本与嵌入Python语法检查通过。
+
+范围：两份相关测试文件的全部真实GPU/CPU检查（包括新增CUDA Graph Replay），要求无skip/error；Full/fixed各自original与cached的192-token Prefill/130步及4096-token Prefill/257步validate/check，并在候选后重复original check；长请求按Full original、Full cached、fixed original、fixed cached正反序共8次resident check，复用原弱引用回收、模型绑定恢复、无oracle/JIT/完整计费门槛。共20次独立模型请求＋8次resident请求；最后独立读取28份终态比较。原fixed短/长及Full长参考保留。没有bench、观测、配对性能或追加实验阶段。
+
+**启动快照Verified：** tmux存活，没有整批退出码；monitor_unit已通过，preflight进行中。监视器RUNNING，9次样本、18次查询，0 gap/query failure/recovery，尚未观察到GPU计算PID。**Pending：** 环境实际导入预检终态、GPU检查、全部模型门槛、reset及最终monitor STOPPED。启动不代表验证通过；后续按用户要求复核终态，不自动重复轮询或启动性能。
+
+### 21.2 r23完成复核：候选A功能门槛通过，性能收益仍Unknown（2026-12-09）
+
+**结论：Verified——本轮计划完整执行，实验与监视器正常结束，候选A通过真实Replay、短/4K数值、无oracle及跨请求重置检查。** 没有本轮失败、补样或追加实验；历史其他GPU数值问题不能据此宣称修复。具备进入性能评估的功能条件；r23未提供候选专用first-JIT计费凭据或普通O配对结果，正式测量前仍须准备匹配凭据和调度，不能直接拿这批check/validate时间当净收益。
+
+**完整性与制品。** node01 GPU3于10:28:18开始、10:40:42结束；tmux `%180` dead=1/status=0，整批exit=0。26个child阶段完整且均退出0：监视器测试、环境预检、单元检查及门槛、20次独立模型请求、8次resident请求所在reset阶段、终态审查。28份summary对应8次validate和20次check，全部保存terminal；无bench/first-JIT/Trace阶段。117份结果制品、653318629字节（约653MB）已取回[received](../experiments/co_design_kvzap_output_views_node01_20261209_r23/received/)，远端原根保留。远端258份源码与归档逐字相同，本地归档与当前对应源码逐字相同；脚本/监视器与启动时副本一致。
+
+**监视器。** 最终STOPPED，372次完整样本、744次查询全部首次成功；0 gap/query failure/sample failure/recovery，gap文件为空，无resource_conflict。原始样本没有foreign/unresolved PID；22个GPU PID均匹配登记身份和start_ticks。26个child区间及53次资源gate与原样本对应，最大相邻完整采样结束间隔2.179秒。两个短CPU阶段由前后有效样本覆盖，未人为要求其内部必须落入一个采样点。监视器24项故障注入测试通过。离散采样仍不能排除采样间短暂活动或Host扰动。
+
+**环境。** 实际导入Torch2.10.0+cu128、Transformers5.0.0、Triton3.6.0、FlashAttention2.8.3.post1，GPU UUID保持GPU3冻结身份，原模型路径、请求和Prefill token一致；force_cudagraph_gc=False。没有安装或替换依赖。
+
+| 验证项目 | 实际完成与复核 | 边界 |
+| --- | --- | --- |
+| 真实CUDA Replay | 140项远端单元检查全部通过，无skip/error；新增CUDAGraph测试连续3次更新输入并Replay，View均读到新值 | 该单测用确定性copy Graph；真实BF16 Attention另由模型验证覆盖，不混称同一实验 |
+| 短验证 | 192-token Prefill、130步；Full/fixed的original与cached均validate/check通过，候选后original check再通过 | 覆盖首次成熟和环绕；不外推所有负载 |
+| 4K验证 | 4096-token Prefill、257步；上述四路及候选后original check通过 | 三层真实接管合同不变；不是全层Sparse验收 |
+| 无oracle | 20次check的generation/QKV/projection/Attention及score/window数值oracle均关闭，仍通过轨迹与实际终态门槛 | 请求后的终态比较保留，不将外部核验称为请求内oracle |
+| 状态重置 | Full original/cached、fixed original/cached正序再逆序共8次；模型仅首次加载，各请求重新建立状态，绑定恢复、无新增JIT、弱引用回收通过 | 208次追踪引用全部失活，Full每次22、Sparse每次30；保留reset完整费用 |
+| 独立数值复核 | 本地CPU逐一读取28份terminal，364个Tensor的形状、dtype、有限值及逐值比较成立；所有生成token一致 | Full与自身original比较，Sparse与自身original比较；没有声称Full与Sparse质量等价 |
+
+原fixed短/长终态还与r7冻结参考直接比较；Full长终态与r18 Full历史参考直接比较，均exact。Full短采用本轮original作对照，不虚构历史短参考。每次候选请求三层各绑定一次，原路径绑定计数为0；共36次候选绑定记录均有限非负，仍计入U1 Decode/整请求。绑定Host记录范围13.010—56.051µs，中位18.7795µs，仅用于检查完整计费，**不是相对original的Setup增量，也不是普通O可回收费用**。
+
+本地审查入口为[local_review.py](../experiments/co_design_kvzap_output_views_node01_20261209_r23/local_review.py)，结果为[local_review.json](../experiments/co_design_kvzap_output_views_node01_20261209_r23/local_review.json)及原始[remote_completion.json](../experiments/co_design_kvzap_output_views_node01_20261209_r23/remote_completion.json)。审查复用原no-oracle/reset判据，并独立检查制品清单、源码、原始监视、时钟区间及实际Tensor；本地运行明确禁用CUDA，没有重跑测试、模型或性能。远端validation_review在终态之前写明monitor shutdown尚待复核，本轮以实际最终STOPPED和退出记录补齐，不覆盖历史JSON。
+
+**下一阶段判断。** 数值与生命周期门槛已通过，不需要为进入普通O评估降低任何标准。但现有bench入口要求匹配候选合同的first-JIT凭据，本批未生成；专用配对调度亦尚未实现。后续若获授权，应先完成这些计时准备并再次检查资源，再比较Full original/cached与fixed original/cached的完整Setup/U1、Decode和请求费用；明确original为同一快照关闭候选的控制路径，不能冒称完全未改动的旧源码版本。现在只能确认功能可行，收益Unknown。本轮没有启动任何新实验、修改生产代码、提交或写Drive。
+
+### 21.3 r24四路first-JIT与普通O配对启动（2026-12-09）
+
+用户授权补齐计费凭据和配对调度，并检查GPU3后启动。两台服务器均已查询；紧邻启动的node01 GPU3为A100-PCIE-40GB、UUID `GPU-6f7880e3-9b75-81cb-3abb-98e950db4989`，17MiB已用、40310MiB空闲、利用率0%、无compute PID。北京时间10:57:56在`kvzap:views-perf-1209-r24-gpu3`（`@181/%181`，remain-on-exit）启动，未干预其他进程或环境。
+
+远端新根：`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261209_output_views_perf_node01_r24/`。本地调度和启动凭据：[r24目录](../experiments/co_design_kvzap_output_views_perf_node01_20261209_r24/)。直接复用r23代码包，258份文件与r23执行快照及本地生产源码逐字相同；四路长验证summary/terminal复制到新根，原根不改动。新增`paired_views.py`仅负责调度、门槛调用及统计，生产代码没有再改；资源监视器及其故障测试逐字复用r23。
+
+四路为Full-original、Full-cached、fixed-original、fixed-cached，保持Qwen3-8B/BF16、阈值−4、W128、层0/17/35、4K Prefill与257步Decode。顺序如下：
+
+1. 四个独立空Triton缓存分别执行1步first-JIT，保存完整原始summary、模型加载及各请求阶段费用；门槛核对与各自r23 proof合同一致、初始缓存为空、生命周期完成、视图绑定计费及首token一致。这是冷Triton凭据，不声称所有其他缓存均为空。
+2. 同一常驻模型中四路正反序共8次check，继续调用原数值终态、无oracle、模型绑定恢复、弱引用回收和JIT门槛；cached仍须匹配各自original参考。全部通过才进入性能块。
+3. 六个独立进程块，各复用一次模型权重但每请求重新创建状态、Predictor及Graph。每块四路各一次预热，再按原四路对称调度每路两次正式普通O：总计24预热＋48正式，每路12次正式。每次仍检查冻结生成轨迹、选择摘要、生命周期、无新增JIT和跨请求回收；不把数值oracle放入普通请求。
+4. 配对统计使用六个块均值，不按token扩充样本数。主要比较cached−original在Full/fixed各自的变化，同时保留fixed−Full、fixed-cached−Full-cached及fixed-cached−Full-original。输出Setup、Prefill、Decode、Finish、完整请求及含reset请求，并保留六组差值与名义95%区间，不替换样本或剔除慢请求。
+
+Graph首次准备和视图绑定均仍在U1/Decode及完整请求中；`graph_setup_host_subset`与`view_binding_host_subset`单列解释，禁止与请求费用再次相加。模型加载、首次JIT、预热和显式reset另存账本，不静默扣除请求内Setup/Finish。完整请求的Setup与U1首次准备不是同一阶段，不能以绑定Host字段直接宣称Setup增量。
+
+**实现复查Verified：** 本地与远端各完成23组CPU断言，覆盖配对位置平衡、实际r23视图/账本读取、错误绑定和NaN拒绝、以真实proof为输入的合成first-JIT检查，以及80份合成调度记录的分析器/错误顺序拒绝。这些合成记录只存在临时目录，不是新性能数据。复查发现并修正新分析器将`graph_setup_host_us`分项字典误作数值的问题，现读取`total`；生产代码未受影响。shell/Python语法及`git diff --check`通过。未安装依赖或提交Git。
+
+**启动快照Verified：** `%181`存活，monitor_unit退出0，preflight进行中；监视器RUNNING，9样本/18查询，0 gap/query failure/sample failure/recovery，无resource_conflict，尚无整批退出码。沿用原进程登记、每阶段前后资源gate和异常停止机制；任何数值/JIT/重置或资源异常停止并保留原目录，不自动补样、重启或追加实验。
+
+**Pending / Unknown：** r24四路实际first-JIT、8次check、普通配对与最终monitor STOPPED均待运行完成后复核。已启动不代表实验通过，更不代表候选A获得Setup、Decode或完整请求净收益。本轮仅做一次启动状态核对，等待用户通知完成后再审查结果。
+
+### 21.4 r24资源冲突中止复核（2026-12-09）
+
+**Verified：本次失败原因为运行中出现外部GPU进程，未发现数值门槛失败或监视器超时。** tmux `%181`最终dead=1/status=2，流水线11:12:31退出，停止于`block_5/00_warmup_full_O`，即第六个配对块的首次Full预热。
+
+原始采样434（11:12:26.889）仅有本块登记PID1141116；435（11:12:28.733）和436均同时发现PID1141735，首次占418MiB，写入`resource_conflict`。随后只读`ps`及`/proc/stat`确认该PID属于用户ubuntu、PPID2893167、11:12:23启动、start_ticks1742157620，命令名pt_main_thread；不属于本实验登记进程树。读取其exe/cwd无权限，不推测具体项目，也未终止或干预该任务。检查时它仍在GPU3上，占900MiB。
+
+本块首个请求的运行器保存了summary，但随后`paired_views.py:107`检测到冲突文件而退出，未执行该请求后续回收验收；因此该summary中的PASS不能当作样本被接纳。请求区间17421572792661127—17421582708240394ns覆盖首次冲突采样，不能保留为普通有效预热。child退出1后，资源后gate再次报告同一冲突；收尾对正常STOPPED的断言遇到STOPPED_WITH_CONFLICT，最终退出2。这几段Traceback是同一资源异常的传播，不是多次独立数值错误。
+
+**监视器核对：** 原始436样本、872次查询均首次成功，0 gap/query failure/sample failure/recovery，gap文件为空；仅435—436标记外部PID。最后状态STOPPED_WITH_CONFLICT符合此次冲突，不是监视器失效。前13个完成阶段的child与严格区间资源gate对应；第14个child（block_5）未获通过的后gate。
+
+**已完成与未完成：** 四路first-JIT及其总gate通过；8次resident check、前五个完整配对块均保存sequence_summary。离线复用原摘要门槛检查8次check、20次预热、40次正式请求，合同、轨迹、选择/生命周期、JIT及回收摘要通过。第六块只有受污染的首次预热summary，没有sequence_summary，后续请求及paired_analysis均未执行。本轮终态Tensor仍保留远端，未重新下载并做逐值独立复核；摘要通过不冒充这一步已完成。六组冻结统计尚不完整，不把前五组或受影响预热当作完整正式结果，也不自动补跑第六组拼接。
+
+日志、监视器原始样本及请求摘要已取回[r24 received](../experiments/co_design_kvzap_output_views_perf_node01_20261209_r24/received/)，本轮复核记录为[failure_review.json](../experiments/co_design_kvzap_output_views_perf_node01_20261209_r24/failure_review.json)。远端全部原件保留；未改生产代码、实验门槛或环境，未启动新实验。候选A性能收益仍待完整且资源有效的配对实验回答。
+
+### 21.5 r25按用户授权续跑第六块（2026-12-09）
+
+用户明确表示GPU3已空闲并授权“重启后续实验”。本轮因此只续跑受资源冲突影响的第六块，不重复前五块，不覆盖失败现场。两台服务器均已只读查询；紧邻启动再次核对node01 GPU3：UUID仍为`GPU-6f7880e3-9b75-81cb-3abb-98e950db4989`，17MiB已用、40310MiB空闲、0%利用率、无compute PID。
+
+北京时间14:05:19在`kvzap:views-perf-resume-1209-r25-gpu3`（`@182/%182`，remain-on-exit）启动。远端新根为`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261209_output_views_perf_resume_node01_r25/`；本地记录在[r25目录](../experiments/co_design_kvzap_output_views_perf_resume_node01_20261209_r25/)。
+
+258份执行源码逐字复用r23；`paired_views.py`、资源监视器及其测试逐字复用r24，只缩小启动器阶段范围。复制四路已完成的first-JIT、原验证proof/terminal及私有Triton缓存，核对缓存记录数量与first-JIT凭据一致。r25重新运行监视器故障测试、环境预检和first-JIT凭据gate，但不重新执行冷JIT模型请求；之后是8次新的resident check及第六块的4次预热、8次正式请求。数值、无oracle、状态回收、JIT和资源门槛保持原样，任何异常停止，不自动重试。shell/Python语法、启动范围与驱动/监视器一致性检查通过，未安装依赖或修改生产实现。
+
+**跨运行边界：** `continuation.json`逐项登记r24前五块、原first-JIT来源、被拒绝的原第六块预热及r25续跑范围。部署前重核r24前五块完成记录、各自严格资源gate及冲突出现时间，原前五块均在冲突前完成；r24整体仍为RESOURCE_CONFLICT_INCOMPLETE。r25不复制或冒充前五块是本轮执行，也不自动生成混合来源统计。完成后联合复核时须明确第六块来自间隔近三小时后的r25续跑，报告每块结果与运行间隔；原reset、失败请求及冷启动成本继续留在各自账本，不因续跑删除。
+
+**启动快照Verified：** `%182`存活；监视器测试、环境预检、first-JIT凭据gate均退出0，正在执行reset_check。监视器RUNNING，21样本/42查询，0 gap/query failure/sample failure/recovery，无resource_conflict，本次GPU PID已登记。**Pending：** 8次check、第六块计时和最终监视器收尾需完成后复核。启动不代表通过，候选性能结论仍未形成；本轮不追加其他模型、观测或优化实验。
+
+
+### 21.6 r25完成与r24前五块联合复核：候选A尚无稳定净收益（2026-12-09）
+
+**结论：Verified——r25验证、性能续跑和监视器正常完成；联合六个有效配对块未证明候选A获得实际净收益。** Full cached相对original接近零且方向不一致；fixed cached的完整请求均值看似降低，但受原fixed一次长Setup/Prefill明显影响，Decode六块中五块更慢。当前证据不足以替换original基线，不据此扩展检查迁移、Linear绕行或Graph边界。本轮没有启动新实验、修改执行代码或环境。
+
+**完成与来源。** r25于14:05:20开始、14:09:34结束，tmux `%182` dead=1/status=0，五个child阶段均退出0：监视器测试、环境预检、继承first-JIT凭据检查、8次resident check、第六块4预热＋8正式。没有重复执行冷JIT模型请求。258份执行源码与r23/r24封包、远端运行文件及本地对应源码逐字相同；驱动/监视器保持r24原件。103份制品共415192048字节已取回，包括实际终态；补取r24八份reset终态进行独立复核。
+
+正式统计严格采用r24的block_0—4（40正式）＋r25的block_5（8正式），每路12次，六个块均值为配对单位。第六块约间隔三小时后续跑，不能表述成连续完整的一轮。r24整体仍为资源冲突中止，原block_5受污染的首次预热完整保留并排除；不删除其他慢请求，不补选样本。数据来源逐请求写入`paired_analysis.json`，其状态为VERIFIED_AUTHORIZED_CONTINUATION。
+
+**监视器复核。** r25最终STOPPED，127样本/254查询，0 gap/query failure/sample failure/recovery及foreign PID，最大完整采样间隔2.158秒；5个阶段区间和11个前后gate与原始记录对应，两名GPU PID均匹配登记身份。r24的436样本/872查询无查询失败或gap，最大间隔4.712秒（小于原6秒门槛）；仅435—436检出外部PID1141735，前五块均在其出现前完成并有完整区间gate。其最终STOPPED_WITH_CONFLICT不能改写为正常退出。离散GPU采样不能排除Host抖动、其他共享资源干扰或采样间短暂活动。
+
+**数值与生命周期。** r24/r25各8次reset check的实际终态，在本地CPU逐值比较自身proof及各自original参考，分别104个Tensor、合计208个均有限且exact。两轮reset分别208个追踪引用全部失活；模型绑定恢复、无oracle、相同JIT记录数、三层接管与成熟生命周期通过。72次有效bench请求（24预热＋48正式）的原合同、生成轨迹、选择状态、无oracle、JIT及回收摘要全部复核通过；没有声称每次普通bench都保存并逐值比较终态Tensor。Full与Sparse自由生成轨迹不同，仍不宣称跨路径质量等价。
+
+**普通O均值，单位ms。** Setup为请求Setup阶段；U1 Graph和视图绑定仍计入Decode及完整请求。表中Graph/绑定子项不能再次相加。
+
+| 路径 | Setup | Prefill | Decode | Finish | 完整请求 | 含reset请求 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Full original | 9.739 | 403.334 | 8243.294 | 0.193 | 8656.651 | 8797.516 |
+| Full cached | 9.937 | 403.802 | 8247.592 | 0.192 | 8661.609 | 8792.269 |
+| fixed original | 110.850 | 495.645 | 8310.545 | 0.601 | 8917.741 | 9055.380 |
+| fixed cached | 76.951 | 411.816 | 8377.152 | 0.664 | 8866.680 | 9015.721 |
+
+**cached−original配对差值，负数表示cached较快。** 区间为六个进程块差值的名义95% Student-t区间（df=5），小样本且含续跑时间间隔；不是逐token置信区间，不作连续无扰动运行或多指标校正后的强推断。
+
+| 对照 | 指标 | 均值差ms | 名义95%区间ms | cached较快块数 | 配对差中位数ms |
+| --- | --- | ---: | --- | ---: | ---: |
+| Full | Setup | +0.198 | [-0.187, 0.583] | 2/6 | +0.179 |
+| Full | Decode | +4.298 | [-71.849, 80.444] | 3/6 | +0.844 |
+| Full | 完整请求 | +4.958 | [-70.403, 80.319] | 3/6 | +2.320 |
+| Full | 含reset请求 | -5.247 | [-85.865, 75.371] | 3/6 | -3.401 |
+| fixed | Setup | -33.900 | [-112.544, 44.745] | 6/6 | -3.266 |
+| fixed | Decode | +66.607 | [-68.244, 201.458] | 1/6 | +22.880 |
+| fixed | 完整请求 | -51.061 | [-395.298, 293.176] | 3/6 | +6.548 |
+| fixed | 含reset请求 | -39.659 | [-377.392, 298.073] | 2/6 | +19.027 |
+
+**每块结果与续跑来源，单位ms。** 保留全部差值，避免总体均值隐藏方向与长尾。
+
+| 来源/块 | Full cached−original Decode | Full cached−original 请求 | fixed cached−original Decode | fixed cached−original 请求 |
+| --- | ---: | ---: | ---: | ---: |
+| r24 / block_0 | +134.005 | +133.129 | +327.492 | +327.575 |
+| r24 / block_1 | -8.317 | -8.180 | +5.580 | -2.499 |
+| r24 / block_2 | -77.626 | -76.237 | +19.381 | -667.310 |
+| r24 / block_3 | -45.819 | -44.699 | +27.848 | +27.028 |
+| r24 / block_4 | +10.005 | +12.820 | -7.035 | -6.754 |
+| r25续跑 / block_5 | +13.540 | +12.912 | +26.379 | +15.595 |
+
+Full cached完整请求均值+4.958ms（+0.057%），3/6较快，区间跨零；Decode+4.298ms，同样未证明收益。fixed cached完整请求均值−51.061ms（−0.573%），但只有3/6较快，配对差中位数为+6.548ms，区间[−395.298,+293.176]ms。Decode均值+66.607ms（+0.801%），5/6更慢，中位差+22.880ms；区间也跨零，所以不能把观察到的较慢方向宣称成已定位的因果性回退。
+
+**Setup与长尾不能误归因。** fixed cached的Setup六块均较短，中位差−3.266ms，但−33.900ms总体均值被block_2明显拉大。该块原fixed的`10_formal_fixed_O`实测Setup453.445ms、Prefill1405.414ms、Decode8327.397ms、完整请求10187.274ms；同块另一条原fixed为Setup85.603ms、Prefill415.865ms。该慢请求的Predictor加载Host仅53.655ms，与同块另一条55.982ms相近，不能将增加的Setup直接归为Predictor加载。block_2内cached−original的Setup差−186.725ms、Prefill差−500.023ms、Decode差+19.381ms，共同造成完整请求差−667.310ms。候选的引用/别名视图建立主要发生在U1，不能把Prefill长尾消失解释成已证实的视图优化收益。原始长尾样本未违反数值或监视门槛，完整保留；其精确Host、设备或共享资源原因仍Unknown，不强行分配残差。
+
+r24 block_0还出现cached侧较长Decode：两次fixed cached为8678.139/8660.966ms，对应original为8342.533/8341.587ms；Graph准备子项不足以解释约327ms块差，普通O没有足够活动证据定位原因。它与block_2原fixed长尾都保留，不只讨论有利于候选的一侧。
+
+**续跑单块与Full基准。** r25 block_5中，Full cached的Setup/Decode/请求差为+0.276/+13.540/+12.912ms；fixed cached为−9.282/+26.379/+15.595ms。续跑本身没有观察到请求改善。公平地比较两路都采用cached时，fixed cached比Full cached的Decode慢129.560ms（1.571%，区间[37.705,221.415]），完整请求慢205.071ms（2.368%，区间[112.811,297.331]），两项均0/6回本。original的fixed相对Full也在六块Decode和请求中均未回本。含reset计费没有改变候选缺乏可靠净收益的判断。
+
+**首次准备与冷账本。** 正式请求三层Graph准备Host子项均值依次8.890/10.179/9.797/11.506ms；cached三层视图绑定Host合计约45.004µs（Full）/46.716µs（fixed），均已经计入U1/Decode。绑定字段是实际执行费用，不是相对原路径的Setup增量；本轮未捕获Graph返回至o_proj的普通Host窗口，不能由它推导回收了多少关键路径时间。
+
+四路冷first-JIT实际于r24完成，r25仅复核继承，不能重复记成8次冷执行。每路私有Triton缓存从0到Full的6项/Sparse的8项，合同与proof一致：
+
+| 路径 | 模型/Tokenizer加载ms（单列） | 1步冷请求ms | 其中Graph准备Host ms | Triton记录前→后 |
+| --- | ---: | ---: | ---: | --- |
+| Full original | 5382.574 | 2973.408 | 1990.062 | 0→6 |
+| Full cached | 5363.872 | 2838.487 | 1882.264 | 0→6 |
+| fixed original | 5372.644 | 3704.701 | 2175.273 | 0→8 |
+| fixed cached | 5307.741 | 3609.427 | 2068.169 | 0→8 |
+
+这些是各一次冷请求的计费凭据，Graph准备包含捕获/预热/JIT等工作，不能称为纯编译时间或当作配对性能结论。模型加载、两轮reset、所有预热、显式回收和原受污染请求均在原摘要/联合账本保留；不会从请求内Setup、Prefill、Decode或Finish扣除。
+
+**研究判断：** Verified是功能保持、计费完整和上述观测差值；Proposed是继续保留original为对照、不将候选A默认启用，也不继续围绕这一小候选自动扩展优化；Unknown是普通关键路径Host窗口究竟缩短多少、长尾的精确来源及其他输入/输出长度上的效果。当前结果不支持“缓存视图能让三层局部收益转化为完整Decode净加速”，也不证明所有更广的Host/Graph组织研究无效。
+
+独立CPU复核脚本与日志：[local_review.py](../experiments/co_design_kvzap_output_views_perf_resume_node01_20261209_r25/local_review.py)、[local_review.log](../experiments/co_design_kvzap_output_views_perf_resume_node01_20261209_r25/local_review.log)；逐请求来源、完整阶段账本、六块统计及资源复核：[paired_analysis.json](../experiments/co_design_kvzap_output_views_perf_resume_node01_20261209_r25/paired_analysis.json)。本地分析初次对original恒为0的绑定子项计算相对百分比发生除零，已改为百分比null、保留绝对值后完整重跑CPU复核通过；不涉及远端实验或门槛变化。生产代码、环境、Git提交及Drive均未改动；只更新本地研究记录，不启动新实验。
+
+### 21.7 候选A Host路径讨论与Drive同步（2026-12-09）
+
+用户要求解释“减少Host操作却五组Decode更慢”，随后授权将结果和讨论写回Drive。源码复查纠正前提：已确认省掉部分Tensor视图接口调用，但没有证明Host总工作或Graph返回→o_proj区间的净耗时减少。`sparse_kv_producer.py:955—986`的cached路径仍分别用`contexts.get(path)`与`contexts[path]`两次核对绑定context，current original仅取一次；1032—1035行另加返回视图身份/存在检查。动态call/phase、owner、shape/dtype/device检查均保留。固定布局下原transpose/reshape/contiguous无需实际数据复制，候选没有删除一段GPU搬运，也未改变Predictor/Mature调度或原o_proj。
+
+新增逐步检查可能抵消节省，但其净耗时未测，不能将66.607ms全部归给检查；一次绑定约0.047ms、Graph准备子项均值差约1.709ms也解释不了全部差额。是否可合并检查仍须证明安全条件，不直接删除。“节省没进入关键路径”可以解释不加速，单独解释不了变慢；r24/r25普通O缺少对应Host提交与Kernel起止时刻，不能确认提交是否实际推动或延误后继计算。五组更慢是应保留的负向信号，既不能宣布稳定因果性回退，也不能全部抹成随机噪声；r25同块两次fixed cached Decode相差76.718ms，说明运行差异确实存在，但没有定量分离其贡献。旧Trace的72.7/89.7µs仍不是普通O已确认可消除预算。
+
+按本轮授权，已原位更新[系统研究文档第16节](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)与[Phase 2第三十一节](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)，两处首页状态一并更新。内容包括离线研究承接、候选范围、r23功能门槛、r24实际资源冲突、r25授权续跑来源、四路普通计时与六块差值、first-JIT/重置完整计费、长尾和上述源码讨论。使用revision guard写入并回读，新增四张原生表逐格一致，32张原有表及历史正文保留；未上传大型原始数据。
+
+停止边界明确写入两份Drive：本节仅同步结果和讨论，不作为新执行授权；用户与GPT讨论后决定下一步。未改生产代码、验证门槛或环境，未提交/push或启动新实验。
+
+## 22. 多层接管与上下文扩展：r26功能验证（2026-12-09）
+
+**最新核查状态：PARTIAL_VALIDATION_NUMERICAL_FAILURE，详见§22.1。** 以下启动记录保留历史状态；本轮未完成全部配置，不能进入性能测量。
+
+**状态：LAUNCHED_NOT_COMPLETED。** 用户先授权扩展可行性审查，再授权最小修改、本地复查及远端验证。范围为original Full/fixed post、BF16、阈值−4、W128、capacity=257；先在192-token/130步下验证3/9/18/36层，再验证3/36层×4096/16384-token、257步四个配置。9/18层只用于短验证，不新增性能点。36层为0—35；9层为0/4/9/13/17/22/26/31/35；18层为0/2/4/6/9/10/13/14/17/18/20/22/24/26/28/31/32/35，集合预先固定且嵌套。
+
+**可行性检查（Verified与估算边界）：** 只读核对远端模型config的36层、Hkv8/D128、max_position_embeddings=40960；Predictor配置4096→512→8，权重文件头确有0—35层全部144项权重/偏置。既有输入凭据为57721 tokens。BF16密集KV每token/层4096字节；36层16K/32K、含257追加容量分别约2.285/4.535GiB。Prefill统一交接前原生历史和后端共存，验证另留独立raw参考；36层16K/32K三份KV的估算分别约6.785/13.535GiB，未含约15.256GiB模型权重、激活、临时工作区及分配器保留，不是峰值显存承诺。首次Graph逐层复制全池并四次恢复，费用仍计入U1；未改变交接或构图机制。
+
+**实现与复查（Verified）：** 新增`tools/run_kvzap_expansion_validation.py`复用single-path的数值、独立KV、生命周期和精确终态门槛；每配置Full/fixed各一份数值验证，再在常驻模型内Full/fixed/Full/fixed执行无oracle检查，要求绑定恢复、弱引用全释放及终态逐Tensor精确一致，随后独立复核finite/exact。三层短/4K继续匹配r23原始参考；新配置建立自己的参考，不冒用三层PASS。`_validate_sample`增加显式execution_shape入口，仅允许原Full/fixed路径；历史调用默认保持三层4K/257。新增漏层、重复层、成熟计数、oracle、JIT、回收和计费拒绝检查，现有缓存所有权测试增加36层全接管。普通计算路径仅修正摘要中的固定“三层”描述；Producer、后端及Kernel与r23归档逐字节相同。
+
+本地检查129项通过、42项CUDA相关跳过；跳过项交远端GPU执行并要求无skip/error。监视器沿用r23原件，24项故障测试通过；Shell、内嵌Python语法及diff空白检查通过。显式新验收亦已回查r23 Full/fixed真实receipt通过。验证入口在请求外记录整个验证/无oracle检查的显存峰值，包含参考/终态检查，不冒充普通O显存。未运行性能block、冷first-JIT计费或新增观测候选。
+
+**部署与启动（Verified）：** 两台服务器资源均只读核对，沿用node01 GPU3（GPU-6f7880e3-9b75-81cb-3abb-98e950db4989）。启动前40310MiB空闲、0%利用率、无compute PID；独立环境未改。首次tmux创建因默认窗口编号5已占用而失败，未产生run目录或模型进程；改用明确空闲编号17，未覆盖旧窗口。北京时间16:07:42启动于`kvzap:expansion-validate-1209-r26-gpu3`（@183/%183）。启动快照为unit_checks阶段、监视器RUNNING、16样本/32查询、0失败/0gap、无resource_conflict；不是实验完成或数值通过结论。每stage保留原资源区间门槛和失败停止行为。
+
+本地制品根：`analysis/experiments/co_design_kvzap_expansion_validation_node01_20261209_r26/`；远端根：`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261209_expansion_validation_node01_r26/`。源码260文件在独立code目录，未覆盖远端项目工作树。等待运行结束后核对数值、精确终态、资源监视及完整退出；不据启动或单一PASS自动进入性能实验。
+
+### 22.1 运行结束与独立制品复核：36层4K Full数值门槛失败
+
+**Verified：** r26于北京时间16:23:26以exit=1停止，tmux %183 dead=1/status=1。唯一失败child为`l36_c4096_full_validate`；此前24个child成功退出，全部25个stage均有对应资源区间门槛。监视器正常STOPPED，472个样本、944次成功查询，0查询失败、0gap、0未登记/外来GPU PID、无resource_conflict；原始样本相邻观测区间最大空隙1.543秒。171项远端检查全部通过、无skip/error。本次退出由数值断言触发，不是监视器失效、资源冲突或OOM异常。
+
+| 配置 | Full数值验证 | fixed数值验证 | 无oracle与跨请求重置 |
+|---|---|---|---|
+| 192输入/130步，3层 | 通过 | 通过 | 通过 |
+| 192输入/130步，9层 | 通过 | 通过 | 通过 |
+| 192输入/130步，18层 | 通过 | 通过 | 通过 |
+| 192输入/130步，36层 | 通过 | 通过 | 通过 |
+| 4096输入/257步，3层 | 通过 | 通过 | 通过 |
+| 4096输入/257步，36层 | 数值门槛失败 | 未执行 | 未执行 |
+| 16384输入/257步，3层或36层 | 未执行 | 未执行 | 未执行 |
+
+**独立CPU复核：** 不是仅接受PASS标签。对已完成五组逐份检查冻结合同、层集合、每步检查序号、初始KV、生命周期及无oracle计数；重新加载30份terminal.pt，检查finite及20次无oracle终态与各自数值参考逐Tensor精确一致，并回比三层短/4K的r23原始参考。共18702次Attention数值检查、1686个终态Tensor有限值检查、2248个请求对象弱引用释放检查通过。该复核隐藏CUDA，在独立`kvzap:cpu-review-r26`窗口运行，未加载模型或重跑GPU实验。
+
+**失败具体含义（Verified及推导）：** 同集合Attention误差断言报告`finite=True`、`copied_kv_exact=True`，8个head历史长度均4347；结合初始4096与Full逐步追加源码，可推得是Decode U251。最大绝对误差0.25，原PyTorch BF16基线误差0.0546875，原冻结上限2×基线=0.109375，故拒绝。最大误差落在KV head 5对应的query-head组；均值误差约0.000215不构成放宽最大误差门槛的理由。失败阶段采样显存占用最大18839MiB，最小空闲21488MiB；这些是监视器采样值，不是精确峰值。报错路径是Full后端输出对独立FP32/BF16参考的数值验证，不是Full/Sparse生成token不同，也不是已完成的fixed无oracle复验分歧。
+
+Full在此代表接管层通过Full后端Graph/FlashAttention消费全部KV，不是36层继续原生SDPA。该路径不运行Predictor/Mature/DROP，因而不能把此次失败归给稀疏评分或成熟管理；短36层通过只证明该短配置，不能代替36层4K验证。
+
+**Unknown与记录缺口：** 日志未包含失败层号，失败目录没有summary或Tensor转储；当前数值断言发生在request完成前，现有失败转储只覆盖生成轨迹/终态比较错误，未覆盖这一逐Attention误差分支。现有证据只能确定失败类别和推得U251，不能确认是浮点误差特性、Graph/读写实现问题或其他原因，亦不能宣称与旧GPU4故障相同或已修复。后续最小定位应先保留层号、call、Q/K/V、Graph输出及两个参考结果，再在原门槛下判断；本轮未实施该修改、未重试或启动性能实验。
+
+原始日志/JSON/监视器/XML已取回`received/`；30份终态Tensor共620034864字节保留远端原目录，并已在CPU上逐份复核。核查脚本与结果见[postrun_review.py](../experiments/co_design_kvzap_expansion_validation_node01_20261209_r26/postrun_review.py)、[postrun_review.json](../experiments/co_design_kvzap_expansion_validation_node01_20261209_r26/postrun_review.json)；失败原文见[验证日志](../experiments/co_design_kvzap_expansion_validation_node01_20261209_r26/received/run/l36_c4096_full_validate.log)。不从本轮验证耗时推导Decode或请求加速。
+
+### 22.2 r27失败捕获与同输入诊断准备：等待GPU3（2026-12-09）
+
+**后续状态：2026-12-10用户授权改用同型号空闲卡，已在GPU4启动；见§22.3。** 以下保留此前等待GPU3的历史记录。
+
+**状态：READY_WAITING_FOR_GPU；未启动模型。** 用户授权复现并保存失败证据、排查原因。`validate_attention`保留原参考计算和`e_fa > 2*e_pt`门槛，仅在失败时使用AssertionError子类携带当时实际输入/输出及两份参考。single-path新增仅限original Full/backend validate的失败捕获开关，保存layer/call、输入token前缀、Q/K/V、物化KV、完整后端池、长度、当前槽、Graph输出、FP32/舍入BF16参考和原BF16基线；保存后仍抛出原错误，不继续生成，保存失败亦不掩盖原错误。诊断合同有独立标记，不能作为普通bench的匹配proof。
+
+新`tools/replay_kvzap_attention_failure.py`只消费保存输入，比较直接FA默认num_splits=0、诊断性num_splits=1、Attention-only Graph三次Replay、varlen消费者及FP64参考；记录槽/池身份、重复输出、原门槛结果和最差坐标。新地址重放不等于重放原模型Graph的全部供给/更新，解释时必须结合槽/池一致性；这些是诊断对照，不是优化候选或性能测量。
+
+本地完整相关检查132项通过、43项CUDA相关跳过；新增测试覆盖原异常重抛、失败原始数据不可被后续修改污染、保存异常不掩盖原失败，真实CUDA重放测试留给远端。初次一个测试使用了另一动态加载实例的异常类身份，已改为SingleFull自身模块的类型后重跑通过；未调整数值门槛。Python、内嵌脚本、shell语法及diff检查通过；资源监视器沿用r26原件。与r26归档相比，已有源码只改变数值异常载体及single-path失败捕获，新增重放工具和相应测试；Kernel、Producer、KV更新未改。
+
+本地根`analysis/experiments/co_design_kvzap_attention_failure_node01_20261209_r27/`，远端根`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261209_attention_failure_node01_r27/`。262文件源码和独立调度已上传。计划仅做原Full三层短锚点及无oracle检查，然后一次36层4K/257复现；如果完整捕获数值拒绝，再做保存输入诊断。如果没有复现或出现其他异常，保留证据后停止，不自动重试或扩展矩阵。模型exit=1与诊断包装器的成功状态分开记录，不能把捕获成功当作数值验证通过。
+
+两台服务器均已检查。node01 GPU3先前空闲，但紧邻启动时出现用户ubuntu的PID2876368（pt_main_thread，约1458MiB显存、34%—37%利用率），资源门槛在创建tmux窗口前拒绝启动；远端没有r27/run目录，没有r27模型进程。用户随后明确选择等待GPU3释放、保持与r26同卡复现；不换卡、不干预占用进程，当前尚无复现或诊断结论。
+
+### 22.3 r27授权异卡复现启动（2026-12-10）
+
+**状态：LAUNCHED_NOT_COMPLETED。** 用户明确授权选择空闲的同型号A100 PCIe 40GB，替代持续占用的GPU3。已核查algorithm与algorithm_new；node01 GPU4/GPU7空闲，选择GPU4（`GPU-e8df4311-a158-0d38-d2de-0c096b18fd47`），与r26 GPU3（`GPU-6f7880e3-9b75-81cb-3abb-98e950db4989`）不同。启动前GPU4空闲40310MiB、利用率0%、无compute PID。结果必须标为异卡复现；若未复现，不能证明原问题修复。
+
+仅调整r27调度脚本的设备绑定前置检查与deployment记录：明确核对选定UUID、r26来源UUID及相同型号，移除不再适用的“必须与r26同UUID”条件；输入、环境、原数值门槛、精确锚点检查及资源监视不变。捕获元数据记录实际UUID，保存输入重放仍检查与捕获卡一致，所有子进程继承同一CUDA_VISIBLE_DEVICES。未修改生产代码或重放算法。Shell及全部8段内嵌Python语法检查通过；绑定正例和三类错误设备拒绝检查通过；远端262个源码文件与原r27归档逐字节一致，监视器及其测试与r26原件一致。辅助本地检查最初误写内嵌块数量为10，修正为核对全部实际8块后通过，不涉及实验代码或验证门槛。
+
+北京时间2026-12-10 11:07:24，在`kvzap:attention-failure-1210-r27-gpu4`（窗口19，@185/%185）启动。仍使用尚未产生run结果的独立r27根：`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261209_attention_failure_node01_r27/`；目录名20261209为准备日期，实际启动日期及异卡来源以`launch_receipt.json`、`deployment.json`和运行preflight为准，不与r26结果拼接。
+
+顺序保持：监视器/环境/GPU单元验证、三层Full短锚点与无oracle检查、一次36层4K/257失败捕获尝试；只有完整捕获原数值拒绝才进行同卡保存输入重放。资源或其他异常停止并保留证据；原数值拒绝仍记录模型exit=1，不将诊断流程成功称为数值通过。未安排性能实验、自动重试或扩展矩阵。等待结束后再核对结果。
+
+一次启动检查确认窗口存活、monitor_unit与preflight已通过，进入unit_checks；监视器RUNNING，16样本/32次查询，0查询失败/0gap、无resource_conflict。运行preflight确认冻结版本、输入前缀、环境配置及GPU4身份。此快照只证明启动正常，不是实验完成或功能通过结论。
+
+### 22.4 r27完成复核：异卡复现相同数值拒绝，定位到Attention数值路径（2026-12-10）
+
+**Verified：诊断完整完成，模型验证仍失败。** 北京时间11:11:48流水线exit=0、tmux dead=1/status=0；9个调度阶段均正常收尾。复现子模型明确exit=1、`CAPTURED_REJECTION`、`validation_pass=false`，包装器成功仅表示捕获完整、允许进行保存输入诊断，不代表模型数值通过。175项单元检查无skip/error，24项监视器测试通过；三层192/130 Full锚点数值及无oracle检查通过。本地CPU复核逐项检查390条锚点Attention数值记录，并重新加载两个实际terminal，确认finite、终态精确一致及合同/生成/缓存状态一致。
+
+**监视器正常结束。** STOPPED，132样本/264成功查询，0查询失败、0gap、0外来或未解析GPU PID，无resource_conflict；9阶段均有匹配起止时间的严格资源区间门槛。原始样本间未观测间隔最大1.517秒，采样显存占用最大18839MiB。该检查证明采样范围内未见资源异常，不宣称连续零干扰。捕获和重放继承GPU4唯一可见UUID，重放工具实际检查捕获UUID；未换卡重放。
+
+**r26与r27的证据边界。** r26为GPU3，原日志只能推得U251、KV head5误差最大，未保存失败层号或Tensor。r27为GPU4（同服务器/同型号/同环境），明确捕获零基Layer34、U251、长度4347；原日志的完整stats字典（包括每head误差）与r26逐项相同。因此已获得相同失败特征的异卡复现，不能据此冒称已证明GPU3也在Layer34或两卡失败Q/K/V逐位相同。r27失败发生在Full路径，不涉及Predictor/Mature/DROP。
+
+**失败制品完整并已取回。** `capture/attention_failure.pt`共53542934字节、17个Tensor，覆盖原始Q/K/V、selected、物化KV、失败输出、FP32/BF16参考、BF16基线、当前槽、完整池、长度及next-position；JSON含layer/call、实际输入token前缀、设备身份、状态与布局。CPU加载核对所有键、shape/dtype与有效内容finite；Q槽、当前K/V槽、有效池前缀和物化KV均与原始来源逐位一致，长度均4347。`position_cuda=4347`与源码full_commit在Attention前递增NextPosition一致。未使用的池容量不要求finite。`replay/outputs.pt`含17份输出/参考，185712字节；失败原件、重放输出、锚点终态及完整run日志均在本地`received/`，远端原件保留。
+
+| GPU4保存输入诊断路径 | 重复次数 | 与原失败输出逐位相同 | 对原舍入BF16参考最大误差 | 原门槛0.109375 |
+|---|---:|---|---:|---|
+| 原模型Graph输出 | 1 | 自身 | 0.25 | 拒绝 |
+| 直接FA，num_splits=0 | 3 | 全部相同 | 0.25 | 拒绝 |
+| 新地址Attention-only Graph，默认参数 | 3 | 全部相同 | 0.25 | 拒绝 |
+| varlen消费者 | 1 | 相同 | 0.25 | 拒绝 |
+| 直接FA，num_splits=1 | 3 | 不同；三次自身相同 | 0.03125 | 该单点通过 |
+
+CPU独立重算上述全部误差、finite、重复一致性和门槛结果，与诊断JSON相符。重放后池/长度未改变；重算FP32参考与捕获FP32参考逐位一致，重算BF16基线亦逐位一致。FP32与FP64参考最大差约5.936e-6。两参考转为BF16后另有一个极小值坐标相差5.96046e-8，不能声称整个舍入参考逐位相同；但最大失败坐标两者舍入完全一致。
+
+**失败的具体数值机制。** 4096个输出元素中只有一个超过原0.109375门槛：query head21（KV head5）、channel43。FP64=38.37142393535288，FP32=38.37141799926758，两者舍入BF16均为38.25；原默认FA、直接默认重放、Graph及varlen均为38.5，num_splits=1和BF16基线为38.25。相邻BF16值38.25/38.5的中点是38.375，FP64位于中点下方约0.003576。当前门槛比较的是两个BF16输出，故这里出现0.25差；不是FP32参考偏离FP64约0.25。默认FA相对FP64的最大绝对误差约0.128576，舍入参考及num_splits=1相对FP64最大误差约0.121424，仍不能改变原门槛拒绝事实。全张量max_output_ulps=244并非此坐标的ULP距离；此最大绝对误差坐标跨一个BF16间隔，不能混为一谈。
+
+**研究判断：** 已将这次失败缩小到保存输入下可重复的Attention数值计算路径：无需原生产者/更新Graph即可逐位重现，且有效输入、池与槽均一致，不支持把本次现象优先归为GPU3独有故障、错KV或模型Graph复用覆盖。改变num_splits参数会改变结果；远端安装版本接口注明0由启发式决定、1不拆分，但本次没有记录默认实际split数量及内部Kernel分派，不能直接归咎于split合并或某条具体指令。最差坐标跨舍入边界已经明确，内部softmax/累加/低精度转换哪个环节造成偏移仍Unknown。新地址Attention-only重放不是原供给/更新Graph的完整再现，也不为所有生命周期实现提供全局无错证明。
+
+**停止边界：** num_splits=1只是当前失败输入的有效诊断对照，不是36层完整生成、无oracle、跨请求重置或性能通过的证明；尚未采用为生产修复。原阈值保持，不将失败改判为PASS，不延伸到旧deferred/fixed偶发问题。后续若讨论该参数或其他消费者修复，仍需完整验证后才能谈性能。本轮只下载、CPU复核及更新本地记录，没有启动新GPU任务、改生产代码或更新Drive。
+
+复核脚本与结果：[local_review.py](../experiments/co_design_kvzap_attention_failure_node01_20261209_r27/local_review.py)、[local_review.json](../experiments/co_design_kvzap_attention_failure_node01_20261209_r27/local_review.json)；原始诊断：[analysis.json](../experiments/co_design_kvzap_attention_failure_node01_20261209_r27/received/replay/analysis.json)。本地复核初稿有两处过强预期：把已递增NextPosition误认成当前写入下标，以及要求FP32/FP64舍入后全Tensor相同；已按实际源码/保存数据修正并保留初次日志，最终CPU复核通过，没有修改任何实验结果或数值门槛。
+
+### 22.5 保存样本的分派源码与CPU数值分解（2026-12-10）
+
+**本轮范围：** 用户授权先分析源码/已有制品，判断数值精度特性还是实现错误并解释影响；未启动任何新模型、CUDA重放、Profiler或性能实验，未改生产代码、环境或验证门槛。只读远端安装信息、nm/objdump，下载公开版本源码，在本地CPU上分析已保存Tensor。
+
+**源码对应与边界。** 取用[PyPI官方2.8.3.post1源码包](https://pypi.org/project/flash-attn/2.8.3.post1/)，而非直接用最新版。node01安装来自algorithm安装副本；后者direct_url指向`flash_attn-2.8.3.post1+cu12torch2.10cxx11abiTRUE-cp312-cp312-linux_x86_64.whl`。已安装Python接口与源码包逐字节相同；已安装ELF导出BF16/D128两种分派符号，Host反汇编确认SM80无dropout标准路径选择traits<128,128,64,4>。原构建完整C++提交/编译记录缺失，不宣称整个wheel与源码逐字节可重建。r21原SQLite的TARGET_INFO_GPU包含同GPU4 UUID、108SM、compute8.0，作为静态分派参数凭据；不是新资源检测。
+
+**按保存形状重建分派。** 原query[1,32,1,128]交给后端时变为[8,1,4,128]，池[8,4353,1,128]，有效长度4347，BF16。Full调用k/v=None、block_table=None、cache_batch_idx=None、无ALiBi/dropout/窗口限制。接口把单query的causal等价改为false，再把GQA组换到query维，内部b=8、h=1、seqlen_q=4；未强制Split-KV。相关源文件保存在`source_review/csrc/flash_attn/`。
+
+| 入口 | 源码重建的有效split数 | 主Kernel及块M×N | 后续合并 |
+|---|---:|---|---|
+| 默认with_kvcache，num_splits=0 | 18 | splitkv，64×128，4warps | FP32 partial output/LSE，再combine |
+| 显式num_splits=1，当前Full合同 | 1 | 标准forward，128×64，4warps | 无跨split合并 |
+| 已有varlen诊断 | 17 | splitkv，64×128，4warps | FP32 partial output/LSE，再combine |
+
+默认启发式按池容量4353计算ceil(4353/128)=35个块；8个独立工作组、108SM×2的调度模型，选择达到最佳效率85%的最小可用split数18，每split最多2块。有效4347只有34块，故17个非空split，最后一个为空。varlen按实际max_seqlen_k4347得到34块/17split，非空分段相同；这解释了varlen并非完全独立计算路径，以及它与默认输出相同为何合理。源码空split分支明确写O=0、LSE=-inf，合并时零权重；没有发现“额外空split必然读未初始化数据”的错误。r27没有Kernel trace或实际num_splits日志，上表属于保存参数＋源码重建，不能写成直接捕获到的运行Kernel清单。
+
+**重要纠正：** 此处`num_splits=1`改变Kernel家族、N块大小、在线softmax分组、求和顺序及临时缓冲，不是只移除一个combine。并且当前Sparse paged路径因block_table非空会force_split_kernel，即使num_splits=1仍使用splitkv家族；不能把本次Full的分派推论直接套到Sparse。
+
+**计算精度差异。** 两路径QK/PV使用BF16输入与FP32累加；softmax在线max/sum和缩放为FP32。主Kernel在PV之前把尚未最终归一化的exp权重转换成BF16（`convert_type<Element>(acc_s)`）；分母仍来自转换前的FP32权重。分片路径把每片归一化输出及LSE以FP32写出，combine按LSE权重FP32合并，最后转BF16；标准路径在同一CTA中遍历全序列并最终转BF16。实数运算下两种分解等价；BF16中间转换不与局部缩放/分组交换，故可产生不同舍入结果。源码本身没有给出“任意输入都必满足2×PyTorch最大误差门槛”的保证，原项目门槛仍保留。
+
+**CPU分解支持数值路径解释，但尚未闭合根因。** 新`source_review/analyze_saved_math.py`只读取失败Q/K/V，重建query head21全部128通道的倒序分块、在线max、未量化分母、PV前BF16转换、局部归一化及LSE合并。它不是CUDA MMA/warp归约/exp2f逐指令仿真。CPU直接FP64参考与已存GPU FP64对应head误差在1e-12内。
+
+| 默认分片的CPU数学重建 | 最差坐标最终转换前数值 | 转BF16 |
+|---|---:|---:|
+| FP64，不做PV前BF16权重转换 | 38.371423935353 | 38.25 |
+| FP64，加入PV前BF16权重转换 | 38.375604166905 | 38.5 |
+| FP32，源码形式exp2参数/FMA近似及BF16转换 | 38.375602722168 | 38.5 |
+
+仅加入源码已有的中间BF16转换，在该分组下即可产生约+0.00418偏移，超过参考到38.375舍入中点的0.003576距离；这是默认错误输出的具体数值解释，不需要假设KV错位或合并数学公式错误。但这些数值是CPU重建值，**不是已观测到的CUDA最终转换前值**。
+
+必须同时保留反证边界：同一CPU近似用于标准128×64单split路径时，得到约38.3764—38.3766，仍舍入38.5，未重现真实CUDA的38.25。即使采用源码exp2/FMA表达形式也未消除差异；不能宣称已精确找到唯一致因，或声称某一指令必有bug。真实QK的MMA累加、exp2f、BF16转换临界点及归约细节尚未分离。现有证据**更支持输入相关的低精度计算/舍入敏感性，而非应用层缓存实现错误**；FlashAttention内部实现缺陷仍不能被严格排除。
+
+**影响范围。** 当前失败Attention输出4096元素中439个与舍入BF16参考不同，但仅1个超过原误差门槛；不能误说其余4095个全部exact。相对保存FP64参考，整个输出相对L2误差约0.2129%、RMS绝对误差0.002665；最差坐标绝对误差0.128576、相对该参考值约0.3351%。这些仅是Layer34/U251这一次Attention的局部误差，既不是最终logits/任务精度损失，也不是全模型误差上界。验证在该Attention后停止，现有制品没有后继o_proj、最终logits或生成质量结果可用于因果评估。
+
+因此：对研究推进影响明确且大——36层4K Full尚未通过冻结正确性门槛，阻断后续完整验证与性能结论；对实际模型质量影响仍Unknown，不能凭0.25就称严重失真，也不能凭局部相对误差小就称可忽略。此前通过配置的证据不因此自动失效，本结果亦不自动解释历史deferred/fixed问题。
+
+**可讨论但未执行的下一步：** 若需要闭合“精度特性/实现错误”，只需围绕这一保存输入获取实际Kernel分派，以及split FP32局部输出/LSE、combine转BF16前值与标准路径对应中间值；将差额定位到QK、权重转换、PV或合并。无需先重跑整个模型或性能矩阵。当前不启用num_splits=1、不改门槛；其单点通过仍不能替代完整修复验证。
+
+离线结果：[saved_math_analysis.json](../experiments/co_design_kvzap_attention_failure_node01_20261209_r27/source_review/saved_math_analysis.json)；源码来源、安装对应及分派证据边界：[provenance.json](../experiments/co_design_kvzap_attention_failure_node01_20261209_r27/source_review/provenance.json)。所有CPU控制项及未拟合成功的单split结果完整保留，不选择性汇报。
+
+### 22.6 r27数值例外登记与r28扩展功能验证启动（2026-12-10）
+
+**研究决定与历史边界。** 用户在讨论后明确授权接受这次已审查数值偏差，继续默认FlashAttention并推进扩展功能验证。这是有依据的研究取舍，不是“已严格证明第三方实现无bug”的新结论。r26/GPU3与r27/GPU4原数值拒绝、原始失败Tensor和所有诊断结果保留，不改写为PASS；不修改底层`e_fa > 2*e_pt`判据，不采用num_splits=1。
+
+**显式例外`r27-full-l34-u251-exact-v1`。** 仅限original Full/backend、36层、4096输入/257步、Layer34/U251，模型/输入前缀/版本等执行合同必须与r27捕获合同一致。失败时先保存当前原始失败快照，然后逐位比较实际Q/K/V、selected、物化KV、失败输出、FP32/BF16参考和BF16基线、当前Q/K/V槽、有效KV池、长度及next-position；整个stats字典亦须与r27相同，动态phase/call/tokens/scale须匹配。任一不符继续抛出原异常，保存失败也不允许继续。仅未使用池容量不比较。比较只在原门槛已拒绝后执行，不给模型提供任何未来QKV/KEEP或生成token。
+
+原`max_abs_error=0.25`、`allowed_max_abs_error=0.109375`原样进入逐步记录，附`original_gate_pass=false`及样本匹配来源。数值验证摘要明确使用`PASS_WITH_REVIEWED_EXCEPTION`，并登记例外次数；默认check_gate仍拒绝此证明，只有显式功能验收入口可接受一次已登记例外。新的超限、重复例外、NaN/Inf、KV不一致及原adapter/owner/reader/生命周期门槛仍拒绝。
+
+无oracle/常驻模型重置仍运行真实默认路径，对本轮独立数值参考逐Tensor精确比较；check模式不加载r27失败样本、不执行例外Tensor匹配。例外合同带独立标记，单路径bench/profile/memory及配对性能验收不能自动使用它。请求内原Setup/Prefill/Decode/Finish计费不删减；本批只用于功能，不将含验证或样本匹配的时间作为普通O结果。
+
+**修改与复查。** 相对r27源码仅修改single-path验证入口、expansion调度、paired验收的功能/性能边界，以及两份对应测试；底层Attention、Producer、Graph、KV更新和Kernel源码保持r27原件。新增测试覆盖精确样本、单Tensor变化、signed-zero位差、层/步/状态变化、其他超限、重复标记、finite/KV/adapter/生命周期拒绝，以及例外只路由到36层4K Full。首轮新增proof测试fixture漏写原必需frontends字段，修正fixture后完整复跑；未削弱检查。最终本地152通过、43项CUDA相关跳过，远端须无skip/error。另用实际r27失败Tensor执行CPU匹配并改动一个Q值，分别接受/拒绝；原stats不变。shell、8段内嵌Python、全部部署Python语法及diff检查通过。监视器和测试逐字节沿用r26/r27原件。
+
+**部署与启动（LAUNCHED_NOT_COMPLETED）。** 同时只读检查两台服务器，选择node01空闲GPU4（`GPU-e8df4311-a158-0d38-d2de-0c096b18fd47`，A100-PCIE-40GB），与r27同卡、与r26/GPU3不同。紧邻启动核对无compute PID、40310MiB空闲、0%利用率。北京时间11:38:50于`kvzap:expansion-exception-1210-r28-gpu4`（20，@186/%186）启动；262源码文件归档在独立code目录，不覆盖远端工作树或旧结果。
+
+新根：`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_expansion_exception_node01_r28/`；本地根：`analysis/experiments/co_design_kvzap_expansion_exception_node01_20261210_r28/`。完整重跑原最小矩阵：192/130的3/9/18/36层短验证，再3/36层×4096/16384输入、257步；每配置Full/fixed数值验证及Full/fixed/Full/fixed无oracle常驻重置、终态独立复核。三层短/4K继续比对原r23锚点，不拼接r26已完成结果冒充本轮通过。原资源监视、阶段区间门槛、异常停止及证据保留机制继续生效。未安排性能阶段或自动重试，等待完成后再审查。
+
+一次启动检查：窗口存活，monitor_unit/preflight通过，进入unit_checks；监视器RUNNING、25样本/50查询、0失败/0gap、无resource_conflict。此为启动快照，尚非模型功能或矩阵完成结论。
+
+
+### 22.7 r28结果复核：九层短Full无oracle终态分歧，扩展验证未完成（2026-12-10）
+
+**Verified：失败停止正常，实验没有全部通过。** GPU4（与r27同卡、不同于r26 GPU3）流水线11:38:50启动、11:43:12退出1，tmux dead=1/status=1。11个子阶段中前10个通过，`short_9_reset`退出1；最终全矩阵validation_review不存在。远端195项单元检查无skip/error，24项监视器测试通过。监视器STOPPED，131样本/262成功查询，0 gap/query failure/foreign或未解析PID，无resource_conflict；11个child区间严格资源门槛完整。采样间最大未观测间隔1.507秒，采样最大显存16437MiB；仅能排除已采样资源异常，不能证明连续零干扰。
+
+| 配置 | Full/fixed数值验证 | 无oracle及Full/fixed/Full/fixed重置 | 本轮结论 |
+|---|---|---|---|
+| 3层，192输入/130步 | 均通过 | 四次全部通过，52个实际终态Tensor有限且exact | 完整功能通过 |
+| 9层，192输入/130步 | 均通过 | 第一次Full终态比较失败，其余三次未执行 | 未通过 |
+| 18/36层短配置、3/36层4K与16K | 未执行 | 未执行 | Unknown |
+
+本地CPU重新执行原验收器，核对四份数值证明的3120条Attention记录及adapter、评分、窗口和生命周期门槛；三层四次check的原样本门槛、实际terminal及对象释放检查通过。九层失败请求已完成130次Decode与Finish，但随后精确终态比较拒绝，不能将“Decode完成”改写为“无oracle或跨请求重置通过”。本轮reset函数在新进程中从空resident开始，失败的是第一项Full；还没有前一项常驻请求，因此没有证据把它归为前一请求残留状态。
+
+**已审查例外的边界。** 四份已执行证明合同均无reviewed_attention_exception，3120条记录无例外标记；本次失败也不走例外匹配。调度源码仅对`l36_c4096/full`传递例外目录，而该配置尚未执行。因此触发次数为0，既没有观察到范围外触发，也尚未验证指定样本能在本轮完整模型中被准确接受并继续完成。默认FlashAttention与所有原门槛保持；不将此新失败追加为例外。
+
+**新的失败类型及实际Tensor证据。** `short_9/reset_check/00_full/failure.json`为`own_terminal`，报错`no-oracle terminal logits differs`；比较对象是本轮同卡`short_9/full_validate/terminal.pt`，不是Sparse或外部原生Full。130个生成token完全一致，全部保存值finite；最后一次Decode logits不在这130个采样token中，虽然其argmax也同为9131，仍不能替代逐值一致性。
+
+| 终态字段 | 不同元素/总元素 | 最大绝对差 |
+|---|---:|---:|
+| logits | 107891/151936 | 0.125 |
+| Layer31 K / V | 20696 / 31292，各329728元素 | 0.0625 / 0.125 |
+| Layer31 Attention | 2117/4096 | 0.03125 |
+| Layer35 K / V | 43398 / 56077，各329728元素 | 0.140625 / 0.375 |
+| Layer35 Attention | 2802/4096 | 0.0625 |
+
+logits平均绝对差0.013038、RMS0.018050。其余七个接管层0/4/9/13/17/22/26的终态K、V、Attention全部exact。所有保存KV的192行Prefill前缀一致；Layer31/35的KV最早不同位置均为零基绝对位置251，即192输入后的U60，**不是r27的U251**。Layer31 K/V各涉及70个Decode位置，Layer35各涉及71个；两者最后不同位置均321。Full源码只向当前位置追加KV，无DROP槽复用，终态保留了历史位置差异；但本次没有逐步中间Tensor，不能把终态最早不同层31或位置251直接宣称为第一个错误算子/发生时刻。尤其只保存接管层最终一次Attention，不知道早期各步Attention与未接管层27—30的中间结果。
+
+**原因判断与Unknown。** 本次Full不运行Predictor/Mature/DROP，因此这些工作不是本次失败的必要条件。已确认同一执行合同下带oracle验证与无oracle请求失去逐值重复性；它与r27固定输入对数值误差包络的拒绝属于不同门槛，不能凭同用默认FA就套用前次舍入解释。当前证据无法区分算子数值非确定性、验证带来的执行/分派差异、缓冲生命周期或其他实现问题；也不能据此宣称GPU4硬件异常或复现了旧deferred/fixed的同一根因。r26 GPU3曾通过九层短重置是历史事实，不替代本轮同卡失败。具体最初Tensor/算子和根因仍Unknown，性能条件不成立。
+
+**制品完整性与本轮范围。** run、short_3、short_9共55份原件84905383字节已取回，逐文件大小与远端一致；其中failure_terminal.pt为36668722字节，包含reference、原比较用compared_actual及失败后actual。CPU核对保存reference与原验证terminal一致、两份actual的共同字段一致，全部finite；因此不是只有错误字符串，也没有以失败后重新捕获替换原比较对象。262文件执行归档保留，三个相关入口及live实现与当前审查源码逐字节一致。原远端目录、失败记录和门槛不改；本轮只下载、CPU制品复核及更新本地记录，未运行模型、CUDA重放或性能实验。
+
+复核脚本：[local_review.py](../experiments/co_design_kvzap_expansion_exception_node01_20261210_r28/local_review.py)；量化结果：[local_review.json](../experiments/co_design_kvzap_expansion_exception_node01_20261210_r28/local_review.json)；原失败：[failure.json](../experiments/co_design_kvzap_expansion_exception_node01_20261210_r28/received/short_9/reset_check/00_full/failure.json)。CPU审查PASS只表示证据核对一致，r28实验状态仍FAIL。
+
+
+### 22.8 r29九层Full重复性对照与有界定位实现（2026-12-10）
+
+**授权与目标。** 用户授权按前述规划实现并运行诊断，区分带oracle与无oracle执行差异、数值非确定性和KV读写/生命周期问题。不推进扩展性能、不扩大r27例外。冻结r28同GPU4九层Full、192输入/130步、capacity257、original输出视图、默认FA、原输入和seed；所有新请求仍比较r28原Full数值证明与实际terminal，不挑选成功重跑替换参考。
+
+**最小执行序列。** A1/A2为未插桩validate，B1/B2为未插桩check，每个独立进程；B使用空resident开始，等同r28失败的第一次reset请求，不是多请求重置实验。普通对照保留原请求Setup/Prefill/Decode/Finish计费，但这是功能诊断，不能当作普通O性能样本。四次完成后比较A自身、B自身及A/B。仅在A1/A2均通过原参考、B出现完整保存的own_terminal失败时，进入三次有界观测TA1/TA2/TB1；未复现或参考自身失败均不自动扩展观察/重试。其他数值门槛、轨迹变化、非finite、缺失制品、异常退出或资源异常直接停止。
+
+**观测范围。** 复用既有Pinned D2H复制方法，记录所有实际模型输入token，重点捕获U56—64的Layer26—31及35：block输入、norm后hidden、实际Q/K/V、接管Attention输出及有效KV池、o_proj输入/输出、MLP输入/输出、block输出。原生Layer27—30实际使用SDPA，保存其完整有效K/V，不假设所有层都是FA。Layer31/35另外记录当前写入行，以及U60—130中历史位置251的内容，用于区分写入源差异、写入结果不符和后续覆盖。共3402个Tensor、70146576字节Pinned Host缓冲；非连续源显式按连续切片复制，不用GPU contiguous/clone。保持原owner stream，不新增stream、逐步Event或逐步同步，不持有GPU源对象；结束后仅一次诊断排空。观测会增加Host提交与D2H流量，可能改变或抑制失败，不能替代未插桩对照或直接证明第一错误算子。
+
+**实现及失败语义。** 新`tools/run_kvzap_full_repro.py`复用single-path runner、原失败快照、原check_gate和无oracle样本门槛、对象释放检查；不修改模型、后端、Predictor或CUDA Kernel。已有single-path/paired入口仅增加Full诊断标记隔离，普通proof和性能样本拒绝带观察标记的结果。每个worker仍抛出原异常并保留真实非零退出码。调度器仅在原始终态失败、参考/实际Tensor齐全、全部此前数值及生命周期检查完整、无资源缺口时登记MODEL_FAILED_RECORDED，允许预定诊断序列继续；不是PASS或静默回退。最终只要普通对照出现失败，流水线仍退出1；study_result单独说明诊断是否完成。监视器逐字节复用r28，不更改期限或资源门槛。
+
+**复审与本地验证。** 166项通过、44项真实CUDA检查跳过待远端；覆盖拒绝错误合同/性能入口/例外、显式strided复制不改源、写后捕获、区分坏写入与后续覆盖、缺失/乱序/非finite/未完成Trace拒绝、原异常和registry恢复。新增真实CUDA Graph＋Pinned快照测试必须在远端无skip通过。另在CPU上使用r28实际失败Tensor验证审核器，仍判MODEL_FAILED_RECORDED；对不完整调用、混入oracle、快照错误和token变化四种篡改样本均拒绝，原件未动。已核对安装Transformers5.0 Qwen3/SDPA调用源码与Hook顺序；shell及9段内嵌Python、diff检查通过。本地两项SWIG弃用警告保留，不是模型执行结果。
+
+独立本地根`analysis/experiments/co_design_kvzap_full_repro_node01_20261210_r29/`；远端根`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_full_repro_node01_r29/`。源码归档264文件，相对r28仅四个文件不同（诊断入口、对应测试、两个诊断隔离门槛）；保留原工作树改动和旧结果，不更新环境、不提交。北京时间13:05:29在同GPU4启动，tmux `kvzap:full-repro-1210-r29-gpu4`（window1，@187/%187）。紧邻启动无计算PID、空闲40310MiB、利用率0%；两台服务器资源已查，未移动到异卡。部署后264文件与归档逐字节一致，未覆盖远端工作树。
+
+**一次启动检查：** pane存活；monitor_unit和preflight通过，正在unit_checks。监视器RUNNING，15样本/30查询，0gap/query failure，无resource_conflict。这不是模型验证或诊断完成结论，后续需核对study_result、每个worker原退出码、原始Tensor和最终监视器状态。已通知用户等待，未反复轮询或追加任务。
+
+
+### 22.9 r29完成复核：A/B彼此一致，r28原参考属于不同数值结果（2026-12-10）
+
+**Verified：第一阶段诊断及监视正常完成，模型原门槛仍失败。** GPU4、同r28 UUID，13:05:29开始、13:08:35结束，tmux dead=1/status=1。9个子阶段完整：monitor_unit、preflight、unit_checks、unit_gate及plain_review退出0；A1/A2/B1/B2分别保留真实退出1、MODEL_FAILED_RECORDED。四请求均完成130次Decode和Finish，之后在原精确终态门槛停止；包装器没有吞掉错误或改成模型PASS。study_result为FAILURE_RECORDED、model_validation_pass=false。210项远端单元检查无skip/error，24项监视器测试通过。
+
+监视器STOPPED，93样本/186成功查询，0gap/query failure/sample recovery，无外来或未解析GPU PID、无resource_conflict；9个child区间严格门槛及19次前后gate完整。采样间最大未观测间隔1.504秒，采样显存最大16437MiB。采样正常不证明绝对零干扰或无Host抖动。本次停止不是资源不足、监视器失效或观察器崩溃。
+
+**四次实际终态的比较改变了问题描述。** CPU逐Tensor重算：四次实际terminal各28个Tensor全部finite；以A1为基准对其余三次执行84项逐值比较，全相同；四份保存reference均与r28原参考相同，失败前compared_actual与失败后actual共同字段也相同。130个生成token四路与r28参考均一致。
+
+| 对照 | 实际终态结果 |
+|---|---|
+| A1与A2，均带oracle | 完全一致 |
+| B1与B2，均无oracle | 完全一致 |
+| A与B | 完全一致 |
+| r29四次与r28无oracle失败请求 | 完全一致 |
+| r29四次与r28最初Full验证参考 | 不一致，原门槛全部拒绝 |
+| r29与r26 GPU3已通过的九层Full参考 | 完全一致；跨卡历史证据，非本轮新请求 |
+
+另取回r26九层Full实际terminal（12256497字节）并检查原summary门槛：执行合同、输入/生成token与r29一致；1170条逐Attention数值统计与r29 A1也全部相同。r26设备为GPU3，r28/r29为GPU4，不能把历史对照混称同卡复现或替换本轮r28证明。当前已查看样本中，r28最初Full参考是不同的那组结果，不能称“A1/A2自身不稳定”，也不能仅因为多数结果一致就把r28参考认定为文件损坏或数学错误。
+
+A1/A2虽然日志也写`no-oracle terminal logits differs`，实际action明确为validate、存在完整逐步oracle。这个错误文字来自single runner复用的终态比较标签，并不表示A被错误调度成了无oracle。本次A1/A2各1170次Attention误差包络/有效KV精确检查通过，QKV生产和投影输入检查也完整；B1/B2确实不执行这些oracle检查。四次失败均是最终与r28参考的exact比较，既不是新的Attention误差超限，也不是r27例外触发。
+
+**局部观测没有执行，需明确承认实验边界。** 调度条件是“A1/A2各自通过r28原参考”才运行TA1/TA2/TB1，而不是“A1/A2彼此一致”。这次前一条件不成立，所以远端确无这三个目录和full_trace制品。该分支符合已实现/登记的停止规则，但也意味着即使A1/A2自身稳定，仍没有获得原计划的局部Tensor对照；不能汇报“局部观察未发现差异”或“已排除历史行覆盖”。本轮没有修改触发条件、重跑或把r26另行设为新参考。
+
+**已有记录仍把差异限制到U60附近。** A1/A2相对r28参考的全部Attention统计中，最早不同为零基Layer31、U60，Layer35同一步也不同；两层各U60—130共71条统计不同，其余七个接管层0/4/9/13/17/22/26的130条统计全部一致。U60/Layer31两边的最大Attention误差均0.015625、允许值均0.125，均通过；不同的是均值、部分head误差和FP32对照统计等，不能把它解释为新超限或用统计相同证明输出Tensor相同。
+
+终态KV差异与r28失败完全相同：Layer31/35最早不同位置均为绝对位置251（192输入后的U60），Prefill前缀一致；Layer31 K/V各70个位置不同、Layer35各71个，最后位置321。其余七层终态K/V/Attention exact。最终logits107891/151936元素不同，最大差0.125、平均差0.013038；Layer31 K/V最大差0.0625/0.125、Attention0.03125，Layer35 K/V为0.140625/0.375、Attention0.0625。这些是最终保存内容/逐步统计的最早差异证据，不是已捕获到的第一个不同算子。
+
+**KV覆盖的判断。** A1/A2在每一步均把后端有效池物化结果与独立保留的原始历史K/V逐值比较，全部通过；对应源码先clone/cat保存raw，再执行后端，再比较全部有效历史，并核对当前Q/K/V槽。因此在这两次带oracle执行的检查点，没有发现有效历史被持续写坏或写入内容不同于生产者；最终B与A相同，也不支持“只有无oracle才持续破坏KV”的直接解释。但未运行row251时间序列捕获，仍不能排除两检查点之间的短暂覆盖、非接管缓存问题或其他生命周期条件；不能把此次证据写成所有路径的全局无覆盖证明。
+
+**研究判断。** 原先“oracle开关导致两种输出”的解释已不受本轮支持：A与B一致，故去掉oracle不是产生r28失败结果的必要条件。新优先问题是：为什么r28最初一次Full验证产生了与r26、r28后续请求及r29四次不同的内部数值结果？可能涉及某次执行的算子计算/分派、初始化/内存状态或时序条件，具体原因Unknown。r28原参考在空Triton缓存下生成，r29复用warm缓存且预先读取proof；但r26也从空缓存生成并与r29一致，不能把冷/热JIT或proof读取直接定为原因。源码proof读取只在模型加载前检查JSON，终态参考在Decode完成后加载，无未来输入注入。当前没有哪个保存算子的“相同输入→不同输出”证据，仍不能归因FlashAttention、SDPA、Linear或具体缓存Kernel，也不能由此复用r27单样本例外。
+
+**后续讨论方向（未执行）。** 若继续，定位对象应是两组数值结果的产生条件及U60附近Layer26输出到Layer31 QKV之间的传播，而不是反复证明带/不带oracle必然不同。还需讨论诊断参考的资格与局部观测触发条件：是否允许保留r28原门槛失败，同时以与已通过r26一致的当前结果作为额外诊断对照；不能静默替换正式参考。没有不同轨迹被同时观测时，同样无法通过只抓当前稳定结果闭合首算子因果。
+
+**制品与本轮工作。** run及四请求共53份原件152567640字节完整取回并逐文件大小核对，另保留study_result/部署/启动/脚本；四份failure_terminal.pt包含原比较Tensor及参考。远端264执行源码与其归档仍逐字节一致，相关入口/后端与当前本地审查文件一致。CPU复用原审核器重新检查四个失败与全部数值/生命周期门槛，重算实际终态、r28/r26对照及统计。第一次CPU审查在r26文件传输结束前读取该文件，因ZIP尾尚未到齐报错；日志单独保留，传输完成并核对原尺寸后重跑成功，这是本地取回时序问题，不是远端实验或原制品损坏。本轮只读远端、取回、CPU分析和更新本地记录，未改生产代码/环境/门槛、未启动新实验。
+
+复核脚本：[local_review.py](../experiments/co_design_kvzap_full_repro_node01_20261210_r29/local_review.py)；量化结果：[local_review.json](../experiments/co_design_kvzap_full_repro_node01_20261210_r29/local_review.json)；原始调度结论：[study_result.json](../experiments/co_design_kvzap_full_repro_node01_20261210_r29/received/study_result.json)。CPU审查PASS不改变模型原exact门槛FAIL。
+
+
+### 22.10 接受Y为后续功能参考并准备r30继续扩展（2026-12-10）
+
+**新的研究决定。** 用户在了解X/Y关系和r29证据后明确授权继续推进，不再以解释r28最初X的产生原因为本轮前提。接受Y作为九层Full后续功能参考，保留X及r28/r29全部原FAIL记录；这是研究风险取舍，不是已经证明数值差异必由第三方库引起、或项目实现无错。原因仍Unknown，不把失败摘要修改成PASS，不修改数值容差。
+
+**选择真实已通过证明而非拼装证明。** 使用r26 GPU3的`short_9/full_validate/summary.json`及其实际terminal作为Y来源；此前CPU复核确认其与r29 GPU4 A1/A2/B1/B2实际终态完全相同，且1170条数值检查与A1/A2一致。r30在同GPU4重新进行真实Full validate，要求原独立数值、QKV、有效KV、adapter及生命周期检查通过，同时生成token和实际终态精确匹配Y；通过后才生成本轮新的证明。之后无oracle和Full/fixed/Full/fixed常驻重置只读取r30自身证明，不借用r26的重置结果。
+
+**最小实现。** 仅修改expansion调度器与其测试，增加显式`--short-nine-full-reference`，只作用于short_9/Full的validate。其他配置、fixed、三层r23锚点和check阶段的本轮proof选择不变。新的Full summary记录reference_selection及原Y来源。底层模型/生产者/KV/Graph/Attention不改，仍默认FA；此前授权的r27 36层4K Layer34/U251精确样本例外继续按原范围生效，不扩大到其他样本。新异常仍停止并保留证据。
+
+**执行范围与已有证据复用。** r30在独立目录运行七配置：九层短→18层短→36层短→3/36层4K→3/36层16K，每配置Full/fixed数值验证及四次无oracle常驻重置、实际终态复核。已完整通过的三层短配置明确沿用r28，不假装本轮重跑；preflight重新核对对应证明和四份实际terminal，最终报告以reused_cases单列来源。九层Full从r29复制已暖Triton缓存，fixed从r28复制自身缓存，其余按原流程准备；没有把编译、模型加载或验证费用当成普通性能收益。
+
+**复审与检查。** 本地154通过、43项CUDA待远端，覆盖Y选择只路由到九层Full validate、其他锚点及本轮reset参考不变、终态差异仍拒绝。shell、8段内嵌Python、AST及diff检查通过。264文件执行归档相对r29仅两文件变化；监视器和测试沿用r28原件。远端preflight将重新核对Y与r29四份失败实际terminal、保留FAIL状态及X来源，再启动功能请求。两台服务器资源已查，选择与r28/r29相同GPU4；启动前还需即时资源核对。
+
+本地根`analysis/experiments/co_design_kvzap_expansion_y_node01_20261210_r30/`；远端根`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_expansion_y_node01_r30/`。本轮只推进扩展功能验证，不安排普通性能测量；性能/显存研究待功能结果审查后确定。未改环境、提交Git或覆盖旧制品。
+
+
+**r30部署启动记录。** 264执行文件与归档逐字节一致，启动前GPU4无计算PID、空闲40310MiB、利用率0%。北京时间14:25:15于`kvzap:expansion-y-1210-r30-gpu4`启动（window2，@188/%188）。这是功能续跑已启动，非功能通过或性能收益结论；完成后需核对Y引用、本轮新证明、各case的实际terminal、重置和最终监视器状态。
+
+一次启动检查：pane存活，monitor_unit/preflight通过（包括Y实际制品与复用三层证据检查），正在unit_checks；监视器RUNNING，15样本/30查询、0gap/query failure，无resource_conflict。此为启动状态，不是新模型功能通过；启动后通知用户等待，不追加或反复轮询任务。
+
+
+### 22.11 r30结果：九层Y完整通过，18层Full出现生成轨迹分歧（2026-12-10）
+
+**Verified：九层已经推进，扩展矩阵未完成。** GPU4与r28/r29同UUID，14:25:15启动、14:30:25退出1，tmux dead=1/status=1。11个子阶段中前10个正常完成，`short_18_reset`的第一次Full请求失败；最终全矩阵validation_review不存在。197项远端检查无skip/error，24项监视器测试通过。监视器STOPPED，155样本/310成功查询、0gap/query failure/sample recovery，无外来或未解析PID、无resource_conflict。11个完整child区间及23个资源gate均通过；最大采样间未观测间隔1.516秒，采样显存最大16481MiB。是模型轨迹一致性拒绝，不是监视器失效或已观测到的资源冲突。
+
+| 配置 | 数值验证 | 无oracle/常驻重置 | 本轮状态 |
+|---|---|---|---|
+| 9层，192输入/130步 | Full与fixed均通过，Full实际终态exact到已授权Y | Full/fixed/Full/fixed四请求全部通过 | 完整通过 |
+| 18层，192输入/130步 | Full与fixed均通过 | 第一次Full在自身生成轨迹检查失败，其余三请求未运行 | 未通过 |
+| 36层短、3/36层4K与16K | 未运行 | 未运行 | Unknown |
+| 三层短 | 明确复用r28已通过记录 | preflight复核原实际terminal | 历史来源，不冒称本轮重跑 |
+
+四份本轮数值证明共有7020条Attention记录，CPU重新执行原check_gate，通过原误差包络、有效KV、QKV生产、评分/窗口及生命周期要求。未执行到36层4K，r27精确样本例外本轮触发0次。
+
+**Y参考与九层验收闭合。** 新Full validate真实运行并通过，reference_selection明确指向r26已通过Y；本地直接读取实际terminal与Y逐值比较一致。之后四个reset/check请求使用本轮新证明，原样本门槛通过；148个实际终态Tensor有限且与对应Full/fixed参考精确一致，296个追踪请求对象全部失活，常驻模型复用与bindings恢复正确。九层Y不是从失败摘要改写的PASS，X及r28/r29原失败完整保留。
+
+**18层是新的生成轨迹失败。** `short_18/reset_check/00_full/failure.json`为own_trajectory，错误`execution without oracles changed its own validated trajectory`；与本轮自身Full验证参考比较，第72个生成token首次不同（actual=472、reference=362），前71个相同。两次均记录130个生成token，共53个位置不同。请求已经完成130次Decode和Finish，18个后端closed/call130/post_version261，无未来输入登记，失败后未进入重置验收。该Full路径不运行Predictor/Mature/DROP，fixed的18层无oracle检查还没开始；这是新进程常驻序列的第一个请求，不能直接归为上一请求残留。
+
+与九层旧问题需要区分：九层此前生成token相同、仅终态Tensor不同；18层这次已经改变自由生成轨迹。最终logits和末段KV的差异含有不同token反馈，不能把末端最大误差直接当作某个算子的数值误差或质量损失。第72个生成token由U71输出采样，并作为U72输入，因此U72及以后差异可能含反馈影响。
+
+**原失败张量完整。** failure_terminal.pt为48824615字节，包含actual与原reference；compared_actual为None符合源码在轨迹检查先失败、尚未构造后续终态比较对象的顺序，不是漏捕获。reference与本轮Full验证terminal精确一致，实际保存Tensor全部finite，Full每head历史位置完整0—321。没有NaN/Inf、张量保存错误或静默回退；保存的是请求完成后终态，不是第72个token时的现场logits/中间算子快照。
+
+| 接管层 | 保存KV最早不同位置 | 对应Decode调用 | 解释边界 |
+|---|---:|---:|---|
+| 13、14、17、18、20、22、24、26、28、31、32、35 | 197 | U6 | 早于token反馈分歧，但终态不能证明差异产生的准确时刻 |
+| 9、10 | 245 | U54 | 同样早于U72不同输入 |
+| 0、2、4、6 | 263 | U72 | 与首次不同输入位置一致，不能优先当作原始原因 |
+
+全部保存KV的192行Prefill前缀一致。最早历史位置U6/Layer13的K有30/1024元素不同、最大差0.015625；V有91/1024元素不同、最大差0.001953125。后续层差异传播更广。它们是现有制品中最早的历史位置/层证据，不是已经捕获到“首个同输入不同输出算子”，也不能仅凭append语义排除后续写坏；没有逐步历史行观察。原计划r29的U56—64/Layer26—31观察窗也不覆盖这里的U6/Layer13起点，不能直接拿旧窗口解释新故障。
+
+**历史对照与原因边界。** 另取回r26 GPU3十八层Full参考terminal（24207931字节），原数值门槛通过、合同与r30一致；它与r30带oracle参考的130个生成token相同，但内部KV从U54/Layer9已有不同。r30无oracle实际结果相对这两个参考均在更早的U6/Layer13保存位置出现差异，且生成token不再一致。因此不能把本次18层结果套成已审查的九层X/Y并直接换参考；用户选择九层Y的决定仍有效，新配置的证据另行记录。现有材料仍不能断定库或项目实现是原因，亦没有证明可重复出现某一18层无oracle结果。当前独立Attention检查通过说明相应验证执行满足原局部误差要求，不等于跨执行逐位确定性或自由生成轨迹相同。
+
+**本轮工作与状态。** run及两个case共55份原始制品164671821字节取回，逐文件大小与远端核对；264执行源码仍与归档逐字节一致。CPU重算四份数值证明、九层四份实际终态及重置、18层失败前缀/历史位置/finite/参考来源。所有旧证据保留；只新增CPU复核脚本及更新现有记录，未修改生产代码、门槛、依赖或启动新模型/性能实验。九层具备本轮功能通过证据，18层及完整扩展矩阵仍未通过，未产生新的普通推理时间或容量收益结论。
+
+原始失败：[failure.json](../experiments/co_design_kvzap_expansion_y_node01_20261210_r30/received/short_18/reset_check/00_full/failure.json)；CPU复核：[local_review.py](../experiments/co_design_kvzap_expansion_y_node01_20261210_r30/local_review.py)、[local_review.json](../experiments/co_design_kvzap_expansion_y_node01_20261210_r30/local_review.json)。
+
+### 22.12 用户授权记录数值差异并完成剩余扩展矩阵：r31（2026-12-10）
+
+**策略变更是用户明确授权，不是根因已解决。** 用户要求后续实验记录数值差异并继续，先完成现有实验。r30的源码和CPU张量审查未发现明确项目实现错误；最早保存U6/Layer13的K、V相对L2差异约0.045%、0.065%，更符合小数值偏差传播，但首个同输入不同输出算子尚未捕获，库归因仍Unknown。所有r26—r30原失败保持原状。
+
+**实现。** 原有single-path、扩展驱动和验收器新增显式`--numerical-policy record`，默认仍strict。只用于原Full/fixed的validate/check，不自动授权普通性能测量。有限Attention输出超出原误差包络时保留原stats，每次写入记录，每层首次保存当时真实输入输出张量；跨运行token、终态KV/Attention/logits/score ring和保留集合差异记录后继续。Sparse无oracle终态按本次实际位置提取并检查合法性，再与参考比较，不使用参考保留集合强行解释新轨迹。
+
+有差异的请求与配置标记`COMPLETED_WITH_NUMERICAL_DIFFERENCES`，`original_gate_pass=false`，不能称数值验证通过。终态制品和参考路径、首次token分歧及差异数量完整保留；无差异仍记PASS。扩展复核重新计算终态差异并核对账本，常驻请求回收照常执行。Attention有限值、同输入QKV/评分/窗口、有效KV、KEEP边界、owner/reader、状态恢复、JIT/完整计费和资源门槛保留。无oracle路径保留终态finite检查，不宣称逐步覆盖所有瞬时非有限值。模型、默认FlashAttention、BF16和后端运算未更改。
+
+**本地检查与复查。** 四个相关测试文件171 passed、43因本地无CUDA等环境条件skip；远端仍要求原真实CUDA检查无skip/error。增加的用例覆盖有限超限记录、首样本不覆盖、非有限/KV错误/保存失败仍中止、Sparse跨选择形状比较、记录账本与显式验收、性能入口拒绝以及终态复算。独立源码复查、AST、shell语法及git diff检查完成。没有把本地skip记为CUDA验证通过。
+
+**启动与范围。** 两台服务器资源均已检查，node01 GPU4同UUID `GPU-e8df4311-a158-0d38-d2de-0c096b18fd47`启动前无计算进程、40310MiB空闲。15:05:26在`kvzap:expansion-record-1210-r31-gpu4`（@189/%189）启动。结果根`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_expansion_record_node01_r31/`，264文件独立源码快照与归档逐字节核对；本地入口`analysis/experiments/co_design_kvzap_expansion_record_node01_20261210_r31/`。
+
+六个新配置：short_18、short_36、l3_c4096、l36_c4096、l3_c16384、l36_c16384；每个保持Full/fixed validate及Full/fixed/Full/fixed无oracle常驻重置。预检查复核并登记r28 short_3、r30 short_9的完整历史通过证据，明确不冒称本轮重跑。沿用资源监视器和独立结果目录，不清理旧失败、不改库、不追加性能或自动重试。此处仅为启动记录，运行完成、数值差异和监视器终态等待后续取回审查。
+
+**单次启动核对：** tmux pane存活，monitor_unit及preflight完成，正在执行远端unit_checks；监视器RUNNING，22样本/44查询、0gap/查询失败，尚无退出码。不轮询等待完成；后续结果由用户通知后审查。
+
+### 22.13 r31完整复核：扩展矩阵跑完，36层16K通过，4K轨迹差异单列（2026-12-10）
+
+**Verified——执行完整。** node01 GPU4于15:05:26启动、15:34:26完成，exit0；29个子阶段全部正常退出，6个新配置各2次validate、4次Full/fixed/Full/fixed无oracle常驻重置及review完整。r28 short_3和r30 short_9明确作为历史复用来源，总计原八配置矩阵已覆盖。查看时原tmux窗口已不存在，不能用窗口存在证明完成；结论由退出、阶段、summary、张量及监视器终态支持。不是新增普通性能实验。
+
+**资源与检查。** 214项远端检查无skip/error，24项监视器故障注入测试通过。监视器STOPPED，870样本/1740成功查询、0gap/query failure/recovery/foreign/unresolved，59个资源gate和29个child区间一致。最大采样间未观测区间1.536秒，采样最高使用26365MiB，无已观测OOM或争卡。采样不能排除瞬时干扰或Host抖动。
+
+| 本轮配置 | Full/fixed局部数值验证 | 四次无oracle/状态重置实际结果 |
+|---|---|---|
+| 18层，192输入/130步 | 两路均通过 | Full两次均token相同但终态40字段不同；fixed均exact |
+| 36层，192输入/130步 | 两路均通过 | Full两次均token相同但终态45字段不同；fixed均exact |
+| 三层，4K/257步 | 两路均通过 | 全部exact |
+| 36层，4K/257步 | Full一条原误差包络超限；fixed通过 | Full两次均exact；fixed两次均从第76个token偏离自身带oracle参考 |
+| 三层，16K/257步 | 两路均通过 | 全部exact |
+| 36层，16K/257步 | 两路均通过 | 全部exact |
+
+这里的exact是各路径与自身参考比较，不是Full与Sparse互相相同。六配置12份validate共54132条独立Attention记录，54131条通过原误差包络；唯一超限是36层4K Full的Layer34/U251，max_abs=0.25、allowed=0.109375。保存现场的10项实际Q/K/V、选择、packed KV、输出及参考Tensor与r27捕获逐值一致，属于已审查样本的再次出现，本次按新record策略登记而非改写通过。
+
+**新的分歧范围。** 36层4K fixed两次check均在第76个生成token首次不同（actual47865、reference20793），257个token中174处不同，终态181字段不同，包含36层的保留集合。这不是“只差一个末端舍入值”；它包含自由生成反馈后的轨迹与选择变化。末端大差值不能直接当作同输入算子误差或质量下降。尚未捕获该路径首个同输入不同输出算子，原因Unknown，不能将它自动归入r27库样本。18层短本轮没有复现r30第72个token分歧，而是token相同、终态不同。
+
+**同路径重复与生命周期。** 直接CPU读取所有36份terminal，3204个Tensor均有限，24次reset的4272个追踪对象全部释放；绑定恢复、无oracle、无未来输入登记、逻辑长度、Graph调用数、完整计费及JIT门槛重算通过。每个配置的两次Full彼此exact、两次fixed彼此exact，共12组同路径重复一致，包括36层4K出现参考分歧的两次fixed。说明本轮在各自无oracle条件下重复稳定，不等于已解决带检查/不带检查的跨条件一致性，更不能据此证明所有代码无bug。
+
+**容量方面已有明确记录，时间收益本轮不定论。** 以下是第一组无oracle请求终态中接管层后端KV池的实际分配账本，单位MiB；不含模型、Predictor、全部临时分配及元数据，不能代替整请求峰值或HBM流量：
+
+| 配置 | Full KV池 | fixed KV池 | 解释 |
+|---|---:|---:|---|
+| 18层短 | 31.570 | 36.000 | 页粒度/静态预留使物理池大于Full，虽有效KV减少 |
+| 36层短 | 63.141 | 72.000 | 同上 |
+| 三层4K | 51.012 | 15.625 | 仅接管三层统计 |
+| 36层4K | 612.141 | 238.750 | KV池减少61.00%；两路各自轨迹不同 |
+| 三层16K | 195.012 | 48.750 | 仅接管三层统计 |
+| 36层16K | 2340.141 | 863.875 | KV池减少63.08%；fixed有效KV约822.086MiB |
+
+容量节省不等于访存或时间节省。各请求保留Setup/Prefill/Decode/Finish计费，但这是功能验证序列，无正式普通O预热、配对分组与重复设计，validate含oracle、check另有终态检查和读回；不将其中时长当作正式回本结论。36层16K已获得实际可执行、有限数值、有效KV与自身跨请求一致的证据，是否净加速仍待普通性能实验。
+
+**制品与复核。** 145份小型/文本原件293387073字节已取回到本地r31/received；36份terminal共13819731174字节保留远端并直接CPU读取复核，不新增模型或CUDA任务。唯一数值超限Tensor样本35699445字节另外取回本地。264运行源码与归档逐字节核对，原差异账本与实际Tensor重算一致。CPU复核脚本/结果为[local_review.py](../experiments/co_design_kvzap_expansion_record_node01_20261210_r31/local_review.py)、[local_review.json](../experiments/co_design_kvzap_expansion_record_node01_20261210_r31/local_review.json)、[local_tensor_review.py](../experiments/co_design_kvzap_expansion_record_node01_20261210_r31/local_tensor_review.py)、[local_tensor_review.json](../experiments/co_design_kvzap_expansion_record_node01_20261210_r31/local_tensor_review.json)。本轮仅取回、CPU复核和更新现有记录；未修改生产代码、启动新实验、提交Git或写Drive。
+
+### 22.14 r32首批四配置时间与存储评估：已实现，GPU4占用未启动（2026-12-10）
+
+**授权与范围。** 用户明确要求实现并复查首批时间/存储评估，GPU4空闲后启动；仅l3_c4096、l36_c4096、l3_c16384、l36_c16384，均257次Decode、capacity257，原Full与fixed Sparse，BF16、阈值−4、W128、backend所有权、原始输出视图和同stream post不变。不增加9/18层性能点、32K、长输出、其他候选或Profile。
+
+**调度。** 复用`run_kvzap_single_path.py`、`run_kvzap_paired_measurement.py`和`run_kvzap_expansion_validation.py`。每配置6个独立进程block，每block一份常驻模型，Full/fixed各1次预热和2次正式请求；偶数组Full/fixed/fixed/Full、奇数组fixed/Full/Full/fixed，平均位置一致。四配置共96次正式O、48次普通预热。先分别取得8份空私有Triton缓存first-JIT凭据，并在各配置做Full/fixed/Full/fixed共16次无oracle重置检查。
+
+**显存独立。** 每配置每路径2次独立进程，每进程只跑该路径的1次预热和1次memory，共16次memory及16次memory预热。memory另记before_request、after_prefill、after_decode、after_finish的allocated/reserved及峰值；全请求峰值取Prefill前后与Decode/Finish区间最大值，终态检查读回之前采样。allocated与reserved分开，后者包含该进程预热后分配器保留状态。后端KV池/有效KV、原生历史交接仍单列，不等同HBM流量。
+
+**完整计费与数值策略。** 普通O无逐步Profiler/数值oracle或显存查询；Setup、Prefill、Decode（包括首次Graph）、Finish全部保留请求内计费。模型加载、冷JIT、预热、请求外数值检查、binding恢复及GC/排空分别有账本和进程序列总wall。新增post_request_validation_us及含检查/回收总wall，避免把请求外检查隐藏为免费；不将各层Host跨度与设备时间相加。普通O完成后才检查全部终态字段并记录差异，只持久化logits和差异账本，避免每次重复落盘GB级KV；独立check仍保存完整terminal。数值差异不剔除样本，也不冒称原数值门槛通过；非有限终态、KV结构/生命周期、JIT、执行或资源异常仍停止。相同输入QKV/评分/窗口与原数值oracle沿用r31功能证据，不声称跨路径质量相同。
+
+**统计。** 分别报告Setup/Prefill/Decode/Finish、完整请求、含回收、含数值检查与回收的六block配对均值差、95%小样本区间和更快组数，所有原始样本/差异保留；显存样本独立列出，不混入普通均值。r31四配置的原功能状态明确附带，36层4K已有数值差异并不被重写成完全一致。原资源监视与监视器收尾复核保留，无自动增加block、换卡或重试。
+
+**本地检查与再次审查。** 191 passed、43项CUDA等环境检查skip，真实CUDA需远端无skip/error。新增20项检查覆盖四配置入口、O/memory隔离、配对位置平衡、全部样本保留、差异记录、缺失block拒绝、记账、生命周期以及实际driver动作路由；分析器用合成制品检验六组统计，合成结果不是性能数据。曾发现新增测试fixture产生负耗时和遗漏必需CLI参数，已修正fixture并完整重跑；本地启动模板生成的here-document定界错误也已修正，未触发远端任务。最终全部部署Python AST、8段嵌入Python、bash语法及diff检查通过。复核确认全部`kvpress/`计算/Producer/KV/Graph源码与r31逐字节不变，本轮变动为三个实验驱动及对应测试。
+
+**部署与阻塞（Verified）。** 两台服务器均已检查；node01 GPU4同UUID `GPU-e8df4311-a158-0d38-d2de-0c096b18fd47`被用户ubuntu的PID3706649占用，进程16:01:23启动，采样剩余显存16322MiB、利用率59%。不满足空闲要求，未干预该进程，不切换GPU，不创建实验窗口或自动等待任务。已将264文件独立快照、启动器、原监视器及部署记录同步到`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_expansion_perf_node01_r32/`；本地入口为`analysis/experiments/co_design_kvzap_expansion_perf_node01_20261210_r32/`。状态READY_WAITING_FOR_GPU4，不是LAUNCHED；GPU4释放后仍须复核资源，再在tmux kvzap新窗口执行run_measurement.sh。未提交Git、修改依赖或写Drive。
+
+### 22.15 r32按用户选择绑定GPU1并启动（2026-12-10）
+
+用户明确提出使用GPU1。GPU4不是研究方法上的永久限制；§22.14当时遵循上一条指定GPU4的启动要求，原占用记录保留。再次同时检查algorithm/algorithm_new后，选择node01物理GPU1，UUID `GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552`、NVIDIA A100-PCIE-40GB；最终启动前40310MiB空闲、0%利用率、无计算进程。
+
+只修改独立启动器及deployment设备绑定：实际CUDA设备和监视器必须为GPU1；r31参考的来源UUID仍检查为GPU4，且型号相同。取消的是新测量卡与旧参考卡必须同UUID的启动约束，不改变原数值/生命周期检查或数值差异记录策略。四配置全部Full/fixed普通O与显存请求均在GPU1执行，不能与GPU4旧计时混组成新配对样本。生产代码、四配置范围、96正式O/16独立memory及其余账本不变；shell和8段嵌入Python重新检查通过，未重复修改或测试模型计算。
+
+16:16:22已在`kvzap:expansion-perf-1210-r32-gpu1`启动（@190/%190）。沿用此前仅准备且没有run目录的独立r32根：`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_expansion_perf_node01_r32/`。没有覆盖已有实验输出，GPU4占用进程未受干预。启动凭据为该根`launch_receipt.json`；启动不等于验证或性能成功，结束后仍须核对原始制品与监视器终态。
+
+**单次启动核对：** pane存活、尚无退出码，当前阶段`unit_checks`；监视器RUNNING，27样本/54查询、gap=0、query_failures=0。启动快照已保存；不继续轮询，等待结束后审查。
+
+### 22.16 r32结果审查：三配置完整，末配置因请求外观测缺口停止（2026-12-10）
+
+**范围与完成状态（Verified）。** node01 GPU1、A100 PCIe 40GB，2026-12-10 16:16:22—17:10:19。只执行三层/36层×4K/16K、257步、原Full与fixed post，不含旧CPU优化候选或cached view。Full是相同接管层数下的全KV后端对照，不能把不同配置的Full均值当作同一个原生模型基线。r31功能参考来自GPU4；本轮所有新请求均来自GPU1，没有混合两卡计时。流水线退出1，55个已启动子进程各自退出0，54个阶段资源检查通过；96次正式O、48次普通预热、16次无oracle/reset、8次first-JIT均已有制品，独立memory只完成12/16次（另有12次memory预热）。36层16K的4次独立memory及其预热、配置分析器、最终review未执行。不能写成整轮成功或四配置全部完成。
+
+**停止原因与监视器（Verified / Unknown）。** 234项真实环境单元检查无skip/error；24项监视器检查通过。监视器正常STOPPED，1615样本、3230次查询均成功，无采样外来/未解析GPU进程，只有1个`successful_sample_interval`缺口。源码`GAP_SECONDS=6`，并非早期7秒设置；相邻采样完成间隔6.436629秒，保守缺口范围从上一采样开始到下一采样完成共7.065592秒。它位于`l36_c16384/block_5/03_formal_full_O`的请求外终态检查，完全不与任何已记录Setup/Prefill/Decode/Finish重叠；该次`post_request_validation_us`为10555.257ms。原资源门槛检查整个子进程区间，因此在该block子进程完成后拒绝并停止，末组资源失败保留，不因离线定位在请求外而改判通过。两侧nvidia-smi查询本身成功且短，缺口不是查询超时、模型异常或已观测到的GPU抢占。监视器为何未及时取得下一样本、终态检查为何变长仍Unknown；不能仅凭同一时段I/O pressure上升证明NFS、CPU或存储是根因，也不能把无采样冲突当作零干扰证明。
+
+**普通O计时（ms，Full / fixed；固定257步）。** 每配置6个独立进程block，每block每路径2次正式请求，均值按配对block复算；95%区间使用原df=5 Student t合同，无数值差异样本或计时异常值剔除。
+
+| 配置 | Decode Full / fixed | fixed−Full Decode，95%区间 | 完整请求Full / fixed | fixed−Full完整请求，95%区间 | 完整请求变化；更快组数 |
+|---|---:|---:|---:|---:|---:|
+| 3层4K，完整 | 8245.609 / 8357.520 | +111.911 [51.497, 172.326] | 8663.296 / 8854.675 | +191.378 [136.018, 246.739] | +2.209%；0/6 |
+| 36层4K，完整 | 8534.866 / 9768.552 | +1233.686 [1148.636, 1318.736] | 8955.596 / 10548.022 | +1592.426 [1504.172, 1680.680] | +17.781%；0/6 |
+| 3层16K，完整 | 8313.146 / 8374.308 | +61.162 [−33.835, 156.160] | 10247.377 / 10394.620 | +147.242 [51.529, 242.956] | +1.437%；1/6 |
+| 36层16K，仅原始计时描述，末组资源未通过 | 8572.348 / 9779.338 | +1206.990；不作为完整合格六组统计 | 10560.315 / 12181.268 | +1620.953；不作为完整合格六组统计 | +15.349%；原始6组均更慢 |
+
+最后一行保留全部已落盘六组，不删掉末组后另算一套“通过结果”，也不将本地复算冒称远程完整分析器产物。前五组资源检查通过；末组4个正式请求已完成，但其block没有资源通过凭据。三层16K的Decode区间跨零，不能声称稳定减速或加速；其完整请求区间仍为正。36层16K前五组Decode差额为+1071.442至+1302.053ms，至少没有看到扩大输入后突然回本的现象。
+
+**阶段账本与完整计费。** 三个完整配置的fixed−Full增量分别为：3层4K Setup +67.339、Prefill +11.576、Decode +111.911、Finish +0.546ms；36层4K为+235.114、+119.147、+1233.686、+4.469ms；3层16K为+68.464、+17.162、+61.162、+0.459ms。各路径完整请求扣除四阶段之和，仍有约0.09—0.12ms请求内未分阶段间隔，保留不强分配。这些是阶段差额，不是Predictor/Mature/Host等模块的因果成本。普通O含请求Setup、Prefill、首次Graph、全部Decode和Finish；8份空缓存first-JIT、模型加载、预热、终态检查及回收均另有制品。含回收的完整配置差额仍为+213.285/+1603.135/+147.185ms。加入终态检查后3层16K均值可能反而更低（−228.997ms，区间跨零），因为Full读回/检查更多KV；这不是推理加速，不能替换普通请求结论。36层16K末组10.56秒检查也保留在该请求外账本及sequence wall中，没有计入Decode或隐去。
+
+Decode总时间除以257后，前三配置平均每步差额为+0.435/+4.800/+0.238ms；该均值包含首次Graph等阶段工作，不是排除初始化后的稳态单步测量。此次只固定257步，未验证输出变长是否回本。扩大接管层数增加了已观测净负担；扩大输入至16K尚未兑现端到端收益，但本轮没有新Trace，不能据此把差额全部归因于CPU提交、Predictor、Mature、KV更新或某个Attention kernel。
+
+**独立显存测量（Verified，MiB）。** 每完整配置每路径2次单独进程，一次预热后测量；同路径两次下表数值一致。allocated为模型与请求实际分配，pool为被接管层的物理KV池；两者不是同一口径。
+
+| 配置 | 后端KV池 Full → fixed | KV池下降 | Decode结束总allocated Full → fixed | 总allocated下降 | 完整请求peak allocated Full → fixed |
+|---|---:|---:|---:|---:|---:|
+| 3层4K | 51.012 → 15.625 | 69.370% | 16245.387 → 16223.373 | 22.014 | 16677.880 → 16655.866 |
+| 36层4K | 612.141 → 238.750 | 60.998% | 16246.466 → 16031.605 | 214.861 | 17239.831 → 17025.407 |
+| 3层16K | 195.012 → 48.750 | 75.002% | 17973.387 → 17841.079 | 132.308 | 19804.068 → 19671.760 |
+| 36层16K | 本轮独立测量未执行 | Unknown | 未测 | Unknown | 未测 |
+
+fixed终态有效KV为11.898/197.074/45.015MiB，小于各自物理池，静态预留与元数据仍存在。总allocated下降小于KV池下降，不能将KV池百分比直接宣称模型显存下降。完整请求peak reserved的fixed−Full分别为+120、−562、+534MiB；分配器保留量没有随KV池统一下降，包含预热后的分配器状态。r31的36层16K功能制品不能填补本轮未测的普通显存结果。这里没有DRAM/L2流量、功耗或能耗测量。
+
+**数值、生命周期与原件复核（Verified / Unknown）。** 对184次已有请求逐项重跑原`_validate_sample`离线检查，核对全部schedule、阶段账本、first-JIT引用、无逐步oracle、实际设备、KV所有权及回收：28016个跟踪对象均回收。没有新增数值差异类型。36层4K fixed的24次请求均保留相对原validate的第76个token分歧、174/257个token不同及181项终态字段差异；其他路径相对自身参考没有差异记录。远程CPU只读加载16个完整reset terminal与168个measurement logits文件，1432个Tensor有限；8组同路径reset彼此exact，且各自与r31 GPU4对应无oraclereset逐值一致，所有168个测量logits也与本轮对应路径reset一致。普通O未保存每次完整KV，不能声称已再次离线逐值核对所有O的KV；其完整终态差异账本由运行时请求后检查产生。
+
+Full/fixed自由生成轨迹仍不同，四配置首次跨路径token分歧分别在3/3/30/9；数值记录继续不是质量等价或原validate门槛全部通过，具体差异根因仍Unknown。本轮没有新增模型数值失败导致的停止。
+
+**制品与结论。** 远程原件保留在`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_expansion_perf_node01_r32/`。本地`analysis/experiments/co_design_kvzap_expansion_perf_node01_20261210_r32/received/`取回794份主要日志/JSON/XML等，共63014705字节；约9.037GB（十进制）的184个Tensor文件保留远端并已CPU读取核对。独立复算见同根`local_review.json`，Tensor复核见`local_tensor_review.json`；3个远程原`paired_analysis.json`未覆盖，末配置缺失文件明确保留。此次审查只更新本报告、项目总览和结果目录中的复核记录，未修改生产代码、资源门槛、提交Git、写Drive或启动新实验。
+
+研究判断是：前三个完整配置确认容量收益与延迟收益分离；36层扩大接管后并未把注意力局部节省转成完整请求净收益，净Decode负担反而更明显。首批矩阵仍缺36层16K独立显存及正式收尾，末组资源失败也仍在。是否补齐、如何界定后续监视区间，应另行讨论；不在本次审查中改门槛或自动续跑。
+
+### 22.17 r33仅补齐36层16K：沿用前五组，第六组及显存独立续跑（2026-12-10）
+
+用户授权“单纯补齐36层／16K”。本轮不重跑其他配置，生产代码、数值差异记录策略及监视器逐字节复用r32；维持6秒资源观测间隔门槛、子进程全区间缺口拒绝和完整计费。只运行block 5（2次预热、Full/fixed各2次正式O），以及独立Full/fixed各2次memory（每进程1次预热、1次memory），合计14次新模型请求。r32的block 0—4、reset检查及first-JIT凭据明确继承；原block 5失败制品仍保留在r32，不覆盖或改判。
+
+**部署与复查。** 独立根为`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261210_expansion_perf_node01_r33/`，本地对应`analysis/experiments/co_design_kvzap_expansion_perf_node01_20261210_r33/`。264文件代码归档与监视器使用r32原副本；旧结果目录仅以显式软链引用，Triton cache单独复制，所有新输出写入r33。`continuation.json`逐block标注r32/r33来源、旧失败组排除原因及验证/first-JIT来源；最终汇总仍由原分析器读取6组，其中20次正式O继承、4次新执行，不伪称新跑24次。源码与环境冻结检查、旧阶段资源通过凭据、原234项单元检查凭据在preflight核对；不重复启动新的模型验证。监视器24项检查沿用执行。
+
+本地复查通过bash语法、7段嵌入Python AST、唯一block 5和memory 0/1调度、显式来源及源码/监视器相同性。生成脚本的嵌入块数量校验最初误写为8，已按实际7块核对修正，未涉及模型执行。首次rsync内容已到达但复制本地组属性遭远端拒绝，改用`-rt`后同步退出0；未修改远端权限或环境。远端再次通过脚本语法检查，准备好8个继承引用和2份独立编译缓存。
+
+**启动（Verified）。** 两台服务器资源已查询；选择与r32相同的node01 GPU1，UUID `GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552`，A100 PCIe 40GB。最终启动前40310MiB空闲、0%利用率、无计算进程。18:27:14已在`kvzap:expansion-complete-1210-r33-gpu1`启动（@191/%191），独立`launch_receipt.json`记录来源。仍须待运行结束核对新请求制品、资源终态及续跑来源；不自动追加其他实验，不修改r32失败记录。
+
+**单次启动核对：** monitor_unit与preflight已完成，正在`l36_c16384_block_5`；pane存活、没有退出码。监视器RUNNING，23样本/46查询、0gap、0查询失败。启动快照保存为`startup_observation.json`，此后等待结束，不继续轮询。
+
+### 22.18 r33结果复核：36层16K补齐，首批四配置完成（2026-12-10）
+
+**执行与监视（Verified）。** GPU1 r33于18:27:14—18:33:45执行，流水线exit=0。monitor_unit、preflight、第六组普通O、4个memory阶段、分析器、final_review共9个子进程全部退出0，每个阶段均有原严格资源检查通过凭据。24项监视器检查通过；234项CUDA等检查凭据继承r32，不冒称本轮再次运行。监视器正常STOPPED，196次采样/392次查询，0gap、0query failure、0sample attempt failure、0recovery；原始采样无外来或未解析GPU进程，没有resource_conflict。采样证据不保证绝对没有Host抖动或未采样干扰。本轮没有执行/资源异常停止，没有放宽6秒门槛。
+
+**来源与完整性（Verified）。** 36层16K的6个配对block分别为r32 block 0—4、r33 block 5；每block每路径2个正式O，共Full/fixed各12次，全部在同一GPU1、同代码/环境。r33只新增4个正式O、4个独立memory、6个预热，共14次模型请求。reset检查、first-JIT及前五组各自预热/加载账本继承r32，独立memory全部来自r33。`continuation.json`与两级分析报告中的来源相同；远程实际8个继承软链逐个核对正确，生产快照264个文件逐字节匹配r32。原r32 block 5仍留在旧根，并保持资源失败；没有进入合并统计，未按时间或数值好坏删样本。新的block 5及memory目录均为r33实际新产物。
+
+独立离线复算同时核对前三配置原件及新合并配置：首批四配置现有24个合格配对block、96次正式O、48次普通预热、16次独立memory及16次memory预热、16次reset检查，另有8份首次JIT账本，共200次纳入本次完整合同的请求。r32旧失败组额外产生的6次请求原始记录仍保留，不计入上述合格200次。r32原流水线exit1状态没有被改写，完成的是明确分来源的r32+r33首批矩阵，不是r32单次流水线全部成功。
+
+**数值与生命周期（Verified / Unknown）。** 14次新请求及5个新sequence状态均为PASS，`numerical_differences=[]`，与各自原validate参考轨迹/终态的运行时检查无差异。复用原`_validate_sample`对四配置192个非first-JIT请求离线核对合同、无逐步oracle、冻结JIT计数、阶段计费、KV所有权及Reader/生命周期；30336个跟踪对象全部回收，其中r33新请求4060个。直接读取14个新保存logits：均有限，均逐值等于r32对应Full/fixed reset的logits。普通O未保存完整KV终态，因此完整KV一致性依据请求后运行时检查及差异账本，不能冒称本轮又离线读回了每次普通O完整KV。
+
+36层16K合并的48次非first-JIT请求中，每路径24次均无自身参考差异且各自只有一条生成轨迹；Full和fixed两条路径仍在第9个生成token开始不同。36层4K旧fixed分歧继续按授权记录，未改判原验证通过。首批“完成”遵循数值差异记录后继续的合同，不等于四配置跨路径质量等价，也不证明旧差异一定来自库。
+
+**36层16K普通O时间（ms）。** 下表按6个配对block的各自均值复算，与远程分析器逐字段一致。每路径12次请求、每请求257步；95%区间仍为原df=5 Student t，独立单位是block，不是token。
+
+| 项目 | Full | fixed Sparse | fixed−Full | 配对95%区间 | Sparse更快组数 |
+|---|---:|---:|---:|---:|---:|
+| Setup | 12.942 | 247.174 | +234.232 | [227.699, 240.765] | 0/6 |
+| Prefill | 1972.262 | 2141.178 | +168.915 | [140.409, 197.422] | 0/6 |
+| Decode | 8627.401 | 9819.749 | +1192.348（+13.820%） | [1109.910, 1274.786] | 0/6 |
+| Finish | 1.177 | 5.605 | +4.428 | [4.016, 4.841] | 0/6 |
+| 完整请求 | 10613.913 | 12213.826 | +1599.913（+15.074%） | [1494.254, 1705.572] | 0/6 |
+| 请求+回收 | 10799.864 | 12413.471 | +1613.607 | [1469.251, 1757.964] | 0/6 |
+
+请求四阶段之和以外保留Full 0.130ms、fixed 0.120ms未分阶段间隔，不强分配。完整请求包含Setup、Prefill、首次Graph及全部Decode、Finish；模型加载、冷JIT、预热、终态检查和回收继续分别计费，未将其记作免费。
+
+续跑来源需同时看：r32前五组平均Decode为8587.777/9788.031ms，r33新第六组为8825.521/9978.340ms；两条路径的绝对时间都升高。新组配对差仍为+1152.819ms，落在原前五组+1071.442至+1302.053ms范围内。新组完整请求为10807.353/12361.635ms，差+1554.282ms。统计使用组内Full/fixed配对，不拿旧Full与新fixed直接相减；6组区间仍有小样本与分批条件变化的限制。
+
+Decode/257的均值为Full 33.570ms、Sparse 38.209ms，差+4.639ms/步；包括首次Graph，不能当作逐步稳态延迟或证明每一个token都更慢。本轮不含新的Trace，阶段差额不能直接分配给Predictor、Mature、Host或Attention。257步以外的长输出回本仍未验证。
+
+**请求外检查不能冒充推理收益。** Full/fixed平均请求后终态检查为4876.196/1727.452ms，Sparse少3148.745ms；把终态检查与回收都相加后总计15676.060/14140.923ms，Sparse反而更短。这包含实验核验读取、比较、记录等工作，必须保留在实验完整账本，但不能拿来替代普通请求加速。普通完整请求仍慢1599.913ms，含回收仍慢1613.607ms。
+
+**36层16K独立显存（Verified，MiB）。** Full、fixed各2次独立进程，均含各自预热；同路径两次下列值一致，memory请求未混入普通O时间均值。
+
+| 指标 | Full | fixed Sparse | 减少 |
+|---|---:|---:|---:|
+| 被接管层物理KV池 | 2340.141 | 863.875 | 1476.266（63.084%） |
+| 终态有效KV | 2340.141 | 822.086 | 1518.054 |
+| Decode结束模型总allocated | 17974.466 | 16658.791 | 1315.675（7.320%） |
+| 完整请求peak allocated | 21950.019 | 20634.343 | 1315.675（5.994%） |
+| Decode结束reserved | 22010.000 | 19378.000 | 2632.000（11.958%） |
+| 完整请求peak reserved | 23804.000 | 21178.000 | 2626.000（11.032%） |
+
+allocated含模型、预测器、KV及运行状态等整体实际分配；后端KV池是其中一项，不能把63.084%写成模型总显存下降。fixed有效KV仍小于物理池，存在静态预留。reserved包含预热后的分配器保留状态，与allocated、物理KV池分开报告。峰值取本次请求的Prefill前后及Decode/Finish区间，排除随后的终态核验；`before_request`里的历史peak不计入新请求peak。此处没有测HBM/L2流量、功耗或能耗。
+
+**首批四配置合并结果。** 正值表示fixed比同配置Full更慢；各配置都是完整36层模型，3/36表示接管层数。Full亦使用对应接管层数的全KV后端，不能把跨配置Full差额直接当作原生模型缩放规律。
+
+| 配置 | 普通Decode变化 | 普通完整请求变化 | 完整请求更快组数 | Decode结束总allocated减少MiB | 正式O / 独立显存来源 |
+|---|---:|---:|---:|---:|---|
+| 3层4K | +1.357% | +2.209% | 0/6 | 22.014 | r32 / r32 |
+| 36层4K | +14.455% | +17.781% | 0/6 | 214.861 | r32 / r32；旧数值差异保留 |
+| 3层16K | +0.736% | +1.437% | 1/6 | 132.308 | r32 / r32 |
+| 36层16K | +13.820% | +15.074% | 0/6 | 1315.675 | r32前五组+r33第六组 / r33 |
+
+3层16K Decode区间仍跨零；四配置的完整请求配对均值差区间均为正。研究判断：扩大到36层16K使整体实际显存收益更明显，但当前执行组织仍有显著净Decode负担，完整请求没有获得净加速。这里已证明容量收益与延迟收益分离；差额的算子/Host因果归因仍Unknown，未测更多输入、输出长度或质量任务，不能据单一冻结工作负载推出普遍性能结论。
+
+**制品与本次改动。** 远程r33根保持原样；本地`analysis/experiments/co_design_kvzap_expansion_perf_node01_20261210_r33/received/`已取回104份新日志/汇总/14份logits，共16949695字节，继承制品仍从r32对应位置读取。`local_review.json`保存独立复算、四配置来源和资源/数值检查；`local_tensor_review.json`记录真实保存logits和软链/源码核对。更新本报告与项目总览；未修改生产代码、门槛、依赖或旧失败制品，未启动新模型/性能实验，未提交Git或写Drive。
