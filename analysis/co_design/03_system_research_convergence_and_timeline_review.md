@@ -2952,3 +2952,423 @@ allocated含模型、预测器、KV及运行状态等整体实际分配；后端
 3层16K Decode区间仍跨零；四配置的完整请求配对均值差区间均为正。研究判断：扩大到36层16K使整体实际显存收益更明显，但当前执行组织仍有显著净Decode负担，完整请求没有获得净加速。这里已证明容量收益与延迟收益分离；差额的算子/Host因果归因仍Unknown，未测更多输入、输出长度或质量任务，不能据单一冻结工作负载推出普遍性能结论。
 
 **制品与本次改动。** 远程r33根保持原样；本地`analysis/experiments/co_design_kvzap_expansion_perf_node01_20261210_r33/received/`已取回104份新日志/汇总/14份logits，共16949695字节，继承制品仍从r32对应位置读取。`local_review.json`保存独立复算、四配置来源和资源/数值检查；`local_tensor_review.json`记录真实保存logits和软链/源码核对。更新本报告与项目总览；未修改生产代码、门槛、依赖或旧失败制品，未启动新模型/性能实验，未提交Git或写Drive。
+
+## 23. 36层Full与fixed Sparse的源码级工作账本（2026-12-10）
+
+### 23.1 范围、结论与证据口径
+
+本节记录本轮已完成的只读源码审计，随后按用户授权同步文档。项目源码基线为8b0b8e6；执行合同是r32/r33的Qwen3-8B、36层接管、BF16、官方KVzap MLP、阈值−4、W128、257步、backend-owned cache、fixed post original普通O。没有辅助评分stream、Predictor MLP Graph、缓存输出View、Trace或逐步验证oracle。本节不是新代码、优化或实验授权。
+
+Verified：当前Full也是matched backend，使用固定QKV生产者、Attention接口observer、每层forward Hook、后端Graph和状态生命周期；不能把这些整体写成Sparse新增。Sparse主要减少有效历史KV消费范围和KV物理容量，未减少最新KV写入、当前QKV供给复制或主要模型计算。Sparse明确新增Predictor和成熟处理，但后端KV更新少一个自定义Kernel，计入Mature后两路显式自定义Triton执行次数相同。
+
+必须区分三种计数：项目函数／算子调用、Graph内项目显式Triton执行、库内部真实CUDA Kernel。前两者可以按成功稳态路径统计；Linear、RMSNorm、FlashAttention内部的分派不能由模块/API次数一比一推出。数学MAC与逻辑payload不是设备耗时或HBM事务。相同模型操作与形状不等于Full/Sparse自由生成中相同的hidden/QKV数值。
+
+模型主体调用结构在上次审计中核对了Transformers v5.0.0官方模型源码；本地.venv为5.2.0，未用它冒充实验版本，也未再次读取远端库原件。实际实验版本由保存合同记录，项目接管路径由当前源码确认。官方模型源码：https://github.com/huggingface/transformers/blob/v5.0.0/src/transformers/models/qwen3/modeling_qwen3.py 。
+
+### 23.2 完整Decode调用流程
+
+两路共同外层：上一轮logits在GPU上argmax→generated列表保存token Tensor引用→model(input_ids=token,past_key_values=...,use_cache=True,logits_to_keep=1)→Embedding、逻辑位置与mask准备、一次共享RoPE cos/sin→36个DecoderLayer→final RMSNorm→LM Head→返回logits。普通O没有逐token item/cpu读回或显式同步；phase在整段Decode末尾同步计时。源：tools/run_kvzap_single_path.py:1038、1216。
+
+Full-KV每层实际流程（U1构图另见§23.5）：
+
+```text
+层输入Hidden，保存Residual
+→ Input RMSNorm
+→ Qwen3ProducerAdapter.forward：输入与call检查，临时安装cache.update观察包装
+→ slots.begin_current：owner、call/post、capacity、Reader检查
+→ Q Projection → view → Q Norm → transpose
+→ K Projection → view → K Norm → transpose
+→ V Projection：aten.linear.out写固定V出口
+→ Q/K RoPE：结果写固定Q/K出口
+→ publish_current：发布Host代次，不声称GPU已经完成
+→ cache.update：只增加逻辑长度并返回当前K/V，无历史append
+→ Attention observer → SingleFull.before_attention → execute_fixed
+→ Graph Replay：fill_current → K append → V append → commit长度/位置 → Full FlashAttention
+→ backend_attention输出身份/phase/布局/owner检查
+→ transpose → reshape → contiguous → 原始o_proj
+→ 清空借用输出标记，恢复cache.update
+→ Full forward Hook：selected_post → SingleFull.post → context.publish_post/commit_post → producer.commit_post
+→ Residual Add → Post-attention RMSNorm
+→ FFN：gate_proj/激活、up_proj、逐元素乘、down_proj
+→ Residual Add → 下一层
+```
+
+Sparse-KV每层实际流程：
+
+```text
+层输入Hidden，保存Residual
+→ Input RMSNorm
+→ 同一Qwen3ProducerAdapter.forward与slots.begin_current
+→ 同样Q Projection/Q Norm、K Projection/K Norm、V linear.out、Q/K RoPE
+→ 同样publish_current和cache.update逻辑长度维护
+→ Attention observer → SingleSparse.before_attention
+→ LivePair单路径包装：outputs字典、arm_order、execute闭包、_service/nullcontext
+→ execute_fixed
+→ Graph Replay：
+    fill_current复制QKV，并消费前一步DROP生成KEEP
+    → reuse_write：KEEP写尾槽；DROP覆盖成熟记录槽；更新原位置侧表/recent映射
+    → reuse_publish：有效长度/当前位置
+    → Paged Sparse FlashAttention
+→ 同样输出身份/phase/布局/owner检查和原始视图处理
+→ 原始o_proj → 清空借用标记并恢复cache.update
+→ FixedSingleKVzapFrontend.forward_hook：
+    _check_decode检查call/phase/owner/cursor/前驱post
+    → Predictor MLP 4096→512→8，输入为本层self_attn入口的归一化Hidden
+    → score transpose视图
+    → 融合Mature/W128：读旧score、产生DROP、写当前score
+    → cursor及post(t)标量状态发布
+→ Residual Add → Post-attention RMSNorm → 同样FFN
+→ Residual Add → 下一层
+```
+
+QK Norm的准确顺序是先完成Q及其Norm，再完成K及其Norm，随后V；并非全部QKV结束后再统一Norm。cache.update此处只是元数据层：Prefill后两路接管层原生历史引用均已释放，真正历史读写发生在后端Graph。原生DynamicCache对象仍服务逻辑位置与接口，不代表仍存在完整双历史Cache。
+
+Predictor使用self_attn入口hidden，不依赖当前Attention输出；o_proj后提交评分是实现组织。post(t)仅由U(t+1)消费；U1没有前驱Decode DROP，fill_current用设备位置屏蔽其读取。当前模型、评分和Mature在同一owner stream按序排队，Host发布标量只说明工作已提交，不表示GPU完成或CPU在此等待。
+
+源码定位：kvpress/research/sparse_kv_producer.py:14、34、50、216、231、786、835、955、988；tools/run_kvzap_single_path.py:482、530、578、1051、1099、1127、1144、1165；kvpress/research/sparse_kv_live.py:154、328。原始transpose/reshape/contiguous两路相同，固定布局允许别名，不能仅看到contiguous便计一次D2D复制。
+
+### 23.3 逐项工作量：减少、增加与共同工作
+
+| 工作 | Full-KV | fixed Sparse | 性质与证据边界 |
+| --- | --- | --- | --- |
+| 模型Projection | Q/K/V、o_proj、FFN共7次线性变换 | 相同模型操作与形状；另有Predictor | 必要共同工作；相同形状不代表自由生成中的Tensor数值相同 |
+| QK Norm与RoPE | Q、K各一次；同一project_fixed | 相同 | 没有Sparse专属转换；Q Norm在K Projection之前执行 |
+| 当前QKV供给 | Graph内fill_current复制12 KiB | 相同复制，另将前一步DROP转为KEEP | 共同接口负担；是逻辑复制payload，不是实测HBM流量 |
+| 最新KV写入 | K/V分两次append | K/V合写至尾槽或成熟槽 | 两路均为4 KiB／层步；Sparse没有少写最新KV |
+| 历史KV搬移 | 无 | 无 | 没有DROP后128行搬移、全历史gather或重排 |
+| KV管理元数据 | 有效长度、当前位置 | 另有KEEP、129项recent映射、原位置侧表 | Sparse多元数据，但KV更新的显式Kernel少一个 |
+| Attention消费 | 连续Full KV，无block table | Paged KV、固定block table、逐head有效长度 | 有效历史较短；真实Kernel效率、HBM/L2访问仍Unknown |
+| 输出与o_proj | transpose、reshape、contiguous、原始o_proj | 相同original视图路径 | 固定布局可保持别名；不能把contiguous调用直接计为D2D复制 |
+| Predictor | 无 | 4096→512→8；2次Linear＋1次GELU | 明确新增计算、分派和中间Tensor；未测单项耗时 |
+| Mature/W128 | 无 | 一个融合Triton，8个head各更新一个分数位置 | 不扫描128项、不做窗口归约、不重算旧score |
+| Hook与post | 有普通生命周期ACK和状态检查 | 有评分成熟与内联post发布 | 两路都有；Full的发布调用链部分更长 |
+| Residual／Norm／FFN | 执行 | 相同模型工作 | Sparse后继提交前多经过前端Hook |
+| 物理分配 | 按初始长度＋257一次预留 | 按各head初始保留数＋257、按256行页取整预留 | 都不是每步分配或释放KV；Sparse没有动态共享页池 |
+
+当前KV写入两路均为8个KV head×128维×2字节×K/V＝4096 B／层步；全36层144 KiB。当前QKV供给两路均复制12288 B／层步，全36层432 KiB。复制payload分别对应源读取和目标写入，不能将一个payload误写成总HBM流量。Sparse槽更新另写每head一个int64原位置和一个int64 recent槽号，共128 B／层步，并有KEEP、length和position标量读写。
+
+Full append直接写尾槽，不复制旧历史；Sparse DROP覆盖成熟槽，同样不搬移旧KV。Sparse Attention不读取position_pool或recent_slots，而读取pool、有效长度与block table；recent_slots由更新Kernel用于DROP定位。已RoPE、单query全窗口Attention不需要在读取前恢复历史顺序。页寻址、head长短不均与库调度对效率的影响仍Unknown。
+
+存储收益沿用独立memory结果：36层4K物理池612.141→238.750 MiB、终态有效KV612.141→197.074 MiB；16K物理池2340.141→863.875 MiB、有效KV2340.141→822.086 MiB。终态字节比例不是257步累计读取比例。Sparse预留池不会随每次DROP返还分配器，当前没有动态共享页池。容量减少不直接证明HBM、Attention时间或普通请求加速。
+
+源码定位：kvpress/research/sparse_kv_live_triton.py:13；sparse_kv_slot_reuse_triton.py:10；sparse_kv_graph.py:57；sparse_kv_slot_reuse.py:150；tools/run_kvzap_incremental_reference.py:36；sparse_kv_paged.py:125、580。
+
+### 23.4 确定的调用次数、MAC与逻辑payload
+
+| 源码级工作 | Full每层每步 | Sparse每层每步 | 36层×257步，除另述外不含构图预热 |
+| --- | --- | --- | --- |
+| 共同模型线性变换 | 7 | 7 | 各64,764次；模型LM Head另计 |
+| Predictor Linear | 0 | 2 | Sparse新增18,504次 |
+| Predictor GELU | 0 | 1 | Sparse新增9,252次 |
+| Attention forward Hook | 1 | 1 | 各9,252次 |
+| 后端Graph Replay | 1 | 1 | 各9,252次 |
+| Graph内显式Triton执行 | 4 | 3 | Full 37,008次；Sparse 27,756次 |
+| Graph外Mature Triton | 0 | 1 | Sparse新增9,252次 |
+| 上述自定义Triton合计 | 4 | 4 | 两路各37,008次；每模型步各144次 |
+| 捕获的FlashAttention计算 | 1段 | 1段 | 各9,252段；库内部Kernel数量不能由API次数确定 |
+
+稳态CPU每层只有一次graph.replay调用；_device_step、fill、append、reuse_write与FlashAttention API是在构图时组织，随后由Graph重放。Graph内Full为fill＋K append＋V append＋commit四个显式Triton，Sparse为fill＋reuse_write＋reuse_publish三个，后者再加Graph外Mature一个。次数相同不等于代价相同；Mature仍增加独立Host提交，Predictor另有设备工作及分派。
+
+共同模型每层有7次线性变换（Q/K/o_proj/FFN共6次模块调用＋V的aten.linear.out一次）、4次RMSNorm、2次Residual Add、2次Q/K RoPE应用。36层每步分别为252、144、72、72；模型外另有final RMSNorm与LM Head。它们是源码操作次数，不是底层Kernel计数。
+
+Predictor是两个bias=True Linear，中间GELU；层内尺寸4096→512→8由既有配置/权重核对记录确认（本报告§22）。每层每步2,101,248 MAC，另有520个bias输出加法与512元素GELU；36层每步75,644,928 MAC，257步19,440,746,496 MAC。每层2,101,768参数，36层BF16容量151,327,296 B，约144.317 MiB。这是参数容量和数学工作量，不是每步实际HBM读取或耗时。to(device,dtype).eval()在初始化完成，没有每步迁移。Linear含bias也不能推出必有额外bias Kernel；临时Tensor不等于每次cudaMalloc。
+
+融合Mature只有一个program、num_warps=1：每head读一个旧BF16 score、一个当前BF16 score；旧值转FP32后严格小于−4产生DROP；写mature_score旧值副本、新ring值及bool DROP。每次有效payload读32 B、写40 B，36层每步2592 B，257步666144 B；不扫描128项、不做归约、不重算旧score。score ring每层2048 B，mature_score16 B，drop8 B已计入producer槽，不能重复加。
+
+普通O validate=False：无独立QKV重算、逐步score-ring oracle、全历史提取、native mask/ratio维护、动态score FIFO cat或逐步CUDA Event。fixed Decode已绕过通用DMS回调；通用DMS主要在Prefill使用。current_stream/current_device用于身份检查，不能直接解释为等待当前GPU工作完成。来源：producer.py:84、93、216、231；kvpress/presses/kvzap_press.py:33；producer_triton.py:13；producer.py:1017（独立QKV验证分支）。
+
+### 23.5 首次Graph准备与请求外成本
+
+每层U1得到真实QKV后才构图。Full保存K/V、lengths、position四个Tensor；Sparse再保存position_pool与recent_slots，共六个。之后owner同步、临时stream等待owner、三次真实后端设备步骤预热且各恢复一次、一次Capture、最终第四次恢复及同步，最后U1正式Replay。Full为4个clone＋16次restore copy_，Sparse为6个clone＋24次restore copy_；各有3次额外设备预热，不能把Capture的源码调用误当第四次额外Kernel执行。graph_setup_fill_kernel_count=4是构图调用口径，不等于额外实际执行4次。
+
+上述准备每请求每层一次，计入Decode，不是每个token重复。Sparse Predictor加载归Setup，初始评分／Packing／缓存所有权交接归Prefill；Finish保留reader drain和终态post，核验／回收另有账本。不能把这些工作移出计费，也不能把核验所需的完整KV读取错误放入普通Decode稳态。来源：sparse_kv_streaming.py:95、212；sparse_kv_slot_reuse.py:161；sparse_kv_live.py:181；single_path.py:1038、1193、1245。
+
+### 23.6 必要／潜在可避免／未知工作分类
+
+| 分类 | 工作 | 审计判断与保留条件 |
+| --- | --- | --- |
+| 必要共同工作 | 模型Projection、Norm、FFN、最新KV写入 | 两路共同承担；不能只计入Sparse成本 |
+| Sparse必要算法义务 | 提供后续score、W128成熟、最终KEEP/DROP及生效边界 | 保留选择语义时必须完成；提交位置、Kernel划分不是唯一形式 |
+| 必要物理安全 | owner、call/phase、Reader、输出与DROP覆盖安全 | 必须保留安全条件；检查是否合并或前置要先证明不变性及异常路径 |
+| 当前执行组织 | o_proj后提交Predictor，Hook返回后继续Residual／FFN | 当前score不依赖Attention输出；位置是实现选择，改变后的收益Unknown |
+| Proposed：Sparse包装简化 | outputs字典、单路径arm_order、execute闭包、nullcontext | 多路研究框架复用留下的Host组织；算法不要求，无已测耗时或收益 |
+| Proposed：共同包装简化 | 每层临时cache.update闭包、安装／恢复、空_begin/_end | 两路共同负担；需保持异常恢复、接口与诊断合同 |
+| Proposed：共同供给组织 | 固定生产者槽→固定后端槽的12 KiB复制 | 可评估直接绑定；须证明地址、布局、Graph输入与跨Replay覆盖安全 |
+| 核验用途，不能直接删除 | position_pool原位置侧表、mature_score旧分数副本 | 普通Attention不读，终态／失败核验使用；须保留不削弱验证的证据方式 |
+| 当前复用所需 | 129项recent_slots映射 | DROP定位真实读取；不能与原位置侧表一起视为冗余 |
+| 初始化实现负担 | 临时Paged对象、位置重构／重复上传、全池快照和恢复 | 可独立讨论；不是每步Decode义务，也不是全部持续差额的解释 |
+| 有条件的可避免工作 | 固定结束长度后没有本请求Attention消费者的新score | 仅在明确终止及重新定义终态义务后可评估；不是当前可直接跳过的工作 |
+| Unknown | FA内部Kernel、实际访存／资源竞争、各项关键路径耗时 | 源码不能分配微秒或毫秒；保留未归属差额 |
+
+Host组织并不单向对Sparse更重。Sparse的SingleSparse.before_attention转入LivePair，普通O仍创建outputs字典、单路径arm_order调用、execute闭包及nullcontext；Full走较直接的service＋lambda。反过来Full的post链包含context.publish_post/commit_post及producer.commit_post，fixed Sparse已用_check_decode后内联发布替代通用包装。按成功稳态路径中项目源码的显式身份检查，Full每层current_stream检查5次，Sparse4次；显式current_device检查均2次。这不是包括PyTorch内部的完整API计数，也不能由次数推出Host净耗时。
+
+position_pool侧表每步写原位置，普通FA／槽复用定位不读它，主要供终态身份核验；recent_slots映射则是DROP复用真正读取的状态。mature_score普通消费不读，但验证与失败现场保存使用。可以识别核验用途，却不能在保持当前证明能力的前提下直接删除。来源：live_comparison.py:391、422；single_path.py:526、578、263、1343；producer.py:800、820；sparse_kv_paged.py:580。
+
+一个有界请求发现（Verified关系／Proposed处理）：当前s_t→post(t+128)→U(t+129)。对于U1—U257，Decode score的t=1…128可能影响本请求后续Attention；t=129…257共129次／层、全36层4644次Predictor没有本请求内的Attention消费者，最后post257也没有U258。
+
+这不等于4644次调用已允许跳过或其费用已经可回收。当前合同仍要求完整score_ring终态、257次成熟／post计数及最后ready状态；可继续生成与已知固定终止不是同一条件。即使新score没有本请求消费者，Mature仍可能需要消费更早旧score，不能整段一起删除。只有先明确终止语义、未来续跑需求和终态保存义务，才能评估改变；本轮不改变合同或实现。
+
+### 23.7 与普通O结果的关系：结构一致，不作毫秒分摊
+
+| 36层配置 | Full Decode（ms） | fixed Decode（ms） | fixed−Full（ms） |
+| --- | --- | --- | --- |
+| 4K | 8534.866 | 9768.552 | +1233.686 |
+| 16K | 8627.401 | 9819.749 | +1192.348 |
+
+上述仍是已有普通O结果，不是源码审计新测量。4K→16K没有改变36层每步Predictor、Mature、当前KV写入和主要Host入口次数；主要变化在历史Attention范围。Full Decode增加92.535 ms，Sparse增加51.197 ms，净差仅缩小41.338 ms。跨配置均值受不同自由生成轨迹与运行时段影响，只作描述，不是严格隔离的长度因果实验。
+
+当前成本结构假设：更短的历史Attention消费与新增Predictor、Graph外成熟提交、部分Host包装及Paged访问效率共同决定净结果。源码支持这些工作存在及其位置，不能直接分配1233.686／1192.348 ms，也不能断言“全是CPU”“Mature计算量大”“Sparse更多KV更新Kernel”“每层Attention均已加速”。无法分配的差额继续保留为Unknown。
+
+Proposed仅供讨论：本次先形成代码级工作账本，不自动选择优化机制、扩大矩阵或补Trace。必要算法义务、可改变的软件组织、核验用途与潜在硬件贡献继续分开判断；用户与GPT讨论后再决定下一步。原普通O、失败记录、数值差异记录政策和完整计费均保持原样。
+
+### 23.8 事实主档、同步位置与本轮范围
+
+普通O与显存原件：analysis/experiments/co_design_kvzap_expansion_perf_node01_20261210_r32/、co_design_kvzap_expansion_perf_node01_20261210_r33/；重点r33 local_review.json与received/l36_c16384/paired_analysis.json，续跑来源见本报告§22.18。36层16K为r32前五组＋r33第六组，旧被拒绝组未改判；数值差异仍按授权记录，不据功能完成宣称跨路径质量等价。
+
+本节完整流程、工作量表、分类和证据边界同步至Drive《KVZap 系统层面研究收敛与 Codex 下一步工作说明（2026-12-01）》§19，并在《KVZap Phase 2：研究规划、阶段进展与待讨论问题（2026-11-17）》第三十四节记录摘要。同步更新本地项目总览入口。仅修改研究文档，未改代码、环境或实验合同，未运行测试／Trace／GPU任务，未提交或push本轮文档改动。
+
+## 24. Attention表示对照：修订方案与Phase A合同（2026-12-11）
+
+### 24.1 研究问题、阶段与授权
+
+持续Decode尚无净收益，源码已能列出工作，但不能分摊约1.2秒差额。本轮先分离Attention收益端的表示与消费实现，不预设Paged、Predictor或Mature为主要根因。用户已授权记录方案、实现并复审Phase A、本地必要检查、在空闲同型号A100上通过tmux kvzap启动真实CUDA正确性验证；未授权进入性能实验、补采完整模型或改生产路径。
+
+统一阶段：A为r9历史快照的数据/接口/CUDA正确性；B为同快照消费及必要转换的联合链成本；C为当前36层4K/16K代表快照复验；D为完整模型普通O。后三阶段仅为Proposed，不自动执行。Event包围的消费区间含主Kernel和combine，却不能自动给出各Kernel独立耗时；实际分派/CTA需独立活动证据，否则保留Unknown。Gather加Attention必须测联合链，不能把孤立时间简单相加；热/较冷缓存条件、表示准备和完整生命周期各自记账。
+
+### 24.2 四路定义及可比较范围
+
+| 路径 | 表示与接口 | 明确边界 |
+| --- | --- | --- |
+| A1 Full-Contiguous | 同份快照的Q、完整历史，with_kvcache连续缓存 | 局部Full消费参照，不是独立Full生成轨迹；输出不与Sparse强求相同 |
+| A2 Sparse-Compact | 按原物理行序将有效KV打包，varlen入口 | 新Storage；Packing、元数据及空间必须计费，不称零复制 |
+| A3 Sparse-Paged | 原物理页池和block table，with_kvcache | 当前消费基线，保持默认num_splits=0 |
+| A4 Sparse-Segmented | 同一原页池Storage的展平别名，varlen＋cu_seqlens_k＋seqused_k | head间仍有预留间隔；零复制分段连续不是紧凑Packing |
+
+A2/A4统一低层varlen接口、有效长度、Q/KV数值及顺序、dtype、scale、GQA和容量上界，避免同时改变split启发式。A4/A3只能称接口＋寻址＋执行路径对照；新四路没有原Paged Varlen桥接，后续如需隔离接口影响再单独讨论，不增设第五路。当前Paged强制Split-KV，Full显式num_splits=1可能切换标准Kernel，故本轮不调split参数或改变Kernel。
+
+### 24.3 r9快照来源与证据范围
+
+使用algorithm_new项目analysis/experiments/phase2/20261203_triggered_capture_node01_r9/fixed_control下diagnostic.json和diagnostic_snapshots.pt。原状态CONTROL_UNMATCHED、三层接管、自然生成诊断永久保留；Layer0/U182、Layer17/U182、Layer35/U181分别报告，不平均/相加外推36层或16K。只读审查已在CPU上核对24个head有效KV与同份raw_history按位置逐值一致，页映射连续、Q与slot一致、有效Tensor有限；这不是CUDA消费已通过。
+
+Phase A只加载已存Tensor，不加载模型、不使用未来KEEP/QKV驱动模型、不修改历史原件。独立结果目录保存来源、输入形状/stride/storage offset、逐head有效长度/容量、物理起点/位置语义、实际设备身份、安装版本、四路构造及验收结果。跨卡来源显式记录；只允许同型号A100 PCIe 40GB。不存在同卡要求的旧r27失败重放不套用到本次机制pilot。
+
+### 24.4 Phase A验收与失败合同
+
+先核对原快照完整性、每层真实call/phase、Q/GQA对应关系、原位置唯一且合法、pool有效KV与raw_history精确对应、table/row base/容量一致。未用padding可以非finite，不将其当有效KV。A4的K/V必须与A3共享Storage和真实起点；A2必须是有效行紧凑副本，保持物理行顺序，不静默排序。全部路径只读KV，执行前后KV与元数据不变；Graph Replay重复读取当前固定输入，不能由一次CPU构造或首次输出代替真实CUDA验证。
+
+复用既有FP32参考、舍入BF16参考及BF16 PyTorch基线，保留原e_FA <= 2*e_PT误差合同，不新增epsilon或放宽阈值。A1对完整KV参考；A2/A3/A4对同一Sparse集合参考；不同Kernel非bitwise相同不自动失败。有限数值超限仍完整记录并保留现场，不能标记Phase A通过或进入B；不更改既有完整模型“记录差异继续”的历史政策。本轮硬性身份/布局/非finite/执行/资源错误立即停止，保留完整失败原件。原r9输出作追溯对照，不把CONTROL_UNMATCHED全请求升级为通过。
+
+检查分段padding扰动不改变合法输出、有效行写入在后续Replay可见、输入不被消费修改以及无意外KV别名/副本；这些证明数据消费合同，不单凭输出稳定宣称物理HBM从未读取padding。输出、LSE和split工作区不是KV副本，分开登记。CUDA可用性和内存检查仅用于正确性，不输出性能收益或新HBM结论。
+
+### 24.5 当前实施状态
+
+已新增tools/run_kvzap_attention_layout_validation.py及tests/test_kvzap_attention_layout_validation.py，复用sparse_kv_attention的独立参考与原数值验收函数，没有修改生产Attention、Graph或稀疏选择逻辑。每份历史层快照构造A1—A4，每路保存eager、两次相同Graph Replay、padding扰动Replay、有效V行修改Replay及恢复Replay，共12组合、72输出检查。A4显式登记与A3共享Storage、别名构造零KV复制；A2登记新增Storage和Packing复制字节。GPU上传后的Q/KV及元数据逐值回读核对，输入只读检查使用bytewise比较以保留原padding的NaN位型。旧r9输出仅记录追溯差异及原数值检查，不作为跨实现相等门槛。
+
+代码完成后进行了独立二审，修正了GPU输入身份回读、保存参考与验收统计的关联、接口初始化失败状态等问题。启动脚本不再把snapshot_bytes（Tensor payload为647534424 B）误当作.pt文件大小（647580027 B）。复用r33原样资源监视器，新增运行期异常停止本任务子进程组的处理，保留原6秒观测缺口门槛及阶段结束后的新采样覆盖检查，不停止其他用户进程。
+
+本地24项CPU合同测试、24项监视器测试通过，Python AST、9个启动器内嵌Python块、bash语法及diff检查通过；本地实际r9元数据合同也通过。无本地r9二进制原件，未在本地执行CUDA，因此这些检查不等于真实快照或CUDA通过。源码审查未发现剩余启动阻断；此时真实输入、private varlen及Graph尚待远端验收，随后完成结果见§24.7。冻结基线8b0b8e6与原有文档改动保留，未提交或push本轮改动。
+
+### 24.6 r34启动凭据与结果边界
+
+2026-12-11 11:38:24（北京时间）在algorithm_new/node01的GPU4启动Phase A；型号NVIDIA A100-PCIE-40GB、UUID GPU-e8df4311-a158-0d38-d2de-0c096b18fd47。启动前无该卡计算进程、利用率0%、空闲显存40310 MiB；该卡也是r9来源卡，本次不是异卡验证。另检查了algorithm资源，其可用卡型号为SXM，未用于本轮。
+
+tmux窗口kvzap:attention-layout-1211-r34-gpu4（@192，%192）。远端独立目录/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261211_attention_layout_node01_r34；本地启动器及凭据目录analysis/experiments/co_design_kvzap_attention_layout_node01_20261211_r34/。运行使用独立code/快照、现有kvpress环境和原r9输入，未覆盖服务器生产代码、旧结果或环境。只安排监视器检查、环境/输入预检、CPU合同测试和真实CUDA Phase A；没有模型、Profiler或性能阶段。首次启动检查时该短验证已完成，随后取回输出制品并独立复核，结果见§24.7。未进入B/C/D。
+
+### 24.7 r34完成与制品复核：Phase A通过，不作性能结论
+
+Verified：11:39:14正常结束，五阶段child均退出0且分别具有严格资源gate。远端CPU合同24项、监视器24项通过；监视器正常STOPPED，25个样本、50次查询全部首次成功，无gap、查询失败或采样外来进程。各阶段结束后的新样本覆盖已逐项核对；Phase A由sample15前置、16—21内部、22后置覆盖。两秒采样不能排除未采样干扰。复制时远端文件mtime略领先本机，复核仅使用远端同机perf_ns，不混合两机时间基准。
+
+已取回72份实际输出/参考制品（288个Tensor），在本地CPU逐项复算全局及每head误差指标，72份输出均满足原全局e_FA <= 2*e_PT，未放宽门槛。12组合的重复Graph、padding扰动及恢复输出均逐bit一致；有效V行变更均改变独立参考和实际Replay输出，并在恢复后回到原结果。GPU上传身份、A2复制与A4共享Storage检查全部通过；A3三份原始输出也与r9保存值逐bit一致，后者仅为追溯，不改变旧CONTROL_UNMATCHED状态。
+
+| 历史快照 | A1 e_FA / 允许值 | A2、A3、A4各自e_FA / 允许值 | A2实际Packing复制字节 |
+| --- | --- | --- | --- |
+| Layer0 / U182 | 0.000244140625 / 0.0029296875 | 0.00048828125 / 0.0029296875 | 1,318,912 B |
+| Layer17 / U182 | 0.0078125 / 0.046875 | 0.0078125 / 0.046875 | 10,178,048 B |
+| Layer35 / U181 | 0.03125 / 0.15625 | 0.03125 / 0.1875 | 797,696 B |
+
+表中是原始输入eager及首个Graph Replay的误差，两者本轮一致；其余变更/恢复检查独立保留在制品中。A1使用完整KV参考，不能与Sparse强求同输出。A4的零复制只指从已上传A3页池构造Segmented别名，不包含源H2D、元数据、输出/LSE/库工作区，也不意味着整个验证程序没有参考/证据副本。
+
+制品位置：本地received/保存输出、参考、摘要及运行/监视记录，共3,672,599 B；local_review.json记录独立复核。远端完整r34目录共281,884,377 B，含3份source_inputs、12份consumer_inputs和12份mutation_inputs；这些大输入原件仍在远端，均逐项确认存在且非空。原r9的647,580,027 B快照继续原地保留，没有覆盖或删除。
+
+结论边界：Verified为这三份历史快照上A1—A4构造、KV身份、零复制Segmented接口与真实CUDA Replay正确性。消费时间、Gather联合链成本、实际HBM流量、当前36层代表性及完整Decode收益仍为Unknown。Phase B/C/D仍是Proposed；本轮到Phase A结束，没有自动追加性能实验。
+
+## 25. Attention表示对照Phase B：消费与Packing联合链（2026-12-11）
+
+### 25.1 本轮授权与冻结比较对象
+
+用户在r34 Phase A通过后授权Phase B实现、复审、本地必要检查和空闲同型号A100上的tmux kvzap运行；未授权当前36层重新采集或完整模型实验。继续复用r9 Layer0/U182、Layer17/U182、Layer35/U181三份独立快照，不合并外推模型。A1—A4定义、KV身份、数值门槛、GQA、默认num_splits=0及Sparse容量上界保持§24不变。新选中GPU先完整执行一次同卡Phase A，只有通过才进入B；保留原资源监视和失败原件。
+
+本轮六个操作为A1/A2/A3/A4 Attention消费、A2 Packing、A2 Packing＋Attention联合链。全部以固定地址、同stream CUDA Graph运行；每次完整Attention Replay包括库内部主Kernel及Combine。Packing复用当前每head有效连续前缀，预绑定视图后以torch.cat(..., out=预分配K/V)复制，联合链在同一Graph内顺序执行两次cat及Attention，实际测量联合链，不相加孤立均值。
+
+### 25.2 普通O、Event及缓存条件
+
+每层独立执行warm与cache_sweep两种条件。warm重复使用同一快照；cache_sweep每次操作前写入统一128 MiB独立缓冲，只称缓存扰动条件，不宣称完全清空L2或代表真实Decode HBM读取。六操作按固定随机seed的基序及六轮轮转交错，保留每批顺序；同一进程六个block，每批128次Replay。它们是同进程配对重复，不称六个独立进程。
+
+普通O批量wall不插任何计时Event：批前排空，计时包含128次提交及批末完成同步；cache_sweep的O还包含每次扰动及其提交，不能减去估算扰动后冒充Attention单独wall。独立E批次在warm使用外侧Events包住全部Replay；cache_sweep逐次在扰动后记录start、执行Replay、记录end，整批末才同步并读取事件。E排除扰动设备区间，但保留可能的提交间隙；不能将Event跨度等同于纯Kernel busy time，也不把E中的wall替代普通O。
+
+主O/E后执行极小独立分派诊断，每层每操作只观察三次Replay，不使用Nsight Compute；记录实际Kernel名称、可见grid/CTA和主/Combine活动。Graph API或GPU annotation不计为Kernel。若Graph内部活动不可见、Combine可能丢失或CTA字段缺失，明确Unknown，不以main-only冒充完整消费。诊断活动之和不与普通O/Event简单相加；诊断后另做六block无Profiler的O确认。主O/E与确认合计每层216批、三层648批，不包含验证、预热或诊断。
+
+### 25.3 转换、生命周期与证据边界
+
+计时前污染A2目标并重新Packing，修改源页池有效V后重放Packing/联合链，核对真实复制、新值可见及恢复；计时前后保留原数值与只读检查。Setup、元数据/视图绑定、分配、初次调用、预热、构图和收尾另有账本；首次操作调用可能包含库加载/执行，不称纯JIT，布局准备已可能调用cat，CUDA/driver缓存不清空。A2复制payload为512×sum(lengths) B，逻辑读写为其两倍，不是实测HBM流量。
+
+固定快照的预绑定视图、有效长度及预分配Graph只证明该固定形状的机制成本。实际Decode长度变化后如何更新元数据、复用或重建Graph及其费用仍为Unknown，不能直接当作可部署方案或免费转换。保留各head有效长度/容量及长度分布，不以三层均值替代；输出、LSE、库工作区和验证副本与KV表示分开描述。Phase C/D仍为Proposed，本轮不执行。
+
+### 25.4 实施与启动状态
+
+新增tools/run_kvzap_attention_layout_benchmark.py、tools/analyze_kvzap_attention_layout_dispatch.py及各自CPU测试；复用Phase A数据/参考/验收，不修改生产后端或Phase A实现。独立二审修正：后置数值核验直接读取timed阶段保留输出，不先Replay覆盖；独立Packing和联合链分别验证新源与污染目标；补齐A2/A4同block对照；split main已捕获但Combine缺失时，诊断不提供main＋combine时间并保留Unknown。每层36统计单元、42组配对；六同进程block仅报告配对差值与重复性，不作独立进程或显著性宣称。
+
+本地新增17项benchmark测试、15项dispatch解析测试通过；原样资源监视器24项测试及8个启动器验收/故障场景通过，Python AST、bash、9个内嵌Python块及diff检查通过。启动器强制核对同卡Phase A、648批次及独立samples.jsonl、51条原数值检查、动态Packing、33条阶段账本、诊断原件与资源gate。CUDA及性能结果须由远端运行验证；本地未运行GPU。
+
+run_wall_us覆盖run()入口至终态摘要准备，Python启动/import及末尾写出/退出由launcher child_exits的完整进程区间补充。阶段账本与per-op子账本存在嵌套，不能相加重复计费；未分配的序列化/交接等间隙保留残差。固定快照准备中已经执行过cat等算子，首次操作字段明确为first_operation_call_after_layout_setup，不冒充全新JIT。
+
+2026-12-11 12:26:14（北京时间）在algorithm_new/node01的GPU4启动r35，仍为NVIDIA A100-PCIE-40GB、UUID GPU-e8df4311-a158-0d38-d2de-0c096b18fd47，与r9及r34同卡。两台服务器均已检查；启动前该卡无计算PID、利用率0%、空闲40310 MiB，algorithm空闲SXM型号未用于本轮。tmux窗口kvzap:attention-layout-perf-1211-r35-gpu4（@193，%193）。
+
+远端新独立根为/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261211_attention_layout_perf_node01_r35，代码位于其code/；本地启动器/部署/启动凭据在analysis/experiments/co_design_kvzap_attention_layout_perf_node01_20261211_r35/。沿用既有独立环境，未覆盖共享生产代码、旧实验或r9原件。流水线仅为前置检查→新同卡Phase A→Phase B及最终制品验收，不自动扩展完整模型。首次启动检查时短任务已结束，随后取回关键制品核对，见§25.5—25.7；未提交或push本轮改动。
+
+### 25.5 r35执行、数值与制品完整性
+
+Verified：2026-12-11 12:27:24正常结束，六个child及各自严格资源gate完整且均退出0；各结束gate均由child结束后开始的新采样覆盖。监视器STOPPED，35个连续样本、70次首次查询，0gap/查询失败/采样外来进程；Phase B由sample22前置、23—31内部、32后置覆盖。56项工具CPU测试、24项监视器测试通过。两秒采样仍不能排除未采样干扰。
+
+新同卡Phase A的12组合/72输出通过，Phase B的648批次、51条数值检查和33条阶段账本齐全。已取回123份实际输出/参考（492个Tensor）逐项复算原全局数值门槛与每head误差指标，均通过；其中30条after_primary/after_confirmation直接对应计时保留输出，没有额外Replay覆盖。动态Packing、源变更、污染目标、参考变化与恢复均通过。
+
+逐批samples.jsonl与summary一致，独立复算108个统计cell及126个配对摘要一致。18份原始dispatch trace覆盖54次诊断Replay，实际126个Kernel＝45个SplitKV main＋45个Combine＋36个cat；每次Attention都有main和Combine，每次Packing有两次cat，联合链有两次cat后接main和Combine。保留一条“仅保存当前Profiler cycle”的提示；每个文件对应一个profile context及三次Replay，未见overflow/dropped警告。工具没有独立丢记录计数器，不能据此宣称绝无活动丢失。
+
+本地received/保留输出/参考、逐批计时、18份Trace及运行/监视记录，共8,257,316 B；local_review.json登记独立复核。完整源/消费者及变更输入原件继续保留在远端r35，r9和r34不变。
+
+### 25.6 普通O与Event结果：Paged在本轮快照上仍占优
+
+以下每格为warm条件的“主O / 复核O / E”均值，单位µs/Replay。O包括Host提交及批末完成同步，E为单独批次的设备事件跨度；它们不是同一条样本，也不作相加。
+
+| 操作 | Layer0 / U182 | Layer17 / U182 | Layer35 / U181 |
+| --- | --- | --- | --- |
+| A1 Full | 25.893 / 23.566 / 25.863 | 23.504 / 23.478 / 23.453 | 23.692 / 23.684 / 23.652 |
+| A2 Compact | 16.869 / 15.608 / 16.839 | 19.787 / 19.778 / 19.753 | 13.958 / 13.953 / 13.946 |
+| A3 Paged | 15.444 / 14.318 / 15.421 | 18.694 / 18.690 / 18.662 | 12.982 / 12.985 / 12.952 |
+| A4 Segmented | 16.689 / 15.362 / 16.663 | 19.414 / 19.406 / 19.380 | 13.991 / 13.993 / 13.968 |
+| A2 Packing | 6.410 / 7.019 / 6.372 | 10.806 / 10.807 / 10.780 | 6.998 / 6.930 / 6.848 |
+| A2 Packing＋Attention | 22.071 / 19.752 / 22.043 | 28.461 / 28.456 / 28.426 | 17.741 / 17.746 / 17.710 |
+
+三层的A2、A4及联合链相对A3，在主O、复核O与E中均为0/6组更快，方向一致。A3在这些快照上低于Full，消费节省存在；Compact/Segmented没有胜过当前Paged，逐次重新Packing增加的联合链费用也未回本。联合链为直接测量，不能以表中Packing与A2均值相加替代。Layer0主O到复核O的绝对水平发生漂移，两套数据同时保留，不以复核覆盖主O，也不将漂移强行归因于Host或GPU时钟。
+
+缓存扰动后的E均值如下，单位µs/Replay；每次128 MiB扰动位于Event起点之前，所以表中排除了扰动设备区间。对应普通O包含扰动及提交，完整数据保留于samples，不能拿两者差值当作纯flush成本。
+
+| 快照 | A1 | A2 | A3 | A4 | Packing | 联合链 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Layer0 / U182 | 36.527 | 18.677 | 17.744 | 18.789 | 10.339 | 26.933 |
+| Layer17 / U182 | 38.105 | 30.708 | 30.172 | 31.012 | 24.607 | 41.451 |
+| Layer35 / U181 | 38.285 | 18.747 | 17.885 | 18.962 | 11.770 | 23.219 |
+
+### 25.7 分派证据与研究判断边界
+
+实际诊断中A1三层主Kernel的grid均为(1,18,8)，144 CTA；A2/A3/A4及联合链分别为Layer0 (1,12,8)、Layer17 (1,15,8)、Layer35 (1,6,8)，即96/120/48 CTA。所有Attention路径本轮均为SplitKV主Kernel加Combine，Combine grid为(8,1,1)。同一Sparse快照的CTA相同不意味着模板/寻址/接口完全相同；A3/A4仍是接口与执行路径对照，不能据此计算纯分页寻址成本。各Kernel的诊断duration与名称保存在dispatch原件，不能用Profiler活动和替代普通O/Event。
+
+Verified：这三份历史快照上的Attention消费节省可见，当前Paged比所测Compact/Segmented及Packing联合链更快；本轮没有得到替换Paged的性能依据。Inference：当前约1.2秒完整Decode差额不宜优先归结为“Paged必然吃掉了KV裁剪收益”，但本轮未测Predictor、Mature、模型其余计算及动态交接，不能把差额分配给它们。
+
+Unknown：当前36层4K/16K的代表性、真实模型中的缓存/资源竞争、动态长度的元数据和Graph生命周期费用、实际HBM流量及端到端关键路径收益。Phase C/D需要另行讨论和授权，本轮没有追加采集、优化或完整模型实验。
+
+## 26. Attention表示对照Phase C：当前36层共同采样（2026-12-11）
+
+### 26.1 授权、采样点与研究范围
+
+用户授权把Phase C扩展为当前全部36层、4096/16384输入、少量共同Decode时刻，完成快照采集、A1—A4正确性、Attention及Packing联合链测量；实现后复审、本地必要检查并在空闲同型号A100 PCIe 40GB的tmux kvzap中启动。**未授权Phase D，未修改生产算法、评分调度、存储表示或Graph边界。** 本节先登记冻结方案，执行状态另记，不能将方案视为完成。
+
+采样点固定为**U1、U130、U257**，两种输入均覆盖layer 0—35，每个配置108份、合计216份快照。U1覆盖首步Decode；W128下Decode评分s1在post129成熟、于U130消费，故U130覆盖首次消费Decode来源成熟结果；U257覆盖本请求末步。各点均在本层实际Attention完成、o_proj和当前post之前采集，使用已消费post(t−1)的当前KV。共同call不是各层物理同时发生，不能拼成同一时刻的全模型瞬时状态。只采三个固定步，不据此声称覆盖257步的时间平均。
+
+模型使用当前r32/r33相同的Qwen3-8B、BF16、官方KVzap MLP、阈值−4、W128、fixed post original、36层backend-owned Cache及257步输出。4K/16K使用各自冻结输入前缀；每配置自然生成自己的轨迹，不注入未来KEEP/QKV，不要求Full和Sparse输出相同。A1使用该Sparse轨迹同Q的完整历史参考，A2/A3/A4使用完全相同的有效Sparse KV及原物理顺序。
+
+### 26.2 采集、验收及计费合同
+
+采集复用真实模型路径与独立raw历史，仅在预定层/步保存实际Q、当前KV、完整raw历史、Paged池、原位置、block table、有效长度、槽及实际Attention输出。逐快照保存CPU原件，避免在GPU累积216份副本；派生消费者输入由源和确定性转换重建，避免重复落盘多套大KV。源文件、生命周期状态、GPU身份、数学设置、生成轨迹及观测开销可追溯。采集属于扰动诊断，不将其请求wall当作普通O完整模型性能。
+
+完整模型采集沿用既有数值差异记录政策：保存差异，不把差异记录改判数值PASS；硬性身份、生命周期、nonfinite、执行和资源异常仍停止。独立A1—A4消费验收继续严格使用原e_FA≤2×e_PT，无新增epsilon。两配置的全部局部A验收通过后才进入B型测量；任何局部数值拒绝保留现场并停止，不因历史完整模型记录策略而放宽。
+
+测量复用Phase B：六操作A1/A2/A3/A4、Packing、Packing＋Attention联合Graph；六轮平衡次序、每批128次Replay，warm及128MiB cache_sweep，普通无Profiler O与独立Event分开，小规模独立Kernel分派诊断后再做O确认。每次Attention包含main与Combine，联合链直接测量；保持默认split，不把孤立Packing与Attention时间相加。逐head长度、容量、布局及源位置保留，实际HBM流量与真实模型资源竞争仍Unknown。
+
+模型加载、初始化、首次调用/JIT与构图、采集/保存、验证、布局/元数据/分配、预热、普通O、Event、诊断、复核与收尾均计费。请求/进程总区间保留未归属残差，嵌套子账本不相加。来源固定快照的重复消费结果按context/call/layer分别报告；各层孤立时间之和不是完整Decode关键路径节省，也不能将差额直接归因Predictor/Mature。
+
+### 26.3 实施状态
+
+方案已冻结，代码实现和独立复审完成。新增`tools/run_kvzap_attention_layout_capture.py`及对应CPU测试；通过诊断进程内的临时包装复用原`SingleSparse.before_attention`，异常时恢复原方法，没有修改生产代码。A/B工具新增当前快照schema和逐份懒加载，r9默认输入仍兼容；每快照明确context/call/layer和源引用。A4继续与A3共享KV Storage，A2仍显式计费复制；保存变更行和输出/独立参考，不重复持久化每路完整KV。扩大样本后，平时仅更新当前快照摘要、完成快照/异常/终态时写总摘要，避免每小阶段重写全部累计样本。全部逐批原始记录仍实时保存。
+
+当前源A验收在首个失败快照完成四路证据后以NUMERICAL_FAILURE退出，保留原阈值和实际完成数量；两份完整A通过后才启动B。采集与消费者交叉审查覆盖post版本、GPU输出覆盖边界、独立选择oracle、加载/释放和失败证据；修正了r9账本兼容性及源数值记录转引。每配置A为432组合/2592输出检查，B为23328批/1836输出检查；只有实际完成后才能按这些数量验收。
+
+本地联合80项CPU合同测试全部通过，无skip；24项原样监视器故障测试、合成完整216快照验收及8类故障拒绝（共9项）通过。8个相关Python文件、启动器9个内嵌Python块、bash语法及diff检查通过。**本地未运行CUDA或模型，真实验收仍待远端。**
+
+复用原资源监视与6秒观测缺口门槛，使用新的独立结果根，同一张实际选定GPU完成本轮采集、验证和测量；阶段结束必须由结束后开始的新采样覆盖。预检要求40GiB可用磁盘和64GiB可用Host内存。216份源raw KV约8.54GiB，按完全不DROP计算，含Paged池/位置等的保守源数据预算约17.54GiB，非实测磁盘或显存。模型差异原件、终态、输出参考和诊断另有余量。原r9/r34/r35和所有已有工作树修改保留，未提交或push。
+
+### 26.4 r36部署与启动凭据
+
+**LAUNCHED_NOT_COMPLETED。** 2026-12-11 13:04:48（北京时间）在algorithm_new/node01 GPU1启动，型号NVIDIA A100-PCIE-40GB，UUID `GPU-1e39b4bf-5d45-c1da-67ac-996f3c63d552`。两台服务器均已检查：node01 GPU1启动前无计算进程、利用率0%、空闲40310MiB；GPU4被其他任务占用，未干预。algorithm空闲卡为SXM且项目盘余量约2.76GiB，不符合本轮型号和存储条件。node01项目盘可用约4.58TiB，Host MemAvailable约686GiB。r36与r35的GPU4不同，来源明确登记；r36内部采集/A/B固定在同一GPU1，不混合异卡样本。
+
+tmux窗口`kvzap:attention-layout-current-1211-r36-gpu1`（@194，%194）。远端独立根`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261211_attention_layout_current_node01_r36`，执行源码在`code/`；本地凭据根`analysis/experiments/co_design_kvzap_attention_layout_current_node01_20261211_r36/`。248个源码/项目文件冻结上传，沿用现有独立环境，未覆盖共享生产代码或旧结果。模型、Predictor和请求路径继续使用既有冻结输入。
+
+流水线为monitor检查→环境/输入预检→CPU合同检查→4K采集→16K采集→4K严格A→16K严格A→4K消费B→16K消费B→制品验收；没有Phase D、完整模型普通O对照或新优化。首次启动检查时monitor测试已完成、预检进行中；监视器RUNNING，10样本/20查询，0gap/查询失败，未记录资源冲突。该启动观察不等于模型、数值、性能或终态监视器通过。长任务交还用户等待，结束后再复核实际制品。
+
+交接前的启动确认已进入`capture_c4096`：环境/输入预检、远端CPU合同及monitor检查均退出0，模型PID381200；监视器47样本、0gap/查询失败，无资源冲突记录。`startup_check.json`保留此次观察，尚无终态exit_code，不继续轮询或追加实验。
+
+### 26.5 r36完成复核：快照、数值和计时完整，附加Kernel诊断部分缺失
+
+**Verified，2026-12-11 13:44:48正常结束。** 10个child及其严格资源gate全部退出0，监视器STOPPED，1200个连续样本、2400次首次成功查询；0gap、查询失败、恢复或采样外来/未解析PID。每child均有前置、区间及结束后才开始的新采样覆盖。最大查询0.3873秒、单次采样0.7659秒、相邻完成采样间隔2.2604秒，均低于原6秒门槛。两秒采样不能排除未采样干扰。没有实验中止、资源冲突或数值门槛失败；附加诊断覆盖不能称完整，详见§26.7。
+
+两种输入各108份实际快照，严格覆盖36层×U1/U130/U257。远端以CUDA隐藏的CPU重载全部216源文件、4104个Tensor；1728次逐head检查确认有效位置唯一、合法、包含当前KV，物理KV按原位置与独立raw逐bit相同。全部GPU1来源、await_post、post(t−1)和2t−1版本正确。两份完整模型capture及原check_gate均PASS，数值差异记录0；这不是旧间歇问题已修复或跨路径质量等价的证明。冻结归档、本地代码及远端248个解压文件逐字节一致。
+
+两份A各432组合/2592输出，合计864组合/5184输出；两份B各1836输出，合计3672输出。实际取回并CPU重算8856份输出/参考、35424个Tensor，原全局e_FA≤2×e_PT全部通过，全局和每head最大误差指标与记录精确一致；最差e_FA/允许值为0.5。864组合的eager与Graph输出相同，重复Replay/padding/恢复一致，有效行变更对参考和实际输出均可见；216个联合链变更/恢复通过。216份A3 Replay与原模型快照输出逐bit一致。2160条计时后检查直接核对最后测量输出，没有先Replay覆盖。
+
+CPU复算中65项全局mean_abs_error与保存的CUDA均值相差一个FP32 ULP，最大绝对差2.3283e−10；每head均值相同。均值不是原验收门槛，最大误差门槛无差异、无放宽，完整差额保留于numeric_review.json。
+
+全部46656个测量批次、7776个统计单元、9072个配对摘要与逐批samples.jsonl独立复算一致。普通O不含计时Event，独立E、warm/cache_sweep、确认O覆盖齐全；全部初始化/加载/构图/验证/收尾账本保留。采集和A/B分别为独立进程，采集request时间含CPU拷贝/保存/验证扰动，不用作普通完整请求性能。
+
+本地r36/received保留实际输出/参考、元数据、逐批计时、1296份诊断原件及运行监视记录，共875113799 B；压缩取回包约280MiB。远端完整根约13.657GiB，其中216份source_inputs.pt共12707437824 B（约11.835GiB），仍在原独立根，未删除或覆盖。独立审查见snapshot_review.json、numeric_review.json、monitor_review.json、performance_review.json、dispatch_review.json及两份性能CSV。
+
+### 26.6 36层消费结果与三层代表性
+
+以下为warm主O的**36层算术平均，µs/Replay**；每层先取六个同进程block均值，再对36层等权平均。每次Attention包括完整Graph内main/Combine。它不是完整Decode时间，36层之和也不是模型关键路径；不把层或128次Replay当作独立请求做置信区间。
+
+| 输入/共同call | A1 Full | A2 Compact | A3 Paged | A4 Segmented | Packing | Packing＋Attention |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4K / U1 | 23.595 | 21.224 | 20.322 | 21.316 | 9.925 | 29.178 |
+| 4K / U130 | 25.289 | 22.747 | 21.847 | 22.768 | 10.800 | 31.500 |
+| 4K / U257 | 26.649 | 23.949 | 22.980 | 23.973 | 11.524 | 33.379 |
+| 16K / U1 | 70.847 | 39.813 | 39.493 | 40.209 | 41.809 | 76.807 |
+| 16K / U130 | 71.615 | 40.602 | 40.346 | 40.701 | 42.412 | 77.984 |
+| 16K / U257 | 74.263 | 42.909 | 42.603 | 42.933 | 43.704 | 81.372 |
+
+以下为独立诊断后的普通确认O，不能覆盖或替换主O：
+
+| 输入/共同call | A1 Full | A2 Compact | A3 Paged | A4 Segmented | Packing | Packing＋Attention |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4K / U1 | 23.523 | 21.175 | 20.287 | 21.175 | 9.950 | 29.191 |
+| 4K / U130 | 23.576 | 21.179 | 20.314 | 21.194 | 10.080 | 29.337 |
+| 4K / U257 | 23.601 | 21.180 | 20.319 | 21.203 | 10.230 | 29.523 |
+| 16K / U1 | 70.172 | 39.255 | 39.190 | 39.436 | 41.820 | 76.211 |
+| 16K / U130 | 70.807 | 39.383 | 39.154 | 39.513 | 41.935 | 76.327 |
+| 16K / U257 | 71.606 | 39.600 | 39.304 | 39.627 | 42.248 | 76.697 |
+
+**消费收益（Verified）：** 全部216快照的warm主O/确认O均为Paged快于Full。按36层时间之和计算，主O的Paged节省4K为13.869%/13.608%/13.765%，16K为44.255%/43.663%/42.632%；确认O分别为13.756%/13.836%/13.907%及44.152%/44.702%/45.112%。有效KV平均保留比例4K约32.2%—32.3%，16K约35.1%—35.2%；逻辑KV下降并不等于相同比例的时间或HBM下降。
+
+**Paged并非每层最优（Verified）：** 4K三个点的36层在主O/确认O均Paged快于Compact和Segmented。16K中，同时在主O、确认O、warm E更快的Compact分别有10/13/9层，Segmented有10/10/7层。例如16K/U1/L23的Compact确认O比Paged快4.113µs（8.745%）；16K/U130/L16的Segmented快2.416µs（5.370%）。这些不能全部当作噪声。六组全层平均仍为Paged最低；16K平均优势已经较小，主O Compact比Paged慢0.637%—0.809%，Segmented慢0.773%—1.812%。它们仍是接口/表示/执行组织联合对照，不能命名为纯分页寻址成本。
+
+**Packing负担（Verified）：** 全部216快照的主O/确认O，联合链均慢于Paged。主O联合链相对Paged每层均值增加4K 8.856/9.653/10.398µs（43.6%—45.2%），16K 37.314/37.639/38.769µs（91.0%—94.5%）。相对已准备好的Compact，联合链新增4K 7.955/8.753/9.430µs，16K 36.995/37.382/38.462µs。单独Packing见表，不能与孤立Attention相加替代联合测量。联合链六组全层均值甚至高于Full，个别层仍可低于Full；当前生产Paged没有这种逐步全量Packing，不将该费用归入现有Decode差额。
+
+**三层代表性（Verified）：** 使用同轮、同GPU、同call数据，仅取L0/17/35，4K确认O的Paged节省为34.78%/35.06%/34.84%，全36层仅约14%；16K三层约55.75%/55.75%/56.36%，全36层约44%—45%。因此此前三层样本不能代表全层平均收益。这一判断不依赖把r35 GPU4与r36 GPU1直接混算。
+
+**漂移与缓存条件（Verified/Unknown）：** 4K U130六操作主O较确认O整体高约7%，U257高约13%；确认O的Full/Paged随三个call基本稳定。因此主O随call增加不能直接解释为输出增长的成本；不删慢样本，漂移来源Unknown。cache_sweep E中Paged相对Full平均节省4K约28%—29%、16K约44%；Packing联合链仍比Paged慢约38%—41%及69%—71%。这是受控缓存扰动后的Event跨度，不是实际HBM计数或真实模型缓存状态；对应sweep O还包含扰动本身，不混算。
+
+### 26.7 附加Kernel诊断的实际覆盖缺口
+
+**Verified：** 1296份原始trace重新解析后与保存摘要逐字段相同，全部记录3次GraphLaunch；但仅145份操作trace为OBSERVED，1151份为UNKNOWN_COVERAGE，其中824份无Kernel、327份仅部分Kernel。实际记录802个SplitKV main、958个Combine、722个cat，不能用预期数量补齐。只有20/216快照具有完整三Sparse对照：4K U1的L0—17，以及16K U1的L0—1。
+
+4K首次缺失在U1/L18/A1，16K首次在U1/L2/A1，均只有2main＋3Combine；随后存在零星单操作恢复，完整三Sparse对照没有恢复。两份测量日志未见CUPTI/overflow/dropped/buffer/error提示，保存两条Profiler cycle提示；没有独立丢记录计数器。collector源码在每个profile内显式执行三次Replay并synchronize，缺失原因仍Unknown。API存在不能证明内部活动完整，没捕获Kernel也不能解释为GPU没有执行。
+
+完整的20份诊断中，A2/A3/A4实际main、Combine模板和CTA均相同。4K前18层的Compact−Paged平均main为−0.198µs、Combine为+1.125µs；16K仅L0/1分别为−0.752/+1.089µs。这是Profiler扰动子集的观察，不能替代普通O。16K主O/确认O均快于Paged的Compact 34份、Segmented 28份，均没有与Paged成对完整的Kernel记录，**不能据本轮诊断解释这些反例来自main还是Combine。**
+
+缺失的独立诊断不等于已落盘的普通O/Event或数值输出缺失；但本轮不能宣称全36层Kernel成本已解释，也不能承诺前序诊断对后续运行状态完全无影响。所有Unknown原件保留，未补采或重新运行。
+
+### 26.8 阶段判断与停止边界
+
+Verified：当前36层真实快照的Attention消费收益存在，16K平均收益更大；Paged是这组全层平均最快的已测表示，逐次Packing联合链在所有快照中输给Paged。Phase B关于“消费收益存在、Packing不能回本”的结论延续；“Paged所有层都优于替代表示”只在本轮4K成立，16K必须保留局部反例。三层样本高估了4K的普遍节省。
+
+Inference：本轮进一步削弱“Paged消费根本未兑现KV裁剪收益”的解释，支持把后续讨论聚焦新增前端/管理义务以及消费收益向后续模型传递的条件；没有直接测量Predictor/Mature/动态更新的关键路径费用，不能把既有约1.2秒Decode差额分配给它们。
+
+Unknown：完整模型实际重叠/缓存/资源竞争、每步关键路径收益、16K局部表示优势的Kernel原因、诊断活动缺失与绝对耗时漂移来源、动态元数据和Graph生命周期成本。三个采样时刻不是257步平均，也不是Phase D完整模型普通O。本轮仅取回和离线复核制品、更新研究记录，未修改生产代码、门槛或环境，未启动新实验、Phase D、提交或push。

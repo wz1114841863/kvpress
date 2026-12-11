@@ -1,6 +1,14 @@
 # KVzap 项目总览与管理入口
 
-更新：2026-12-10；分支：`research/kvzap-latest`。
+更新：2026-12-11；分支：`research/kvzap-latest`。
+
+**Attention表示对照Phase C已复核（2026-12-11，r36/GPU1）：** 13:44:48正常结束；216份全36层、4K/16K、共同U1/U130/U257快照完整，8856份输出/参考满足原数值门槛，46656批计时及配对摘要独立复算一致。监视器STOPPED、1200样本/2400查询、0gap/查询失败/采样冲突。普通warm O中Paged在全部快照快于Full，全层确认O节省4K约14%、16K约44%—45%；Packing联合链全部慢于Paged。16K出现Compact/Segmented更快的部分层，全层平均仍Paged最低；三层样本高估4K普遍节省。附加Kernel诊断仅20/216快照完整，原始活动缺失和普通O绝对漂移保留Unknown，不宣称全层Kernel归因或端到端回本。未启动新实验或Phase D。详见[§26.5—26.8](co_design/03_system_research_convergence_and_timeline_review.md#265-r36完成复核快照数值和计时完整附加kernel诊断部分缺失)。
+
+**Attention表示对照Phase B完成并复核（2026-12-11，r35/GPU4）：** 12:27:24正常结束；新同卡Phase A及Phase B共123份输出/参考、648批测量完整，原数值门槛通过。监视器STOPPED、35样本/70查询，0gap/查询失败/采样外来进程。18份独立诊断捕获45个SplitKV main、45个Combine及36个cat。三份r9快照中Paged均比Full消费更快，Compact、Segmented及Packing联合链相对Paged在warm主O/复核O/E均0/6组更快；Layer0绝对耗时漂移保留。没有得到替换Paged的依据，也不外推36层差额；未追加完整模型。合同、实现及结果见[§25](co_design/03_system_research_convergence_and_timeline_review.md#25-attention表示对照phase-b消费与packing联合链2026-12-11)。
+
+**Attention表示对照Phase A完成并复核（2026-12-11，r34/GPU4）：** A1 Full、A2 Compact、A3 Paged、A4零复制Segmented复用r9三份独立历史快照，12组合/72输出的真实CUDA及Graph检查通过。11:39:14正常结束；监视器STOPPED、25样本/50查询、0gap/查询失败/采样外来进程。72份实际输出/参考已取回并重算原数值门槛，KV身份、padding隔离、有效行更新及恢复通过。A4零复制仅指共享原页池的别名构造；保留旧CONTROL_UNMATCHED和不同call来源，不能外推36层或性能收益。没有进入性能阶段。方案、实现及结果见[§24](co_design/03_system_research_convergence_and_timeline_review.md#24-attention表示对照修订方案与phase-a合同2026-12-11)。
+
+**36层源码级工作账本已补齐（2026-12-10）：** 以8b0b8e6的Full matched backend与fixed post original为准，还原两条完整Decode流程。Full也有Graph、Hook和post管理；两路每层每步均写4KiB新KV、复制12KiB当前QKV，计入Mature后显式自定义Triton均为4次。Sparse新增2次Linear＋GELU及Graph外成熟提交；识别单路多路包装、核验侧表和有界请求末尾score等候选，但不据源码分摊1233.686/1192.348ms。必要／潜在可避免／Unknown与安全条件已分别记录；仅更新文档，等待用户与GPT讨论。详见[§23](co_design/03_system_research_convergence_and_timeline_review.md#23-36层full与fixed-sparse的源码级工作账本2026-12-10)。
 
 **r33已复核，首批四配置按r32+r33补齐（2026-12-10，GPU1）：** 18:33:45退出0，9阶段和14次新请求正常完成；监视器STOPPED，196样本/392查询，0gap/查询失败/采样外来进程。36层16K采用r32前五组+r33第六组，Full/fixed Decode为8627.401/9819.749ms（Sparse慢13.820%），完整请求10613.913/12213.826ms（慢15.074%），均0/6组回本；独立显存全部来自r33，后端KV池减少63.084%，Decode结束总allocated少1315.675MiB（7.320%）。14份新logits有限且exact匹配r32同路径reset，全部新数值账本PASS；四配置合格统计共96正式O、16独立memory，36层4K旧数值差异继续保留。旧r32失败组未覆盖、未改判；未启动新实验。详见[§22.18](co_design/03_system_research_convergence_and_timeline_review.md#2218-r33结果复核36层16k补齐首批四配置完成2026-12-10)。
 
