@@ -121,7 +121,7 @@ def compare_terminal(actual, expected, label):
             raise AssertionError(f'{label} terminal {name} differs')
 
 
-def compare_terminal_numeric(actual, expected):
+def compare_terminal_numeric(actual, expected, *, floating_only=False):
     """Describe finite cross-run differences; never excuse malformed state.
 
     Different Sparse selections may change packed KV extents. Their validity
@@ -149,6 +149,8 @@ def compare_terminal_numeric(actual, expected):
             differences.append(dict(field=field, actual_shape=list(left.shape), reference_shape=list(right.shape),
                                     reason='different_selected_records'))
         elif not torch.equal(left, right):
+            if floating_only and not left.is_floating_point():
+                raise AssertionError(f'non-floating terminal state differs at {field}')
             differences.append(dict(field=field, differing_elements=int((left != right).sum()),
                                     elements=left.numel(), max_abs=float((left.double()-right.double()).abs().max())))
 
@@ -156,7 +158,7 @@ def compare_terminal_numeric(actual, expected):
     return differences
 
 
-def record_attention_difference(pair, error, directory, differences):
+def record_attention_difference(pair, error, directory, differences, *, capture_context=None):
     """All error metrics, and the first actual failed operand set per layer."""
     if not error.stats['finite'] or not error.stats['copied_kv_exact']:
         raise error
@@ -164,8 +166,21 @@ def record_attention_difference(pair, error, directory, differences):
     folder.mkdir(exist_ok=True)
     artifact = folder / f'layer_{pair.layer}_first.pt'
     if not artifact.exists():
-        torch.save(dict(layer=pair.layer, call=pair.call, stats=error.stats,
-                        tensors={k: v.detach().cpu() for k, v in error.tensors.items()}), artifact)
+        tensors = dict(error.tensors)
+        details = {}
+        if capture_context is not None:
+            context = pair.contexts['full']
+            tensors.update(query_slot=context.query_slot, key_slot=context.key_slot,
+                value_slot=context.value_slot, lengths_cuda=context.state.lengths_cuda,
+                position_cuda=context.position_cuda)
+            details = dict(context=capture_context, initial_tokens=pair.initial_tokens,
+                scale=context.scale, backend=dict(phase=context.phase, call=context.call,
+                    post_version=context.post_version, tokens=context.state.tokens,
+                    capacity=context.state.capacity, producer_call=pair.producer.current_call),
+                tensor_layouts={k: dict(shape=list(v.shape), stride=list(v.stride()),
+                    dtype=str(v.dtype), storage_offset=v.storage_offset()) for k, v in tensors.items()})
+        torch.save(dict(layer=pair.layer, call=pair.call, stats=error.stats, **details,
+                        tensors={k: v.detach().to(device='cpu', copy=True) for k, v in tensors.items()}), artifact)
     row = dict(kind='attention', layer=pair.layer, call=pair.call, stats=error.stats,
                artifact=str(artifact.relative_to(directory)),
                artifact_scope='First failed operand set per layer; all occurrences retain metrics.')
@@ -702,13 +717,20 @@ def check_gate(summary, contract, steps, *, fixed_localization=False, allow_revi
                     or terminal['accounting']['decision_tape_bytes'] != 0):
                 raise ValueError('single-path lifecycle gate failed')
     if contract['path'] == 'sparse':
+        diagnostic = contract.get('predictor_diagnostic', {})
+        # P2 deliberately has no Decode MLP. Its real Prefill score still gets
+        # the original exact check; injected Decode scores/states have a
+        # separate strict, complete tape gate below, not a fabricated MLP count.
+        expected_score_checks = 1 if diagnostic.get('variant') in {'P2', 'P3', 'P4'} else steps+1
+        skip_mature = diagnostic.get('variant') == 'P4'
+        expected_window_checks = 1 if skip_mature else steps+1
         if len(summary['frontends']) != len(contract['layers']) or any(
-                r['score_exact_checks'] != steps+1 or r['window_exact_checks'] != steps+1
+                r['score_exact_checks'] != expected_score_checks or r['window_exact_checks'] != expected_window_checks
                 for r in summary['frontends']):
             raise ValueError('same-hidden original score/window gate failed')
         if contract.get('selection_dispatch') == 'fixed_single_fused_w128_v1' and any(
                 r.get('selection_dispatch') != contract['selection_dispatch']
-                or r.get('decode_posts') != steps or r.get('fused_maturity_launches') != steps
+                or r.get('decode_posts') != steps or r.get('fused_maturity_launches') != (0 if skip_mature else steps)
                 for r in summary['frontends']):
             raise ValueError('incomplete fixed selection execution')
         if contract.get('score_execution') == 'post_graph':
@@ -755,6 +777,8 @@ def check_gate(summary, contract, steps, *, fixed_localization=False, allow_revi
                         raise ValueError('incomplete Host submission candidate execution or Graph preparation')
     elif summary['frontends'] or summary['selector_posts']:
         raise ValueError('Full must not run a sparse selection frontend')
+    if 'predictor_diagnostic' in contract:
+        load_research('sparse_kv_predictor_ablation').validate_report(summary, contract, steps)
 
 
 def validate_launch_observation_args(args):
@@ -820,7 +844,11 @@ def request_weakrefs(pairs, frontends, press, cache):
     return refs
 
 
-def run(args, *, resident=None):
+def run(args, *, resident=None, predictor_diagnostic=None):
+    # Explicit research-only controller. Legacy callers retain the original
+    # free-generation contract and never load a future score/token source.
+    if predictor_diagnostic is not None:
+        predictor_diagnostic.validate_args(args)
     from transformers import AutoModelForCausalLM, AutoTokenizer, __version__ as tf_version
     from transformers.modeling_utils import ALL_ATTENTION_FUNCTIONS
     import flash_attn
@@ -848,6 +876,8 @@ def run(args, *, resident=None):
     capture_attention = getattr(args, 'capture_attention_failure', False)
     reviewed_directory = getattr(args, 'reviewed_attention_exception', None)
     record_numerics = getattr(args, 'numerical_policy', 'strict') == 'record'
+    predictor_full_record = (predictor_diagnostic is not None
+                             and predictor_diagnostic.variant == 'full' and record_numerics)
     expansion_measurement = getattr(args, 'expansion_measurement', False)
     if expansion_measurement and (not record_numerics or args.action not in {'bench', 'memory'}
             or args.context_tokens not in {4096, 16384} or args.steps != 257 or args.capacity != 257
@@ -855,6 +885,7 @@ def run(args, *, resident=None):
         raise ValueError('expansion measurement requires the four authorized shapes and record policy')
     numerical_differences = []
     if record_numerics and (args.action not in {'validate', 'check'} and not expansion_measurement
+            and not (predictor_full_record and args.action == 'bench')
             or args.path not in {'full', 'sparse'} or args.selected_cache != 'backend'
             or (args.path == 'sparse' and not fixed_selection) or changed_score or cache_output_views
             or capture_attention or reviewed_directory is not None or selection_reference is not None
@@ -950,6 +981,8 @@ def run(args, *, resident=None):
         contract['output_views'] = 'cached_alias_v1'
     if capture_attention:
         contract['attention_failure_capture'] = 'failure_only_v1'
+    if predictor_diagnostic is not None:
+        contract['predictor_diagnostic'] = predictor_diagnostic.configure(contract, device_identity, args)
     reviewed_sample = None
     if reviewed_directory is not None:
         contract['reviewed_attention_exception'] = REVIEWED_ATTENTION_EXCEPTION
@@ -1022,7 +1055,8 @@ def run(args, *, resident=None):
     score_frontends_to_close = {}
     shared_score_stream = None
     press, selector_posts = None, 0
-    timing, events = {}, [torch.cuda.Event(enable_timing=True) for _ in range(2)]
+    timing, events = {}, [torch.cuda.Event(enable_timing=True)
+                          for _ in range(3 if predictor_diagnostic is not None else 2)]
     outer = (OuterDiagnostics(args.layers if args.path == 'sparse' else (), args.steps, owner,
                               host=outer_enabled) if outer_enabled or boundary_enabled else None)
     for event in events:
@@ -1055,6 +1089,8 @@ def run(args, *, resident=None):
 
     def setup():
         nonlocal press, shared_score_stream, launch
+        if predictor_diagnostic is not None:
+            predictor_diagnostic.prepare(args.device)
         if launch_mode in {'host_m0', 'host_m1'}:
             # Include buffer allocation, observer import and diagnostic-copy
             # construction in request Setup. Ordinary bindings stay original.
@@ -1082,8 +1118,13 @@ def run(args, *, resident=None):
                                                                validate, recorder, native=args.path == 'native'))
                 pairs[layer] = pair
                 if record_numerics:
-                    pair.on_numerical_error = lambda error, pair=pair: record_attention_difference(
-                        pair, error, args.output, numerical_differences)
+                    def record_numeric(error, pair=pair):
+                        context = (dict(contract=contract, device_identity=device_identity,
+                            input_token_ids=torch.cat(generated, dim=1).cpu().tolist() if generated else [])
+                            if predictor_full_record else None)
+                        record_attention_difference(pair, error, args.output, numerical_differences,
+                                                    capture_context=context)
+                    pair.on_numerical_error = record_numeric
                 if reviewed_sample is not None and layer == 34:
                     pair.reviewed_attention_exception = reviewed_sample
                 if capture_attention or reviewed_sample is not None:
@@ -1117,6 +1158,8 @@ def run(args, *, resident=None):
                         frontend_options['score_stream'] = shared_score_stream
                     frontends[layer] = frontend_cls(
                         pair, press, device=weight.device, dtype=weight.dtype, validate=validate, **frontend_options)
+                    if predictor_diagnostic is not None:
+                        frontends[layer].predictor_diagnostic = predictor_diagnostic
                     if launch is not None:
                         launch.attach_pair(pair, frontends[layer])
                     if branched_score:
@@ -1222,6 +1265,8 @@ def run(args, *, resident=None):
                         outer.begin_decode_span()
                     if timeline is None:
                         token = output.logits[:, -1].argmax(-1, keepdim=True)
+                        if predictor_diagnostic is not None:
+                            token = predictor_diagnostic.token(call, token)
                         generated.append(token)
                         output = model(input_ids=token, past_key_values=output.past_key_values,
                                        use_cache=True, logits_to_keep=1)
@@ -1233,6 +1278,10 @@ def run(args, *, resident=None):
                             generated.append(token)
                             output = model(input_ids=token, past_key_values=output.past_key_values,
                                            use_cache=True, logits_to_keep=1)
+                    if predictor_diagnostic is not None and call == 1:
+                        # One common boundary marker; no extra synchronization
+                        # and no per-layer/per-step profiler or clock reads.
+                        events[2].record(owner)
                     if validate:
                         generation_checks.append(bool(torch.isfinite(output.logits).all()))
                     if launch is not None:
@@ -1240,6 +1289,16 @@ def run(args, *, resident=None):
                 if outer is not None:
                     outer.end_decode_span()
             phase('decode', decode)
+            if predictor_diagnostic is not None:
+                partition_start = time.perf_counter_ns()
+                timing['decode_partition'] = dict(
+                    first_forward_event_us=events[0].elapsed_time(events[2])*1000,
+                    remaining_forwards_event_us=events[2].elapsed_time(events[1])*1000,
+                    extra_event_records=1,
+                    scope='U1 and remaining Decode event spans, not wall-time components. '
+                          'One symmetric U1 boundary event; reuse the existing end-of-Decode fence. '
+                          'Complete Decode wall remains the primary metric.')
+                timing['decode_partition']['readout_host_us'] = (time.perf_counter_ns()-partition_start)/1000
             if memory is not None:
                 memory['after_decode'] = memory_snapshot()
             def finish():
@@ -1306,12 +1365,12 @@ def run(args, *, resident=None):
             if any(getattr(block.self_attn, 'masked_key_indices', None) is not None for block in model.model.layers):
                 raise AssertionError('native mask appeared in a single-path model')
             try:
-                if record_numerics and proof_tokens is not None and token_ids != proof_tokens:
+                if record_numerics and predictor_diagnostic is None and proof_tokens is not None and token_ids != proof_tokens:
                     numerical_differences.append(dict(kind='own_trajectory',
                         first_difference=first_token_difference(token_ids, proof_tokens),
                         differing_tokens=sum(a != b for left, right in zip(token_ids, proof_tokens)
                                              for a, b in zip(left, right))))
-                if not record_numerics and proof_tokens is not None and token_ids != proof_tokens:
+                if (not record_numerics or predictor_diagnostic is not None) and proof_tokens is not None and token_ids != proof_tokens:
                     raise AssertionError('execution without oracles changed its own validated trajectory')
                 if reference_tokens is not None and token_ids != reference_tokens:
                     raise AssertionError('score scheduling changed the frozen fixed selection trajectory')
@@ -1329,8 +1388,9 @@ def run(args, *, resident=None):
                     terminal_factory=lambda: capture_failure_terminal(path=args.path, layers=args.layers,
                         pairs=pairs, frontends=frontends, output=output, final_logits=final_logits))
                 raise
-            terminal = None
-            if args.action in {'validate', 'check'} or expansion_measurement:
+            terminal, artifact = None, None
+            if (args.action in {'validate', 'check'} or expansion_measurement
+                    or (predictor_diagnostic is not None and args.action == 'bench')):
                 expected = (torch.load(args.proof.parent/'terminal.pt', map_location='cpu', weights_only=True)
                             if args.proof is not None else None)
                 terminal = {'logits': final_logits}
@@ -1345,7 +1405,7 @@ def run(args, *, resident=None):
                 if expected is not None:
                     try:
                         if record_numerics:
-                            differences = compare_terminal_numeric(terminal, expected)
+                            differences = compare_terminal_numeric(terminal, expected, floating_only=predictor_full_record)
                             if differences:
                                 numerical_differences.append(dict(kind='own_terminal', differences=differences))
                         else:
@@ -1383,8 +1443,10 @@ def run(args, *, resident=None):
                     del reference_terminal
                 # Ordinary requests keep the complete numerical ledger, but do
                 # not write multi-GB KV dumps for every timed repetition.
-                artifact = 'measurement_logits.pt' if expansion_measurement else 'terminal.pt'
-                torch.save({'logits': final_logits} if expansion_measurement else terminal, args.output/artifact)
+                compact_terminal = expansion_measurement or (
+                    predictor_diagnostic is not None and args.action == 'bench')
+                artifact = 'measurement_logits.pt' if compact_terminal else 'terminal.pt'
+                torch.save({'logits': final_logits} if compact_terminal else terminal, args.output/artifact)
                 if record_numerics:
                     # Also check first validation runs with no previous reference.
                     compare_terminal_numeric(terminal, terminal)
@@ -1394,7 +1456,7 @@ def run(args, *, resident=None):
                         reference_summary=None if args.proof is None else str(args.proof),
                         terminal_artifact=artifact, root_cause='Unknown',
                         tensor_scope='All terminal fields compared; measurement persists logits and difference metrics.'
-                            if expansion_measurement else 'Complete terminal tensors saved.'), indent=2)+'\n')
+                            if compact_terminal else 'Complete terminal tensors saved.'), indent=2)+'\n')
             if timeline is not None:
                 trace_report = timeline.export(request_start=request_start, request_end=request_end)
             if launch is not None:
@@ -1430,6 +1492,11 @@ def run(args, *, resident=None):
                 timeline.close(request_error or (cleanup_errors[0] if cleanup_errors else None))
             except BaseException as error:
                 cleanup_errors.append(error)
+        if predictor_diagnostic is not None:
+            try:
+                predictor_diagnostic.close()
+            except BaseException as error:
+                cleanup_errors.append(error)
         reset_host_us = (time.perf_counter_ns()-reset_start)/1000
         if cleanup_errors:
             if request_error is None:
@@ -1442,6 +1509,8 @@ def run(args, *, resident=None):
                 dict(ALL_ATTENTION_FUNCTIONS.items()) != resident['attention']):
             raise AssertionError('resident hooks/forward/Attention registry not restored')
         resident['_request_refs'] = request_weakrefs(pairs, frontends, press, output.past_key_values)
+        if predictor_diagnostic is not None:
+            resident['_request_refs'].extend(predictor_diagnostic.supply_weakrefs)
     final_jit = jit_entries()
     if (args.action in {'bench', 'profile', 'memory'} or trace_enabled or launch_enabled) and final_jit != initial_jit:
         raise AssertionError('new compilation during measurement')
@@ -1487,6 +1556,23 @@ def run(args, *, resident=None):
     if expansion_measurement:
         summary.update(expansion_measurement=True, post_request_validation_us=post_request_validation_us,
                        terminal_inspection='all_fields_after_request', terminal_artifact='measurement_logits.pt')
+    if predictor_diagnostic is not None:
+        summary.update(
+            scope='Fixed-token Predictor counterfactual diagnostic; not free-generation performance.'
+                  if not predictor_diagnostic.record else 'Observed natural Sparse score/token source; not timing evidence.',
+            post_request_validation_us=post_request_validation_us,
+            terminal_equivalence=dict(status='PASS' if args.proof is not None else 'REFERENCE',
+                scope='All terminal fields against own validation after the measured request; '
+                      'fixed tokens alone do not establish numerical equivalence.'),
+            terminal_artifact=artifact)
+        if predictor_full_record and any(row['kind'] == 'own_terminal' for row in numerical_differences):
+            summary['terminal_equivalence']['status'] = 'RECORDED_NUMERICAL_DIFFERENCES'
+        if args.action == 'first_jit':
+            summary['terminal_equivalence']['status'] = 'NOT_APPLICABLE_FIRST_JIT'
+        finalize_start = time.perf_counter_ns()
+        predictor_diagnostic.finalize(summary)
+        summary['predictor_diagnostic'] = predictor_diagnostic.report()
+        summary['diagnostic_finalize_host_us'] = (time.perf_counter_ns()-finalize_start)/1000
     if validate:
         exceptions = sum('reviewed_exception' in row for result in results for row in result['checks'])
         if exceptions:

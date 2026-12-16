@@ -15,6 +15,75 @@ from tests.test_sparse_kv_live import current_reader, produce_current
 from tests.test_sparse_kv_paged_triton import pytestmark as requires_cuda
 
 
+@pytest.mark.parametrize('variant', [None, 'P0', 'P1', 'P2', 'P3', 'P4'])
+def test_predictor_diagnostic_preserves_real_fixed_transition_and_live_lifetime(monkeypatch, variant):
+    """Exercise the actual hook with CPU storage; no CUDA/model claim."""
+    producer = single.load_research('sparse_kv_producer')
+    frontend = producer.FixedSingleKVzapFrontend.__new__(producer.FixedSingleKVzapFrontend)
+    owner, module, output = object(), object(), object()
+    frontend.module, frontend.owner = module, owner
+    frontend.window = torch.zeros(1, 8, 128, dtype=torch.bfloat16)
+    frontend.mature_score = torch.empty(1, 8, 1, dtype=torch.bfloat16)
+    frontend.drop = torch.empty(1, 8, 1, dtype=torch.bool)
+    frontend.input_dim, frontend.dtype = 16, torch.bfloat16
+    frontend.cursor, frontend.post_call, frontend.decode_posts, frontend.validate = 0, 0, 0, False
+    frontend.pair = SimpleNamespace(layer=0, call=1, initial_tokens=192)
+    frontend.consumer = SimpleNamespace(call=1, capacity=257, phase='await_post', published_call=0, post_version=1)
+    frontend.producer = SimpleNamespace(closed=False, current_call=1, post_call=0)
+    monkeypatch.setattr(torch.cuda, 'current_device', lambda: None)
+    monkeypatch.setattr(torch.cuda, 'current_stream', lambda *_: owner)
+    live_refs, calls = [], []
+
+    def predictor(hidden):
+        assert variant in {None, 'P0', 'P1'}, 'P2 must not call the Decode Predictor'
+        calls.append('predictor')
+        result = torch.full((1, 1, 8), -3, dtype=torch.bfloat16)
+        live_refs.append(weakref.ref(result))
+        return result
+
+    def mature(window, scores, old, drop, cursor):
+        assert variant != 'P4'
+        assert frontend.consumer.phase == 'await_post'
+        if variant in {None, 'P0', 'P1'}:
+            assert live_refs[0]() is not None, 'P1 discarded its output too early'
+        calls.append('mature')
+        old.copy_(window[..., cursor:cursor+1])
+        drop.copy_(old < -4)
+        window[..., cursor:cursor+1].copy_(scores)
+
+    frontend.predictor, frontend.update_window = predictor, mature
+    recorded = torch.full((1, 8, 1), -5, dtype=torch.bfloat16)
+    if variant is not None:
+        def supply(current, live):
+            assert current is frontend
+            assert (live is None) == (variant in {'P2', 'P3'})
+            calls.append('supply')
+            return live if variant == 'P0' else recorded
+        def publish(current):
+            if variant in {'P3', 'P4'}:
+                calls.append('decision_copy')
+                current.drop.copy_(torch.zeros_like(current.drop))
+        frontend.predictor_diagnostic = SimpleNamespace(execute_predictor=variant in {'P0','P1'},
+            execute_mature=variant != 'P4', mature_seen={0: 0}, publish_drop=publish, observe=False, score=supply)
+    hidden = torch.zeros(1, 1, 16, dtype=torch.bfloat16)
+    assert frontend.forward_hook(module, (), {'hidden_states': hidden}, output) is output
+    assert calls == ({None:['predictor','mature'], 'P0':['predictor','supply','mature'],
+                      'P1':['predictor','supply','mature'], 'P2':['supply','mature'],
+                      'P3':['supply','mature','decision_copy'], 'P4':['decision_copy']}[variant])
+    assert frontend.cursor == frontend.post_call == frontend.decode_posts == 1
+    assert frontend.consumer.phase == 'ready' and frontend.consumer.post_version == 3
+    assert frontend.consumer.published_call == frontend.producer.post_call == 1
+    assert frontend.consumer.pending_mature_position == 64
+    assert frontend.consumer.pending_drop_cuda is frontend.drop
+    assert torch.equal(frontend.window[..., :1], torch.zeros_like(recorded) if variant == 'P4' else
+                       recorded if variant in {'P1', 'P2', 'P3'} else torch.full((1,8,1),-3,dtype=torch.bfloat16))
+    assert not frontend.drop.any()  # old zero score, not newly injected -5
+    calls.clear()
+    with pytest.raises(ValueError, match='next post'):
+        frontend.forward_hook(module, (), {'hidden_states': hidden}, output)
+    assert calls == []  # No Predictor or overwrite before the original guard.
+
+
 @pytest.mark.parametrize('layer_count, selected', [(3, (0, 2)), (36, tuple(range(36)))])
 def test_backend_owned_cache_keeps_positions_but_releases_selected_history(layer_count, selected):
     from transformers.cache_utils import DynamicCache
@@ -305,9 +374,11 @@ def test_score_branch_proof_requires_each_launch_join_and_frozen_selection(mode)
 
 
 @requires_cuda
-@pytest.mark.parametrize('kind', ['full', 'sparse'])
+@pytest.mark.parametrize('kind', ['full', 'sparse', 'sparse_recorded'])
 @pytest.mark.parametrize('current_only', [False, True])
 def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kind, current_only):
+    recorded = kind == 'sparse_recorded'
+    kind = 'sparse' if recorded else kind
     monkeypatch.setitem(sys.modules, 'flash_attn', SimpleNamespace(flash_attn_with_kvcache=current_reader))
     producer = single.load_research('sparse_kv_producer')
     with torch.cuda.stream(torch.cuda.Stream()), torch.inference_mode():
@@ -331,6 +402,20 @@ def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kin
             pair.producer.drop_output = forbid_drop
         assert len(pair.producer.readers) == 1 and tuple(pair.contexts) == (kind,)
         pair.current_only = current_only
+        if recorded:
+            # Exercise actual decision publisher plus unchanged supply/update
+            # Graph. Source loading/identity is covered by the controller tests.
+            cls = single.load_research('sparse_kv_predictor_ablation').PredictorDiagnostic
+            diagnostic = cls.__new__(cls)
+            diagnostic.variant, diagnostic.prepared, diagnostic.observe = 'P4', True, False
+            diagnostic.execute_mature, diagnostic.expected_steps = False, 130
+            diagnostic.score_seen, diagnostic.mature_seen = {17:0}, {17:0}
+            diagnostic.decision_seen, diagnostic.drop_supply_seen = {17:0}, {17:0}
+            diagnostic.tokens_seen = []
+            drop_table = (torch.arange(8,device='cuda')[None,:] + torch.arange(1,131,device='cuda')[:,None]).remainder(3).eq(0)
+            diagnostic.drop_views = {17:tuple(drop_table[i].view(1,8,1) for i in range(130))}
+            front = SimpleNamespace(pair=pair, producer=pair.producer, drop=pair.producer.drop)
+            original_pointer = pair.producer.drop.data_ptr()
         for call in range(1, 131):
             q, k, v, drop = produce_current(call)
             raw = tuple(torch.cat((a, b), dim=2) for a, b in zip(raw, (k, v)))
@@ -350,7 +435,12 @@ def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kin
                 output = pair.before_attention(q, *((k, v) if current_only else raw), 128**-.5)
                 assert output is pair.contexts[kind].graph_output
                 if kind == 'sparse':
-                    pair.producer.drop_output(drop).copy_(drop)
+                    if recorded:
+                        diagnostic.tokens_seen.append(call)
+                        diagnostic.publish_drop(front)
+                        assert pair.producer.drop.data_ptr() == original_pointer
+                    else:
+                        pair.producer.drop_output(drop).copy_(drop)
                     pair.post(dict(cache_len=192+call, prefilling=False, q_len=1,
                                    matured_start=192+call-129, matured_drop_mask=pair.producer.drop,
                                    score_buffer_length=128))
@@ -358,6 +448,8 @@ def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kin
                     pair.post()
             selected = visible.clone()
             selected[:, 192+call-129] = ~drop[0, :, 0].cpu()
+        if recorded:
+            assert diagnostic.drop_supply_seen[17] == diagnostic.decision_seen[17] == 130
         result = pair.finish()
         assert result['terminal'][kind]['phase'] == 'closed'
         assert pair.producer.current_call == pair.producer.post_call == 130

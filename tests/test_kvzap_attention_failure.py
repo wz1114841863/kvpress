@@ -254,3 +254,56 @@ def test_replay_saved_attention_is_read_only_and_does_not_accept_failed_gate(tmp
     for name in ('eager_splits0_0','eager_splits1_0','attention_only_graph_0','varlen'):
         assert report['comparisons'][name]['original_envelope_pass']
         assert not report['comparisons'][name]['exact_to_captured']
+
+
+def test_recorded_full_snapshot_contains_current_slots_context_and_first_failure(tmp_path):
+    _, error = failing_inputs()
+    pair = pair_for(tmp_path, error)
+    rows = []
+    context = dict(contract={'context_tokens': 2}, device_identity={'uuid': 'CPU-fixture'}, input_token_ids=[[9]])
+    single.record_attention_difference(pair, error, tmp_path, rows, capture_context=context)
+    pair.call = 2
+    pair.contexts['full'].query_slot.fill_(7)
+    single.record_attention_difference(pair, error, tmp_path, rows, capture_context=context)
+    saved = torch.load(tmp_path / rows[0]['artifact'], weights_only=True)
+    assert saved['layer'] == 12 and saved['call'] == 1 and saved['context'] == context
+    assert saved['backend']['producer_call'] == 1 and saved['backend']['phase'] == 'await_post'
+    assert saved['tensors']['query_slot'].eq(0).all()
+    assert set(saved['tensors']) == set(error.tensors) | {'query_slot', 'key_slot', 'value_slot', 'lengths_cuda', 'position_cuda'}
+    assert saved['stats'] == error.stats and [r['call'] for r in rows] == [1, 2]
+
+
+@pytest.mark.parametrize('bad_slot', [False, True])
+def test_recorded_full_attention_still_checks_actual_current_qkv(tmp_path, bad_slot):
+    _, error = failing_inputs()
+    t = error.tensors
+    pair = single.SingleFull(12, 2, 257, True, None)
+    pair.call = 0
+    pair.raw = t['keys'][:, :, :2], t['values'][:, :, :2]
+    pair.contexts = pair_for(tmp_path, error).contexts
+    c = pair.contexts['full']
+    c.execute_fixed = lambda *a, **k: t['output']
+    c.state.materialize = lambda: (t['packed_keys'], t['packed_values'])
+    if bad_slot:
+        c.key_slot.fill_(3)
+    differences = []
+    pair.on_numerical_error = lambda e: single.record_attention_difference(pair, e, tmp_path, differences)
+    if bad_slot:
+        with pytest.raises(AssertionError, match='current slots changed'):
+            pair.before_attention(t['query'], t['keys'], t['values'], 128**-.5, cache_positions=torch.tensor([2]))
+    else:
+        assert pair.before_attention(t['query'], t['keys'], t['values'], 128**-.5,
+                                     cache_positions=torch.tensor([2])) is t['output']
+    assert len(differences) == 1 and pair.checks[0]['numerical_warning']
+
+
+def test_full_numeric_terminal_only_allows_finite_floating_value_drift():
+    actual, expected = {'logits': torch.tensor([.125])}, {'logits': torch.tensor([0.])}
+    assert single.compare_terminal_numeric(actual, expected, floating_only=True)[0]['max_abs'] == .125
+    for left, right in ((torch.tensor([1]), torch.tensor([2])),
+                        (torch.tensor([True]), torch.tensor([False])),
+                        (torch.tensor([float('nan')]), torch.tensor([0.])),
+                        (torch.tensor([1., 2.]), torch.tensor([1.])),
+                        (torch.tensor([1.], dtype=torch.float64), torch.tensor([1.]))):
+        with pytest.raises(AssertionError):
+            single.compare_terminal_numeric({'logits': left}, {'logits': right}, floating_only=True)

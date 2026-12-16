@@ -229,21 +229,36 @@ class FixedSingleKVzapFrontend(SameStreamKVzapFrontend):
             raise ValueError("fixed selection requires next post on owner stream after its reader")
 
     def forward_hook(self, module, inputs, kwargs, output):
+        diagnostic = getattr(self, "predictor_diagnostic", None)
         if self.pair.call == 0:
             if self.consumer is not None or self.post_call != -1:
                 raise ValueError("fixed selection requires a fresh Prefill")
             result = self.press.forward_hook(module, inputs, kwargs, output)
             self.bind_after_prefill(module)
+            if diagnostic is not None and diagnostic.observe:
+                diagnostic.after_post(self, None)
             return result
         hidden = kwargs["hidden_states"]
         self._check_decode(module, hidden)
         # Ordinary execution neither extracts Cache KV nor constructs an event.
-        scores = (self.score(module, hidden, *self.producer.qkv[1:], kwargs) if self.validate
-                  else self.predictor(hidden).transpose(1, 2))
-        self.update_window(self.window, scores, self.mature_score, self.drop, self.cursor)
+        # P1 retains its unused live result until this hook returns, just as P0
+        # retains the score consumed by Mature. Explicit diagnostics P2/P3/P4
+        # bypass Decode MLP execution; Prefill and all state checks stay real.
+        live_scores = scores = None
+        if diagnostic is None or diagnostic.execute_predictor:
+            live_scores = (self.score(module, hidden, *self.producer.qkv[1:], kwargs) if self.validate
+                           else self.predictor(hidden).transpose(1, 2))
+        compute_mature = diagnostic is None or diagnostic.execute_mature
+        if compute_mature:
+            scores = live_scores if diagnostic is None else diagnostic.score(self, live_scores)
+            self.update_window(self.window, scores, self.mature_score, self.drop, self.cursor)
+            if diagnostic is not None:
+                diagnostic.mature_seen[self.pair.layer] += 1
         self.cursor = (self.cursor + 1) % 128
-        if self.validate:
+        if self.validate and compute_mature:
             self._validate_window(scores, self.mature_score, self.drop)
+        if diagnostic is not None:
+            diagnostic.publish_drop(self)
         call = self.pair.call
         start = self.pair.initial_tokens + call - 129
         # All GPU writes are ordered after U(call)'s read of post(call-1).
@@ -258,11 +273,17 @@ class FixedSingleKVzapFrontend(SameStreamKVzapFrontend):
         if self.validate:
             self.pair.observe_post(dict(cache_len=self.pair.initial_tokens + call, prefilling=False,
                 q_len=1, matured_start=start, matured_drop_mask=self.drop, score_buffer_length=128))
+        if diagnostic is not None and diagnostic.observe:
+            diagnostic.after_post(self, scores)
         return output
 
     def report(self):
-        return dict(super().report(), selection_dispatch="fixed_single_fused_w128_v1",
-                    decode_posts=self.decode_posts, fused_maturity_launches=self.decode_posts)
+        result = dict(super().report(), selection_dispatch="fixed_single_fused_w128_v1",
+                      decode_posts=self.decode_posts, fused_maturity_launches=self.decode_posts)
+        diagnostic = getattr(self, "predictor_diagnostic", None)
+        if diagnostic is not None:
+            result.update(diagnostic.report_for_layer(self.pair.layer))
+        return result
 
 
 class FixedGraphKVzapFrontend(FixedSingleKVzapFrontend):

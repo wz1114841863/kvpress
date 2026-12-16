@@ -1,0 +1,18 @@
+{"section": "frozen_acceptance_recheck", "status": "PASS", "capture_status": "PASS", "paired_analysis_exact": true, "scope": "Re-ran frozen acceptance and statistical analysis over saved files only; no writes to remote evidence."}
+{"section": "strict_cross_path_terminal", "variant": "P0", "status": "EXACT", "tensors": 181}
+{"section": "strict_cross_path_terminal", "variant": "P1", "status": "EXACT", "tensors": 181}
+{"section": "strict_cross_path_terminal", "variant": "P2", "status": "EXACT", "tensors": 181}
+{"section": "reset_terminal", "variant": "P0", "index": 0, "status": "EXACT", "tensors": 181, "difference_count": 0}
+{"section": "reset_terminal", "variant": "P0", "index": 7, "status": "EXACT", "tensors": 181, "difference_count": 0}
+{"section": "ordinary_and_warmup_logits", "variant": "P0", "requests": 12, "status": "EXACT"}
+{"section": "reset_terminal", "variant": "P1", "index": 1, "status": "EXACT", "tensors": 181, "difference_count": 0}
+{"section": "reset_terminal", "variant": "P1", "index": 6, "status": "EXACT", "tensors": 181, "difference_count": 0}
+{"section": "ordinary_and_warmup_logits", "variant": "P1", "requests": 12, "status": "EXACT"}
+{"section": "reset_terminal", "variant": "P2", "index": 2, "status": "EXACT", "tensors": 181, "difference_count": 0}
+{"section": "reset_terminal", "variant": "P2", "index": 5, "status": "EXACT", "tensors": 181, "difference_count": 0}
+{"section": "ordinary_and_warmup_logits", "variant": "P2", "requests": 12, "status": "EXACT"}
+{"section": "reset_terminal", "variant": "full", "index": 3, "status": "EXACT", "tensors": 109, "difference_count": 0}
+{"section": "reset_terminal", "variant": "full", "index": 4, "status": "EXACT", "tensors": 109, "difference_count": 0}
+{"section": "ordinary_and_warmup_logits", "variant": "full", "requests": 12, "status": "MATCHES_NUMERICAL_LEDGER"}
+{"section": "score_source_audit", "status": "PASS", "prefill_rows": 36, "decode_rows": 9252, "fields": ["attention", "bases", "block_table", "call", "cursor", "drop", "initial_kv_fingerprints", "keep", "key", "lengths", "mature", "positions", "post_call", "query", "recent", "ring", "score", "value", "version", "written_slots"], "score_bytes": 148032}
+{"section": "full_failed_snapshot", "status": "COMPLETE_ORIGINAL_GATE_FAILED", "layer": 34, "call": 93, "tensors": 15, "bytes": 135230345, "backend": {"phase": "await_post", "call": 93, "post_version": 185, "tokens": 16477, "capacity": 16641, "producer_call": 93}, "position_cuda": 16477, "lengths": [16477, 16477, 16477, 16477, 16477, 16477, 16477, 16477], "max_abs_error": 0.25, "allowed_max_abs_error": 0.1875, "finite": true, "valid_kv_exact": true, "current_qkv_slots_exact": true, "scope": "Saved operands and reference outputs rechecked on CPU; no new Attention calculation or library root-cause claim."}

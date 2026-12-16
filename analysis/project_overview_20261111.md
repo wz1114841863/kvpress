@@ -1,6 +1,16 @@
 # KVzap 项目总览与管理入口
 
-更新：2026-12-11；分支：`research/kvzap-latest`。
+更新：2026-12-16；分支：`research/kvzap-latest`。
+
+归档同步（2026-12-16）：r40/r41消融结果、数值策略及当前阻碍已补充至[Drive系统文档第23节](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)和[Phase 2第三十八节](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)，回读确认原内容保留。大型原始制品按报告04§18.5保留，不纳入Git；本轮没有新实验。
+
+**r41成熟分支消融已完整复核（2026-12-16，GPU3）：** 14:08:21退出0；18阶段、325项CPU/CUDA检查、四路首次JIT、8次reset、32普通O＋16预热完成。监视器STOPPED，1295样本/2590查询，0gap/失败/采样冲突。P2/P3/P4各9252次post、前驱DROP消费、KV长度及Attention/QKV/Projection检查一致；P4实际不更新score环，消费者145项终态exact且36个环保持Prefill；8次reset完整终态exact。Full仍仅L34/U93超原包络（0.25>0.1875），与r40指标相同、15项失败Tensor完整，按授权记录继续，未改判数值PASS。Decode Full/P2/P3/P4＝8522.201/8842.328/8965.325/8678.230 ms；P3−P2供给扰动+122.997 ms、P3−P4成熟分支移除净影响+287.094 ms、P4−Full仍+156.029 ms（1.831%）；完整请求分别+141.187/+298.745/+564.592 ms，四组方向均一致。P4仍0/4组回本，不能把供给代价跨路径直接扣除或把条件净影响当Kernel耗时。原件/统计及实际Tensor已独立复核；未启动新实验。详见[报告04§18](co_design/04_predictor_ablation_and_decode_cost_attribution.md#18-r41完成复核mature移除有净改善drop供给有代价p4仍慢于full2026-12-16)。
+
+**r40完整复核（2026-12-16，GPU3）：** 11:42:38退出0，18阶段、299项CPU/CUDA检查、首次JIT、8次reset和32普通O＋16预热全部完成。监视器STOPPED、1400样本/2800查询、0gap/查询失败/外来进程。Full仅Layer34/U93原包络失败（0.25>0.1875），指标与r39一致，15项失败Tensor完整保存并CPU复核，原失败不改判；P0/P1/P2严格逐步验证通过，三路各181终态Tensor与采集exact，8次reset完整Tensor也exact。Decode均值Full/P0/P1/P2＝8663.165/9797.952/9898.655/8950.450 ms；移除Predictor的条件净效应P1−P2＝948.204 ms，四组皆正，但P2仍比Full慢287.286 ms（3.316%），完整请求仍慢706.779 ms（6.639%）。P1−P0区间跨零且未满足±1%等价界，供给扰动仍Unknown；不把948 ms视为纯MLP耗时，不将残差全部归Mature。已取回主要原件并复算，未启动新实验。详见[报告04§16](co_design/04_predictor_ablation_and_decode_cost_attribution.md#16-r40完整复核predictor移除有净影响p2仍未超过full2026-12-16)。
+
+**r39三路Sparse验证通过，Full数值失败，尚无普通O：** GPU3本轮196项检查无skip；capture/P0/P1/P2均通过原数值、逐步状态及历史资源门槛，纯CPU重读原件后P0/P1/P2各181终态Tensor与capture exact。P2实际跳过9252次Decode Predictor，真实Mature/KV保持；这是新的功能证据。18:36:28停止于Full数值门槛：有效KV exact、输出有限，但误差0.25超过0.1875，按长度推得U93；失败层号和QKV/output未保存，库数值特性或实现问题仍Unknown。监视器STOPPED，716样本/1432查询、0gap/失败/外来进程。独立first-JIT、reset和普通O均未开始，供给扰动、Predictor净影响及相对Full剩余差额仍无性能证据。未启动新实验。详见[报告04§14](co_design/04_predictor_ablation_and_decode_cost_attribution.md#14-r39结束复核三条sparse验证通过full数值门槛失败尚无普通o2026-12-11)。
+
+**Predictor消融r38资源中断，尚无性能结果：** [新报告04§11](co_design/04_predictor_ablation_and_decode_cost_attribution.md#11-r38结束复核p2验证被外来进程触发资源保护中断2026-12-11)记录12月11日GPU1复核。196项CPU/CUDA检查无skip；capture/P0/P1原数值、逐步状态及历史资源门槛均通过，纯CPU复查保存Tensor后P0/P1各181项终态与源exact。15:57:33在P2验证期间出现未归属本任务的GPU PID531977，监视器触发保护；P2子进程exit143、流水线exit1，监视器STOPPED_WITH_CONFLICT，547完整样本/1096成功查询、0gap/0查询失败。P2未完成，Full、first-JIT、reset和全部普通O均未执行，不能解释Predictor性能净影响。原记录已取回，未启动新实验。r37的UUID前缀前置失败及修复保留在新报告§9—10。
 
 **Attention表示对照Phase C已复核（2026-12-11，r36/GPU1）：** 13:44:48正常结束；216份全36层、4K/16K、共同U1/U130/U257快照完整，8856份输出/参考满足原数值门槛，46656批计时及配对摘要独立复算一致。监视器STOPPED、1200样本/2400查询、0gap/查询失败/采样冲突。普通warm O中Paged在全部快照快于Full，全层确认O节省4K约14%、16K约44%—45%；Packing联合链全部慢于Paged。16K出现Compact/Segmented更快的部分层，全层平均仍Paged最低；三层样本高估4K普遍节省。附加Kernel诊断仅20/216快照完整，原始活动缺失和普通O绝对漂移保留Unknown，不宣称全层Kernel归因或端到端回本。未启动新实验或Phase D。详见[§26.5—26.8](co_design/03_system_research_convergence_and_timeline_review.md#265-r36完成复核快照数值和计时完整附加kernel诊断部分缺失)。
 
