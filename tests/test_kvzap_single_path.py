@@ -374,17 +374,19 @@ def test_score_branch_proof_requires_each_launch_join_and_frozen_selection(mode)
 
 
 @requires_cuda
-@pytest.mark.parametrize('kind', ['full', 'sparse', 'sparse_recorded'])
+@pytest.mark.parametrize('kind', ['full', 'sparse', 'sparse_recorded', 'sparse_graph'])
 @pytest.mark.parametrize('current_only', [False, True])
 def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kind, current_only):
-    recorded = kind == 'sparse_recorded'
+    graph_drop = kind == 'sparse_graph'
+    recorded = kind in {'sparse_recorded', 'sparse_graph'}
+    steps = 257 if graph_drop else 130
     kind = 'sparse' if recorded else kind
     monkeypatch.setitem(sys.modules, 'flash_attn', SimpleNamespace(flash_attn_with_kvcache=current_reader))
     producer = single.load_research('sparse_kv_producer')
     with torch.cuda.stream(torch.cuda.Stream()), torch.inference_mode():
         cls = single.SingleFull if kind == 'full' else single.SingleSparse
-        pair = cls(17, 192, 160, False, None)
-        pair.producer = producer.FixedProducerSlots(device='cuda', initial_tokens=192, capacity=160)
+        pair = cls(17, 192, steps+30, False, None)
+        pair.producer = producer.FixedProducerSlots(device='cuda', initial_tokens=192, capacity=steps+30)
         generator = torch.Generator(device='cuda').manual_seed(52)
         raw = tuple(torch.randn(1, 8, 192, 128, generator=generator, device='cuda',
                                 dtype=torch.bfloat16)/16 for _ in range(2))
@@ -407,16 +409,30 @@ def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kin
             # Graph. Source loading/identity is covered by the controller tests.
             cls = single.load_research('sparse_kv_predictor_ablation').PredictorDiagnostic
             diagnostic = cls.__new__(cls)
-            diagnostic.variant, diagnostic.prepared, diagnostic.observe = 'P4', True, False
-            diagnostic.execute_mature, diagnostic.expected_steps = False, 130
+            diagnostic.variant, diagnostic.prepared, diagnostic.observe = ('P4_graph' if graph_drop else 'P4'), True, False
+            diagnostic.execute_mature, diagnostic.expected_steps = False, steps
             diagnostic.score_seen, diagnostic.mature_seen = {17:0}, {17:0}
             diagnostic.decision_seen, diagnostic.drop_supply_seen = {17:0}, {17:0}
             diagnostic.tokens_seen = []
-            drop_table = (torch.arange(8,device='cuda')[None,:] + torch.arange(1,131,device='cuda')[:,None]).remainder(3).eq(0)
-            diagnostic.drop_views = {17:tuple(drop_table[i].view(1,8,1) for i in range(130))}
+            drop_table = (torch.arange(8,device='cuda')[None,:] + torch.arange(1,steps+31,device='cuda')[:,None]).remainder(3).eq(0)
+            diagnostic.drop_views = {17:tuple(drop_table[i].view(1,8,1) for i in range(steps))}
             front = SimpleNamespace(pair=pair, producer=pair.producer, drop=pair.producer.drop)
             original_pointer = pair.producer.drop.data_ptr()
-        for call in range(1, 131):
+            if graph_drop:
+                context = pair.contexts['sparse']
+                with torch.cuda.stream(torch.cuda.Stream()), pytest.raises(ValueError, match='owning stream'):
+                    context.bind_diagnostic_drop_tape(drop_table)
+                with pytest.raises(ValueError, match='shape/device/storage'):
+                    context.bind_diagnostic_drop_tape(drop_table[:-1])
+                context.bind_diagnostic_drop_tape(drop_table)
+                diagnostic.graph_bound_layers = {17}
+                with pytest.raises(ValueError, match='fresh'):
+                    context.bind_diagnostic_drop_tape(drop_table)
+                pair.producer.drop.fill_(True)  # U1 must not read this poison.
+                if current_only:
+                    context._build_graph()
+                    assert pair.producer.drop.all() and context.position_cuda.item() == 192
+        for call in range(1, steps+1):
             q, k, v, drop = produce_current(call)
             raw = tuple(torch.cat((a, b), dim=2) for a, b in zip(raw, (k, v)))
             visible = torch.cat((selected, torch.ones(8, 1, dtype=torch.bool)), dim=1)
@@ -434,6 +450,9 @@ def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kin
                 pair.producer.publish_current(call)
                 output = pair.before_attention(q, *((k, v) if current_only else raw), 128**-.5)
                 assert output is pair.contexts[kind].graph_output
+                if graph_drop and call == 2:
+                    with pytest.raises(ValueError, match='published predecessor'):
+                        pair.contexts[kind].execute_fixed(call+1)
                 if kind == 'sparse':
                     if recorded:
                         diagnostic.tokens_seen.append(call)
@@ -446,13 +465,22 @@ def test_single_reader_without_per_step_oracle_or_drop_for_full(monkeypatch, kin
                                    score_buffer_length=128))
                 else:
                     pair.post()
+            if graph_drop:
+                assert torch.equal(pair.contexts[kind].state.keep_cuda.cpu(),
+                                   torch.ones(8, dtype=torch.bool) if call == 1 else ~drop_table[call-2].cpu())
+                assert torch.equal(pair.producer.drop.reshape(8), drop_table[call-1])
             selected = visible.clone()
             selected[:, 192+call-129] = ~drop[0, :, 0].cpu()
         if recorded:
-            assert diagnostic.drop_supply_seen[17] == diagnostic.decision_seen[17] == 130
+            assert diagnostic.drop_supply_seen[17] == diagnostic.decision_seen[17] == steps
         result = pair.finish()
         assert result['terminal'][kind]['phase'] == 'closed'
-        assert pair.producer.current_call == pair.producer.post_call == 130
+        assert pair.producer.current_call == pair.producer.post_call == steps
+        if graph_drop:
+            assert torch.equal(drop_table.cpu(), (torch.arange(8)[None,:] + torch.arange(1,steps+31)[:,None]).remainder(3).eq(0))
+            a = result['terminal'][kind]['accounting']
+            assert a['decision_tape_bytes'] == (steps+30)*8
+            assert a['graph_drop_staging_calls'] == steps and a['graph_drop_snapshot_bytes'] == 8
         final = pair.final_tensors({'selected': visible})
         mask = visible if kind == 'sparse' else torch.ones_like(visible)
         for name, source in zip(('keys', 'values'), raw):

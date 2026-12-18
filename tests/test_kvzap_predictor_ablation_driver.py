@@ -59,12 +59,12 @@ def diagnostic(variant, *, observed=False, steps=257):
         source_identity='fixed-source', generation_mode='fixed_token_trajectory',
         supply_copy_kernels=0, supply_graph_nodes=0,
         strict_state_equivalence='NOT_APPLICABLE_FULL' if not sparse else 'PASS' if observed else 'NOT_OBSERVED',
-        score_calls=36 * steps if sparse and variant != "P4" else 0,
-        mature_launches=36*steps if sparse and variant != "P4" else 0, decision_posts=36*steps if sparse else 0,
-        recorded_drop_reads=36*steps if variant in {"P3", "P4"} else 0,
+        score_calls=36 * steps if sparse and variant not in {"P4", "P4_graph"} else 0,
+        mature_launches=36*steps if sparse and variant not in {"P4", "P4_graph"} else 0, decision_posts=36*steps if sparse else 0,
+        recorded_drop_reads=36*steps if variant in {"P3", "P4", "P4_graph"} else 0,
         decision_copy_submissions=36*steps if variant in {"P3", "P4"} else 0,
         decision_copy_bytes=36*steps*8 if variant in {"P3", "P4"} else 0,
-        future_drop_table_bytes=74016 if variant in {"P3", "P4"} else 0,
+        future_drop_table_bytes=74016 if variant in {"P3", "P4", "P4_graph"} else 0,
         live_score_calls=36 * steps if variant in ('P0', 'P1') else 0,
         recorded_score_reads=36 * steps if variant in ('P1', 'P2', 'P3') else 0,
         future_score_table_bytes=148032 if variant in ('P1', 'P2', 'P3') else 0,
@@ -93,11 +93,11 @@ def test_own_diagnostic_counter_and_billing_gate(variant):
 def sample(variant='P1'):
     path = 'full' if variant == 'full' else 'sparse'
     data = dict(status='PASS', action='bench', steps=257,
-        contract={'path': path, 'layers': list(range(36)), 'predictor_diagnostic': dict(
+        contract={'path': path, 'capacity':257, 'layers': list(range(36)), 'predictor_diagnostic': dict(
             schema='kvzap-predictor-ablation-2', variant=variant, source_identity='fixed-source',
             numerical_contract='full_record_finite_v1' if variant == 'full' else 'strict_causal_v1',
-            maturity_execution='prefill_only' if variant == 'P4' else 'none' if variant == 'full' else 'live',
-            drop_source='preloaded_copy_to_fixed_outlet' if variant in {'P3','P4'} else 'none' if variant == 'full' else 'live',
+            maturity_execution='prefill_only' if variant in {'P4', 'P4_graph'} else 'none' if variant == 'full' else 'live',
+            drop_source='graph_fill_current_outlet_v1' if variant == 'P4_graph' else 'preloaded_copy_to_fixed_outlet' if variant in {'P3','P4'} else 'none' if variant == 'full' else 'live',
             generation_mode='fixed_token_trajectory')}, token_ids=[[1] * 257],
         generation_checks=[], diagnostics=[], request_trace=None, launch_observation=None,
         outer_diagnostics=None, score_diagnostics=None, memory=None,
@@ -116,16 +116,21 @@ def sample(variant='P1'):
         data['results'].append(dict(layer=layer, checks=[], completed_calls=257, terminal={path:
             dict(phase='closed', call=257, post_version=515, graph_setup_host_us={"snapshot": .5, "capture": 1., "total": 2.},
                  accounting=dict(registered_future_input_views=0, decision_tape_bytes=0))}))
+        if variant == 'P4_graph':
+            data['results'][-1]['terminal']['sparse']['accounting'].update(
+                decision_tape_bytes=2056, diagnostic_drop_supply='graph_fill_current_outlet_v1',
+                graph_drop_staging_calls=257, graph_drop_staging_bytes=2056,
+                graph_setup_drop_staging_calls=4, graph_drop_extra_nodes=0, graph_drop_snapshot_bytes=8)
         data['adapters'].append(dict(layer=layer, backend_calls=257, native_decode=0,
             native_prefill=1, readers=1, qkv_exact=0, projection_exact=0))
         if path != 'full':
             data['frontends'].append(dict(layer=layer, validation_oracle=False, score_exact_checks=0,
-                window_exact_checks=0, post_call=257, cursor=1, decode_posts=257, fused_maturity_launches=0 if variant=='P4' else 257,
-                future_drop_table_bytes=2056 if variant in {'P3','P4'} else 0,
-                decision_posts=257, recorded_drop_reads=257 if variant in {'P3','P4'} else 0,
+                window_exact_checks=0, post_call=257, cursor=1, decode_posts=257, fused_maturity_launches=0 if variant in {'P4', 'P4_graph'} else 257,
+                future_drop_table_bytes=2056 if variant in {'P3','P4','P4_graph'} else 0,
+                decision_posts=257, recorded_drop_reads=257 if variant in {'P3','P4','P4_graph'} else 0,
                 decision_copy_submissions=257 if variant in {'P3','P4'} else 0,
                 decision_copy_bytes=2056 if variant in {'P3','P4'} else 0,
-                score_ring_mode='frozen_prefill' if variant=='P4' else 'live',
+                score_ring_mode='frozen_prefill' if variant in {'P4', 'P4_graph'} else 'live',
                 future_score_table_bytes=4112 if variant in ('P1', 'P2', 'P3') else 0))
     for index, phase in enumerate(('setup', 'prefill', 'decode', 'finish')):
         data['timing'][phase] = dict(wall_us=1., event_us=.5, start_perf_ns=index * 1000,
@@ -160,15 +165,15 @@ def make_pilot_files(tmp_path, study="predictor"):
             proof['contract']['selection_dispatch'] = 'fixed_single_fused_w128_v1'
             actual['contract']['selection_dispatch'] = 'fixed_single_fused_w128_v1'
             proof['ablation_driver']['cross_path_equivalence'] = {'status': 'PASS', 'reference': 'retained',
-                'p4_ring_scope': 'frozen_prefill_checked_each_step' if variant == 'P4' else 'exact_ring'}
+                'p4_ring_scope': 'frozen_prefill_checked_each_step' if variant in {'P4', 'P4_graph'} else 'exact_ring'}
         for row in proof['results']:
             row['checks'] = [dict(call=call, path=proof['contract']['path'], finite=True,
                 copied_kv_exact=True, max_abs_error=.01, allowed_max_abs_error=.02) for call in range(1, 258)]
         for row in proof['adapters']:
             row.update(qkv_exact=257, projection_exact=257)
         for row in proof['frontends']:
-            row.update(validation_oracle=True, score_exact_checks=1 if variant in {'P2','P3','P4'} else 258,
-                       window_exact_checks=1 if variant == 'P4' else 258, selection_dispatch='fixed_single_fused_w128_v1')
+            row.update(validation_oracle=True, score_exact_checks=1 if variant in {'P2','P3','P4','P4_graph'} else 258,
+                       window_exact_checks=1 if variant in {'P4', 'P4_graph'} else 258, selection_dispatch='fixed_single_fused_w128_v1')
         folder = tmp_path / f'{variant}_validate'
         folder.mkdir()
         driver.write(folder / 'summary.json', proof)
@@ -182,10 +187,13 @@ def make_pilot_files(tmp_path, study="predictor"):
         jit.update(action='first_jit', steps=1, jit_entries_before=0, jit_entries_after=30,
                    predictor_diagnostic=diagnostic(variant, steps=1))
         jit['contract'] = proof['contract']
+        if variant == 'P4_graph':
+            for row in jit['results']:
+                row['terminal']['sparse']['accounting'].update(graph_drop_staging_calls=1, graph_drop_staging_bytes=8)
         folder = tmp_path / f'{variant}_first_jit'
         folder.mkdir()
         driver.write(folder / 'summary.json', jit)
-    for block in [None, *range(4)]:
+    for block in [None, *range(driver.study_blocks(study))]:
         folder = tmp_path / ('reset_check' if block is None else f'block_{block}')
         folder.mkdir()
         plan = driver.schedule(block, study)
@@ -193,8 +201,8 @@ def make_pilot_files(tmp_path, study="predictor"):
             schedule=[dict(role=r, variant=v) for r, v in plan], rows=[],
             jit_entries=dict.fromkeys(variants, 30),
             process_identity={'pid': 100 + (block or 0), 'start_ticks': 1000 + (block or 0)},
-            ordinary_requests=8 if block is not None else 0,
-            warmup_requests=4 if block is not None else 0, sequence_wall_us=100.)
+            ordinary_requests=2*len(variants) if block is not None else 0,
+            warmup_requests=len(variants) if block is not None else 0, sequence_wall_us=100.)
         for index, (role, variant) in enumerate(plan):
             current, _ = sample(variant)
             current = add_receipts(current, 'reset' if block is None else 'block')
@@ -504,6 +512,42 @@ def test_maturity_study_preserves_schedule_bills_and_distinct_effects(tmp_path):
     assert 'p1_minus_p2' not in result['metrics']['decode']
     for b in range(4):
         assert Counter(v for role,v in driver.schedule(b,'mature') if role=='ordinary')==dict.fromkeys(driver.STUDIES['mature'],2)
+
+
+def test_drop_supply_three_path_pilot_balances_six_blocks_and_keeps_full_bills(tmp_path):
+    args = make_pilot_files(tmp_path, 'drop_supply')
+    result = driver.analyze(args)
+    assert result['variants'] == ['P4', 'P4_graph', 'full']
+    assert result['blocks'] == 6 and result['ordinary_requests'] == 36 and result['warmup_requests'] == 18
+    assert result['supply_decision']['classification'] == 'WITHIN_REGISTERED_EQUIVALENCE_BOUND'
+    assert len(result['first_jit_bills']) == 3
+    assert set(result['equivalence']) == {'p4_graph_minus_p4'}
+    positions = {v: Counter() for v in result['variants']}
+    for block in range(6):
+        plan = driver.schedule(block, 'drop_supply')
+        assert Counter(v for r, v in plan if r == 'ordinary') == dict.fromkeys(result['variants'], 2)
+        for i, (_, v) in enumerate(plan[:3]):
+            positions[v][i] += 1
+    assert all(set(x.values()) == {2} for x in positions.values())
+    with pytest.raises(ValueError):
+        driver.schedule(6, 'drop_supply')
+    values = [1., 2., 3., 4., 5., 6.]
+    stats = driver.paired_statistics(values, blocks=6)
+    assert stats['n_independent_blocks'] == 6 and 'df=5' in stats['interval']
+    assert stats['ci95_ms'][1] == pytest.approx(3.5 + 2.570581835636305 * (3.5/6)**.5)
+
+
+@pytest.mark.parametrize('fault', ['hidden_table', 'copy', 'missing_graph', 'snapshot', 'early_post', 'score'])
+def test_graph_supply_gates_do_not_hide_oracle_or_remove_safety(fault):
+    s, proof = sample('P4_graph')
+    if fault == 'hidden_table': s['results'][0]['terminal']['sparse']['accounting']['decision_tape_bytes'] = 0
+    if fault == 'copy': s['predictor_diagnostic']['decision_copy_submissions'] = 9252
+    if fault == 'missing_graph': s['results'][0]['terminal']['sparse']['accounting']['graph_drop_staging_calls'] = 0
+    if fault == 'snapshot': s['results'][0]['terminal']['sparse']['accounting']['graph_drop_snapshot_bytes'] = 0
+    if fault == 'early_post': s['results'][0]['terminal']['sparse']['post_version'] += 2
+    if fault == 'score': s['predictor_diagnostic']['score_calls'] = 9252
+    with pytest.raises((AssertionError, ValueError)):
+        driver.ordinary_gate(s, 'P4_graph', proof, action='bench', jit_entries=30, reused=True)
 
 
 @pytest.mark.parametrize('variant',['P3','P4'])

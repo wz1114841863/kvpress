@@ -1,0 +1,608 @@
+{
+  "ordinary": [
+    {
+      "block": 0,
+      "index": 3,
+      "variant": "P4",
+      "setup": 295.572322,
+      "prefill": 2101.871491,
+      "decode": 8807.847463,
+      "finish": 6.178335,
+      "request": 11211.642532,
+      "prefill_event": 2101.834716796875,
+      "first_forward_event": 139.71559143066406,
+      "remaining_forwards_event": 8668.0068359375,
+      "residual": 0.17292099999940547
+    },
+    {
+      "block": 0,
+      "index": 4,
+      "variant": "P4_graph",
+      "setup": 314.590058,
+      "prefill": 2528.319781,
+      "decode": 8716.687987,
+      "finish": 6.364996,
+      "request": 11566.129613,
+      "prefill_event": 2528.2724609375,
+      "first_forward_event": 179.21331787109375,
+      "remaining_forwards_event": 8537.3466796875,
+      "residual": 0.1667909999996482
+    },
+    {
+      "block": 0,
+      "index": 5,
+      "variant": "full",
+      "setup": 15.06929,
+      "prefill": 2003.9365400000002,
+      "decode": 8699.026389,
+      "finish": 1.362619,
+      "request": 10719.525918,
+      "prefill_event": 2003.89013671875,
+      "first_forward_event": 137.99424743652344,
+      "remaining_forwards_event": 8560.8984375,
+      "residual": 0.1310799999992014
+    },
+    {
+      "block": 0,
+      "index": 6,
+      "variant": "full",
+      "setup": 13.791174999999999,
+      "prefill": 2004.322689,
+      "decode": 8701.808923,
+      "finish": 1.4621389999999999,
+      "request": 10721.621825999999,
+      "prefill_event": 2004.2547607421875,
+      "first_forward_event": 140.19480895996094,
+      "remaining_forwards_event": 8561.4775390625,
+      "residual": 0.23689999999805877
+    },
+    {
+      "block": 0,
+      "index": 7,
+      "variant": "P4_graph",
+      "setup": 329.171209,
+      "prefill": 2892.042493,
+      "decode": 8749.654978,
+      "finish": 6.251745,
+      "request": 11977.269204,
+      "prefill_event": 2891.99609375,
+      "first_forward_event": 143.63340759277344,
+      "remaining_forwards_event": 8605.8955078125,
+      "residual": 0.14877899999919464
+    },
+    {
+      "block": 0,
+      "index": 8,
+      "variant": "P4",
+      "setup": 295.211796,
+      "prefill": 2126.818917,
+      "decode": 8736.088119,
+      "finish": 8.538872999999999,
+      "request": 11166.795626000001,
+      "prefill_event": 2126.780517578125,
+      "first_forward_event": 128.400390625,
+      "remaining_forwards_event": 8607.55859375,
+      "residual": 0.13792100000136998
+    },
+    {
+      "block": 1,
+      "index": 3,
+      "variant": "P4",
+      "setup": 299.17998800000004,
+      "prefill": 3073.001897,
+      "decode": 8867.571144,
+      "finish": 5.701984,
+      "request": 12245.628445,
+      "prefill_event": 3072.953369140625,
+      "first_forward_event": 136.93746948242188,
+      "remaining_forwards_event": 8730.5107421875,
+      "residual": 0.17343200000141223
+    },
+    {
+      "block": 1,
+      "index": 4,
+      "variant": "full",
+      "setup": 73.658678,
+      "prefill": 1989.443623,
+      "decode": 8850.107612,
+      "finish": 1.296019,
+      "request": 10914.63604,
+      "prefill_event": 1989.400634765625,
+      "first_forward_event": 135.88890075683594,
+      "remaining_forwards_event": 8714.087890625,
+      "residual": 0.13010799999938172
+    },
+    {
+      "block": 1,
+      "index": 5,
+      "variant": "P4_graph",
+      "setup": 314.36163400000004,
+      "prefill": 2228.1559500000003,
+      "decode": 8750.865263,
+      "finish": 5.888826,
+      "request": 11299.405292,
+      "prefill_event": 2228.118408203125,
+      "first_forward_event": 171.13600158691406,
+      "remaining_forwards_event": 8579.6083984375,
+      "residual": 0.13361900000018068
+    },
+    {
+      "block": 1,
+      "index": 6,
+      "variant": "P4_graph",
+      "setup": 342.623504,
+      "prefill": 2246.081932,
+      "decode": 8516.369433,
+      "finish": 5.389765000000001,
+      "request": 11110.578802999999,
+      "prefill_event": 2246.042724609375,
+      "first_forward_event": 133.243896484375,
+      "remaining_forwards_event": 8383.0126953125,
+      "residual": 0.11416899999858288
+    },
+    {
+      "block": 1,
+      "index": 7,
+      "variant": "full",
+      "setup": 20.823494,
+      "prefill": 1977.493403,
+      "decode": 8548.562859,
+      "finish": 1.154099,
+      "request": 10548.134295,
+      "prefill_event": 1977.45458984375,
+      "first_forward_event": 178.27020263671875,
+      "remaining_forwards_event": 8370.1728515625,
+      "residual": 0.1004400000001624
+    },
+    {
+      "block": 1,
+      "index": 8,
+      "variant": "P4",
+      "setup": 367.024882,
+      "prefill": 3271.314684,
+      "decode": 8680.705667999999,
+      "finish": 5.856396,
+      "request": 12325.089199999999,
+      "prefill_event": 3271.26220703125,
+      "first_forward_event": 147.18360900878906,
+      "remaining_forwards_event": 8533.400390625,
+      "residual": 0.18757000000005064
+    },
+    {
+      "block": 2,
+      "index": 3,
+      "variant": "P4_graph",
+      "setup": 312.381119,
+      "prefill": 2160.0553840000002,
+      "decode": 8647.900314999999,
+      "finish": 6.145621,
+      "request": 11126.638016,
+      "prefill_event": 2160.018310546875,
+      "first_forward_event": 155.23635864257812,
+      "remaining_forwards_event": 8492.548828125,
+      "residual": 0.1555770000013581
+    },
+    {
+      "block": 2,
+      "index": 4,
+      "variant": "P4",
+      "setup": 394.43301,
+      "prefill": 3346.487078,
+      "decode": 8644.85539,
+      "finish": 5.514302,
+      "request": 12391.416739,
+      "prefill_event": 3346.43701171875,
+      "first_forward_event": 132.9336395263672,
+      "remaining_forwards_event": 8511.8154296875,
+      "residual": 0.1269589999992604
+    },
+    {
+      "block": 2,
+      "index": 5,
+      "variant": "full",
+      "setup": 13.156930000000001,
+      "prefill": 2012.342026,
+      "decode": 8757.388172,
+      "finish": 1.5974169999999999,
+      "request": 10784.655205000001,
+      "prefill_event": 2012.296142578125,
+      "first_forward_event": 191.9692840576172,
+      "remaining_forwards_event": 8565.275390625,
+      "residual": 0.17065999999977066
+    },
+    {
+      "block": 2,
+      "index": 6,
+      "variant": "full",
+      "setup": 13.737099,
+      "prefill": 2001.0794210000001,
+      "decode": 8783.350677999999,
+      "finish": 1.283519,
+      "request": 10799.582637,
+      "prefill_event": 2001.0291748046875,
+      "first_forward_event": 143.03846740722656,
+      "remaining_forwards_event": 8640.1728515625,
+      "residual": 0.13191999999980908
+    },
+    {
+      "block": 2,
+      "index": 7,
+      "variant": "P4",
+      "setup": 305.31991600000003,
+      "prefill": 2479.146655,
+      "decode": 8927.919820000001,
+      "finish": 5.723115,
+      "request": 11718.253665999999,
+      "prefill_event": 2479.10595703125,
+      "first_forward_event": 136.8739776611328,
+      "remaining_forwards_event": 8790.9306640625,
+      "residual": 0.14415999999800988
+    },
+    {
+      "block": 2,
+      "index": 8,
+      "variant": "P4_graph",
+      "setup": 372.89742099999995,
+      "prefill": 2202.1363509999996,
+      "decode": 8795.994088,
+      "finish": 5.860725,
+      "request": 11377.013324,
+      "prefill_event": 2202.0966796875,
+      "first_forward_event": 183.17823791503906,
+      "remaining_forwards_event": 8612.701171875,
+      "residual": 0.12473900000077265
+    },
+    {
+      "block": 3,
+      "index": 3,
+      "variant": "P4_graph",
+      "setup": 339.4688,
+      "prefill": 2876.873586,
+      "decode": 8841.345317,
+      "finish": 6.415013,
+      "request": 12064.261096,
+      "prefill_event": 2876.82666015625,
+      "first_forward_event": 137.20985412597656,
+      "remaining_forwards_event": 8704.01171875,
+      "residual": 0.15838000000076136
+    },
+    {
+      "block": 3,
+      "index": 4,
+      "variant": "full",
+      "setup": 13.042776,
+      "prefill": 1971.391566,
+      "decode": 8859.521064999999,
+      "finish": 1.403169,
+      "request": 10845.511494999999,
+      "prefill_event": 1971.34033203125,
+      "first_forward_event": 130.74636840820312,
+      "remaining_forwards_event": 8728.63671875,
+      "residual": 0.15291900000011083
+    },
+    {
+      "block": 3,
+      "index": 5,
+      "variant": "P4",
+      "setup": 307.308409,
+      "prefill": 2207.0869730000004,
+      "decode": 8944.713493000001,
+      "finish": 6.632673,
+      "request": 11465.940067,
+      "prefill_event": 2207.048583984375,
+      "first_forward_event": 166.58738708496094,
+      "remaining_forwards_event": 8778.001953125,
+      "residual": 0.19851899999775924
+    },
+    {
+      "block": 3,
+      "index": 6,
+      "variant": "P4",
+      "setup": 375.652385,
+      "prefill": 2958.774722,
+      "decode": 8726.963148,
+      "finish": 5.7211739999999995,
+      "request": 12067.240097999998,
+      "prefill_event": 2958.72509765625,
+      "first_forward_event": 140.0657958984375,
+      "remaining_forwards_event": 8586.7763671875,
+      "residual": 0.12866899999789894
+    },
+    {
+      "block": 3,
+      "index": 7,
+      "variant": "full",
+      "setup": 17.301351,
+      "prefill": 2003.567541,
+      "decode": 8852.637236999999,
+      "finish": 1.139349,
+      "request": 10874.766669,
+      "prefill_event": 2003.5277099609375,
+      "first_forward_event": 132.83226013183594,
+      "remaining_forwards_event": 8719.6796875,
+      "residual": 0.12119100000199978
+    },
+    {
+      "block": 3,
+      "index": 8,
+      "variant": "P4_graph",
+      "setup": 301.324442,
+      "prefill": 3233.982399,
+      "decode": 8807.173851,
+      "finish": 5.857895,
+      "request": 12348.480936,
+      "prefill_event": 3233.933349609375,
+      "first_forward_event": 151.05535888671875,
+      "remaining_forwards_event": 8655.9990234375,
+      "residual": 0.14234899999974004
+    },
+    {
+      "block": 4,
+      "index": 3,
+      "variant": "full",
+      "setup": 19.335181000000002,
+      "prefill": 1983.4327409999999,
+      "decode": 8499.950745999999,
+      "finish": 1.2498179999999999,
+      "request": 10504.091336,
+      "prefill_event": 1983.3856201171875,
+      "first_forward_event": 132.2362823486328,
+      "remaining_forwards_event": 8367.5908203125,
+      "residual": 0.12285000000156288
+    },
+    {
+      "block": 4,
+      "index": 4,
+      "variant": "P4",
+      "setup": 337.82129100000003,
+      "prefill": 3565.353015,
+      "decode": 9079.746454,
+      "finish": 6.028654,
+      "request": 12989.124484,
+      "prefill_event": 3565.30078125,
+      "first_forward_event": 152.0568389892578,
+      "remaining_forwards_event": 8927.56640625,
+      "residual": 0.17506999999932304
+    },
+    {
+      "block": 4,
+      "index": 5,
+      "variant": "P4_graph",
+      "setup": 302.79576099999997,
+      "prefill": 2575.531495,
+      "decode": 8659.263299,
+      "finish": 5.890033000000001,
+      "request": 11543.630188,
+      "prefill_event": 2575.489013671875,
+      "first_forward_event": 132.2547149658203,
+      "remaining_forwards_event": 8526.8896484375,
+      "residual": 0.14959999999882712
+    },
+    {
+      "block": 4,
+      "index": 6,
+      "variant": "P4_graph",
+      "setup": 305.99575799999997,
+      "prefill": 2125.846552,
+      "decode": 8704.775335999999,
+      "finish": 6.756243,
+      "request": 11143.548099,
+      "prefill_event": 2125.80859375,
+      "first_forward_event": 132.0622100830078,
+      "remaining_forwards_event": 8572.5908203125,
+      "residual": 0.1742100000010396
+    },
+    {
+      "block": 4,
+      "index": 7,
+      "variant": "P4",
+      "setup": 333.69523599999997,
+      "prefill": 3158.300414,
+      "decode": 8622.470342,
+      "finish": 5.504654,
+      "request": 12120.107025000001,
+      "prefill_event": 3158.25146484375,
+      "first_forward_event": 127.23097229003906,
+      "remaining_forwards_event": 8495.123046875,
+      "residual": 0.1363790000013978
+    },
+    {
+      "block": 4,
+      "index": 8,
+      "variant": "full",
+      "setup": 17.272162,
+      "prefill": 2009.061472,
+      "decode": 8827.029891,
+      "finish": 1.258448,
+      "request": 10854.775553,
+      "prefill_event": 2008.9989013671875,
+      "first_forward_event": 204.3566131591797,
+      "remaining_forwards_event": 8622.53125,
+      "residual": 0.15358000000014727
+    },
+    {
+      "block": 5,
+      "index": 3,
+      "variant": "full",
+      "setup": 14.432034999999999,
+      "prefill": 1972.403702,
+      "decode": 8645.133024,
+      "finish": 1.377999,
+      "request": 10633.473657999999,
+      "prefill_event": 1972.3653564453125,
+      "first_forward_event": 130.6675262451172,
+      "remaining_forwards_event": 8514.3447265625,
+      "residual": 0.12689799999861862
+    },
+    {
+      "block": 5,
+      "index": 4,
+      "variant": "P4_graph",
+      "setup": 333.44086200000004,
+      "prefill": 2160.141975,
+      "decode": 8533.505583,
+      "finish": 6.266363999999999,
+      "request": 11033.534603,
+      "prefill_event": 2160.10546875,
+      "first_forward_event": 164.54144287109375,
+      "remaining_forwards_event": 8368.845703125,
+      "residual": 0.17981899999904272
+    },
+    {
+      "block": 5,
+      "index": 5,
+      "variant": "P4",
+      "setup": 312.861587,
+      "prefill": 2910.909379,
+      "decode": 8903.207392999999,
+      "finish": 6.487023,
+      "request": 12133.603683,
+      "prefill_event": 2910.8623046875,
+      "first_forward_event": 136.45925903320312,
+      "remaining_forwards_event": 8766.62890625,
+      "residual": 0.13830100000086532
+    },
+    {
+      "block": 5,
+      "index": 6,
+      "variant": "P4",
+      "setup": 296.774134,
+      "prefill": 3304.979384,
+      "decode": 8815.724833,
+      "finish": 5.818664,
+      "request": 12423.444023,
+      "prefill_event": 3304.92822265625,
+      "first_forward_event": 132.59263610839844,
+      "remaining_forwards_event": 8683.0107421875,
+      "residual": 0.14700799999991432
+    },
+    {
+      "block": 5,
+      "index": 7,
+      "variant": "P4_graph",
+      "setup": 291.75878,
+      "prefill": 3508.455823,
+      "decode": 8719.323732,
+      "finish": 5.920173,
+      "request": 12525.589587999999,
+      "prefill_event": 3508.402099609375,
+      "first_forward_event": 136.60671997070312,
+      "remaining_forwards_event": 8582.5947265625,
+      "residual": 0.1310799999992014
+    },
+    {
+      "block": 5,
+      "index": 8,
+      "variant": "full",
+      "setup": 12.968857,
+      "prefill": 2008.989629,
+      "decode": 8644.544115,
+      "finish": 1.405739,
+      "request": 10668.043629,
+      "prefill_event": 2008.9456787109375,
+      "first_forward_event": 133.2664337158203,
+      "remaining_forwards_event": 8511.1455078125,
+      "residual": 0.13528899999982968
+    }
+  ],
+  "variants": {
+    "P4": {
+      "setup": {
+        "mean": 326.737913,
+        "min": 295.211796,
+        "max": 394.43301
+      },
+      "prefill": {
+        "mean": 2875.33705075,
+        "min": 2101.871491,
+        "max": 3565.353015
+      },
+      "prefill_event": {
+        "mean": 2875.2908528645835,
+        "min": 2101.834716796875,
+        "max": 3565.30078125
+      },
+      "decode": {
+        "mean": 8813.151105583333,
+        "min": 8622.470342,
+        "max": 9079.746454
+      },
+      "request": {
+        "mean": 12021.523799,
+        "min": 11166.795626000001,
+        "max": 12989.124484
+      },
+      "residual": {
+        "mean": 0.15557574999972226,
+        "min": 0.1269589999992604,
+        "max": 0.19851899999775924
+      }
+    },
+    "P4_graph": {
+      "setup": {
+        "mean": 321.7341123333333,
+        "min": 291.75878,
+        "max": 372.89742099999995
+      },
+      "prefill": {
+        "mean": 2561.4686434166665,
+        "min": 2125.846552,
+        "max": 3508.455823
+      },
+      "prefill_event": {
+        "mean": 2561.425821940104,
+        "min": 2125.80859375,
+        "max": 3508.402099609375
+      },
+      "decode": {
+        "mean": 8703.571598499999,
+        "min": 8516.369433,
+        "max": 8841.345317
+      },
+      "request": {
+        "mean": 11593.0065635,
+        "min": 11033.534603,
+        "max": 12525.589587999999
+      },
+      "residual": {
+        "mean": 0.14825933333319577,
+        "min": 0.11416899999858288,
+        "max": 0.17981899999904272
+      }
+    },
+    "full": {
+      "setup": {
+        "mean": 20.382419,
+        "min": 12.968857,
+        "max": 73.658678
+      },
+      "prefill": {
+        "mean": 1994.7886960833334,
+        "min": 1971.391566,
+        "max": 2012.342026
+      },
+      "prefill_event": {
+        "mean": 1994.7407531738281,
+        "min": 1971.34033203125,
+        "max": 2012.296142578125
+      },
+      "decode": {
+        "mean": 8722.421725916667,
+        "min": 8499.950745999999,
+        "max": 8859.521064999999
+      },
+      "request": {
+        "mean": 10739.068188416666,
+        "min": 10504.091336,
+        "max": 10914.63604
+      },
+      "residual": {
+        "mean": 0.1428195833332211,
+        "min": 0.1004400000001624,
+        "max": 0.23689999999805877
+      }
+    }
+  },
+  "independent_phase_statistics": "MATCH_SAVED_ANALYSIS",
+  "scope": "All ordinary samples retained. Prefill CUDA event spans may include Host submission gaps; no GPU busy or root cause inference."
+}

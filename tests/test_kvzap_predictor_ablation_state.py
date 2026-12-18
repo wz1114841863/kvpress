@@ -379,3 +379,36 @@ def test_p3_computed_drop_must_match_record_before_copy(tmp_path):
     with pytest.raises(AssertionError,match='live_drop'):c.publish_drop(f)
     assert f.drop.all() and c.drop_supply_seen[0]==c.decision_seen[0]==0
     assert (tmp_path/'P3/diagnostic_failure/mismatch.pt').is_file()
+
+
+def test_graph_drop_binds_source_once_and_does_not_copy_at_post(tmp_path):
+    c = make_controller(tmp_path, 'P4_graph')
+    f = fake_frontend()
+    bound = []
+    f.consumer.bind_diagnostic_drop_tape = bound.append
+    c.bind_frontend(f)
+    assert len(bound) == 1 and bound[0].shape == (257, 8)
+    assert bound[0].untyped_storage().data_ptr() == c.drop_gpu.untyped_storage().data_ptr()
+    assert c.supply_weakrefs[-1][1]() is bound[0]
+    with pytest.raises(ValueError, match='bind once'):
+        c.bind_frontend(f)
+    c.token(1, torch.tensor([[0]]))
+    f.pair.call = 1
+    f.drop.fill_(True)  # Tape is False. A hidden post copy would overwrite this.
+    c.publish_drop(f)
+    assert f.drop.all() and c.drop_supply_seen[0] == c.decision_seen[0] == 1
+    r = c.report_for_layer(0)
+    assert r['decision_copy_submissions'] == r['decision_copy_bytes'] == 0
+    assert r['recorded_drop_reads'] == 1 and r['future_drop_table_bytes'] == 2056
+    with pytest.raises(ValueError, match='decision supply'):
+        c.publish_drop(f)
+    c.close()
+    assert c.drop_gpu is None and not c.drop_views
+
+
+def test_graph_post_rejects_unbound_source(tmp_path):
+    c = make_controller(tmp_path, 'P4_graph')
+    f = fake_frontend()
+    c.token(1, torch.tensor([[0]])); f.pair.call = 1
+    with pytest.raises(ValueError, match='not bound'):
+        c.publish_drop(f)

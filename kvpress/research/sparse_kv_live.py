@@ -1,7 +1,8 @@
 """Current GPU producer -> native post KEEP -> next Attention, on one stream.
 
-This bounded functional adapter has no future Q/K/V registration or decision
-tape. It reuses C's slot layout, update kernels and Attention Consumer. Current
+Production execution has no future Q/K/V registration or decision tape. The
+explicit P4_graph diagnostic can bind an immutable recorded DROP source only.
+It reuses C's slot layout, update kernels and Attention Consumer. Current
 inputs are copied into fixed execution slots. The default staged path is the
 frozen control. Optional fused supply handles current strided Q/K/V and the
 borrowed predecessor DROP in one kernel, followed by the existing Graph. This
@@ -127,6 +128,29 @@ class _FixedProducerConsumer:
     """Optional stable producer binding; the frozen unbound path is unchanged."""
 
     producer = None
+    diagnostic_drop_tape = None
+
+    def bind_diagnostic_drop_tape(self, tape):
+        """P4_graph only: immutable oracle source, never an online selector.
+
+        The same-stream Graph latches predecessor DROP before staging current
+        DROP into the original outlet. Logical post publication is unchanged.
+        """
+        self._owner_check()
+        p = self.producer
+        if (self.full or p is None or not self.fused_supply or not self.use_graph
+                or self.call or self.graph is not None or self.phase != "ready"
+                or self.published_call != 0 or self.post_version != 1 or p.current_call or p.post_call
+                or p.closed or p.readers != [self] or self.diagnostic_drop_tape is not None):
+            raise ValueError("diagnostic DROP tape requires one fresh fixed Sparse reader")
+        if (tape.shape != (self.capacity, self.heads) or tape.dtype != torch.bool
+                or tape.device != self.state.keys.device or not tape.is_contiguous()
+                or tape.untyped_storage().data_ptr() in self.storage
+                or tape.untyped_storage().data_ptr() in {
+                    t.untyped_storage().data_ptr() for t in (*p.qkv, p.drop)}):
+            raise ValueError("diagnostic DROP tape shape/device/storage differs")
+        tape.record_stream(self.owner)
+        self.diagnostic_drop_tape = tape  # Strong ownership through Graph drain.
 
     def bind_producer(self, producer):
         self._owner_check()
@@ -192,6 +216,14 @@ class _FixedProducerConsumer:
                           keep_publication_kernel_count=0, borrowed_pending_drop_payload_bytes=0,
                           execution_scope="fixed current QKV and predecessor DROP -> captured fill -> unchanged update/FA",
                           scope="one backend Graph submission; QKV/predictor remain outside and are charged separately")
+            if self.diagnostic_drop_tape is not None:
+                result.update(decision_tape_bytes=self.diagnostic_drop_tape.numel(),
+                    diagnostic_drop_supply="graph_fill_current_outlet_v1",
+                    graph_drop_staging_calls=self.call, graph_drop_staging_bytes=self.call * self.heads,
+                    graph_setup_drop_staging_calls=4 if self.graph is not None else 0,
+                    graph_drop_extra_nodes=0, graph_drop_snapshot_bytes=self.producer.drop.numel(),
+                    scope="P4_graph oracle diagnostic: captured fill stages current DROP after reading predecessor; "
+                          "original post publishes it for the next call; no future QKV")
         return result
 
 

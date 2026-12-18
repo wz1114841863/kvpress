@@ -3,13 +3,17 @@
 
 The Predictor study uses P0/P1/P2/Full; the maturity study uses P2/P3/P4/Full.
 Both keep fixed tokens and real KV management. P3/P4 publish recorded DROP
-into the original outlet; P4 skips Decode maturity but retains consumer safety. No action starts another stage or a remote process.
+into the original outlet; P4 skips Decode maturity but retains consumer safety.
+The drop_supply study compares P4/P4_graph/Full without Trace. P4_graph stages
+the same current DROP in captured fill, then publishes at the original post.
+No action starts another stage or a remote process.
 """
 from __future__ import annotations
 
 import argparse
 import gc
 import importlib.util
+import itertools
 import json
 import math
 import os
@@ -25,7 +29,8 @@ from tools import run_kvzap_single_path as single
 
 SCHEMA = "kvzap-predictor-ablation-pilot-2"
 VARIANTS = ("P0", "P1", "P2", "full")
-STUDIES = {"predictor": VARIANTS, "mature": ("P2", "P3", "P4", "full")}
+STUDIES = {"predictor": VARIANTS, "mature": ("P2", "P3", "P4", "full"),
+           "drop_supply": ("P4", "P4_graph", "full")}
 LAYERS, CONTEXT, STEPS = tuple(range(36)), 16384, 257
 SCORE_BYTES = 36 * STEPS * 8 * 2
 BLOCKS = 4
@@ -64,6 +69,10 @@ def study_variants(options):
     return STUDIES[study_name(options)]
 
 
+def study_blocks(study):
+    return 6 if study == "drop_supply" else BLOCKS
+
+
 def study_plan(options):
     variants = study_variants(options)
     result = dict(PLAN, study=study_name(options), variants=list(variants),
@@ -73,6 +82,17 @@ def study_plan(options):
         result.pop("equivalence_percent_of_p0_decode")
         result.update(decision_supply="8 bool D2D bytes per layer/post into original captured DROP outlet",
                       p4_ring="Prefill storage retained, no Decode update; consumer KV/output exact")
+    if study_name(options) == "drop_supply":
+        result.pop("equivalence_percent_of_p0_decode")
+        result.update(blocks=6, ordinary_requests=36, warmup_requests=18,
+            primary_contrast="p4_graph_minus_p4", decision_supply="Same recorded DROP and original outlet; "
+                "P4 copies at post; P4_graph stages current DROP in captured fill after latching predecessor.",
+            selection_boundary="Original post(t) publishes D(t), consumed only at U(t+1); final post is not consumed.",
+            practical_rule="Decode CI wholly below -1% of current P4 mean: material improvement; "
+                "wholly inside +/-1%: equivalent; wholly above +1%: worse; otherwise inconclusive. "
+                "Report request and U2..257 separately; no automatic extension.",
+            planning_sd_ms=41.5345393, planning_ci95_halfwidth_ms=2.570581835636305 * 41.5345393 / math.sqrt(6),
+            planning_scope="r41 supply contrast variance is a planning estimate, not this candidate's known variance.")
     return result
 
 
@@ -80,9 +100,10 @@ def schedule(block=None, study="predictor"):
     variants = STUDIES[study]
     if block is None:
         return [("check", variant) for variant in (*variants, *reversed(variants))]
-    if block not in range(BLOCKS):
-        raise ValueError("the initial pilot has exactly four independent blocks, 0..3")
-    order = tuple(dict(zip(VARIANTS, variants))[v] for v in ORDERS[block])
+    if block not in range(study_blocks(study)):
+        raise ValueError("block is outside the frozen independent-block schedule")
+    order = (tuple(itertools.permutations(variants))[block] if study == "drop_supply"
+             else tuple(dict(zip(VARIANTS, variants))[v] for v in ORDERS[block]))
     return ([("warmup", variant) for variant in order]
             + [("ordinary", variant) for variant in (*order, *reversed(order))])
 
@@ -96,7 +117,7 @@ def tape_path(options):
 
 
 def request_args(options, variant, action, output):
-    if variant not in {"P0", "P1", "P2", "P3", "P4", "full"}:
+    if variant not in {"P0", "P1", "P2", "P3", "P4", "P4_graph", "full"}:
         raise ValueError("unknown Predictor diagnostic variant")
     args = single.build_parser().parse_args([
         action, "--model", str(options.model), "--predictor", str(options.predictor),
@@ -123,7 +144,7 @@ def diagnostic_gate(summary, variant, *, observed, steps=STEPS):
     d = summary["predictor_diagnostic"]
     sparse = variant != "full"
     expected = dict(variant=variant, expected_steps=steps, token_calls=steps,
-                    score_calls=36 * steps if sparse and variant != "P4" else 0,
+                    score_calls=36 * steps if sparse and variant not in {"P4", "P4_graph"} else 0,
                     live_score_calls=36 * steps if variant in {"P0", "P1"} else 0,
                     recorded_score_reads=36 * steps if variant in {"P1", "P2", "P3"} else 0,
                     future_score_table_bytes=SCORE_BYTES if variant in {"P1", "P2", "P3"} else 0,
@@ -257,7 +278,7 @@ def validation_reference(options, variant):
     driver_receipts(proof)
     if variant != "full" and driver.get("cross_path_equivalence", {}).get("status") != "PASS":
         raise AssertionError("Sparse validation lacks exact source/P0 terminal comparison")
-    if variant == "P4" and driver["cross_path_equivalence"].get("p4_ring_scope") != "frozen_prefill_checked_each_step":
+    if variant in {"P4", "P4_graph"} and driver["cross_path_equivalence"].get("p4_ring_scope") != "frozen_prefill_checked_each_step":
         raise AssertionError("P4 lacks its explicit frozen-ring versus exact-consumer contract")
     if not (proof_path(options, variant).parent / "terminal.pt").is_file():
         raise AssertionError("validation terminal tensors are missing")
@@ -303,7 +324,7 @@ def ordinary_gate(summary, variant, proof, *, action, jit_entries, reused):
         if (row["checks"] or row["completed_calls"] != STEPS or terminal["phase"] != "closed"
                 or terminal["call"] != STEPS or terminal["post_version"] != 2 * STEPS + 1
                 or terminal["accounting"]["registered_future_input_views"]
-                or terminal["accounting"]["decision_tape_bytes"]):
+                or terminal["accounting"]["decision_tape_bytes"] != (STEPS * 8 if variant == "P4_graph" else 0)):
             raise AssertionError("backend lifecycle changed or uses future QKV/decisions")
     for row in summary["adapters"]:
         if (row["backend_calls"] != STEPS or row["native_decode"] or row["native_prefill"] != 1
@@ -315,16 +336,16 @@ def ordinary_gate(summary, variant, proof, *, action, jit_entries, reused):
         raise AssertionError("selection frontend count changed")
     if any(r["validation_oracle"] or r["score_exact_checks"] or r["window_exact_checks"]
            or r["post_call"] != STEPS or r["cursor"] != STEPS % 128
-           or r["decode_posts"] != STEPS or r["fused_maturity_launches"] != (0 if variant == "P4" else STEPS) for r in fronts):
+           or r["decode_posts"] != STEPS or r["fused_maturity_launches"] != (0 if variant in {"P4", "P4_graph"} else STEPS) for r in fronts):
         raise AssertionError("real Mature, original post or no-stepwise-oracle boundary changed")
     if any(r["future_score_table_bytes"] != (STEPS * 8 * 2 if variant in {"P1", "P2", "P3"} else 0)
            for r in fronts):
         raise AssertionError("frontend oracle score bytes were hidden or double counted")
-    if variant in {"P3", "P4"} and any(
-            r.get("future_drop_table_bytes") != STEPS * 8 or r.get("decision_copy_bytes") != STEPS * 8
-            or r.get("decision_copy_submissions") != STEPS or r.get("recorded_drop_reads") != STEPS
+    if variant in {"P3", "P4", "P4_graph"} and any(
+            r.get("future_drop_table_bytes") != STEPS * 8 or r.get("decision_copy_bytes") != (0 if variant == "P4_graph" else STEPS * 8)
+            or r.get("decision_copy_submissions") != (0 if variant == "P4_graph" else STEPS) or r.get("recorded_drop_reads") != STEPS
             or r.get("decision_posts") != STEPS
-            or r.get("score_ring_mode") != ("frozen_prefill" if variant == "P4" else "live") for r in fronts):
+            or r.get("score_ring_mode") != ("frozen_prefill" if variant in {"P4", "P4_graph"} else "live") for r in fronts):
         raise AssertionError("maturity counterfactual omitted decision supply/accounting")
     clock = summary["request_clock"]
     if not math.isclose((clock["end_perf_ns"] - clock["start_perf_ns"]) / 1000,
@@ -456,11 +477,8 @@ def run_single_stage(options, monitor):
         select_cache(options, f"triton_{variant}", create=True)
         action = "first_jit"
     else:
-        if options.action == "validate" and variant in {"P1", "P2", "P3", "P4"}:
-            if study_name(options) == "predictor":
-                validation_reference(options, "P0")
-            elif variant != "P2":
-                validation_reference(options, "P2")
+        if options.action == "validate" and variant != "full" and variant != study_variants(options)[0]:
+            validation_reference(options, study_variants(options)[0])
         select_cache(options, "triton_capture" if options.action == "capture"
                      else f"triton_validation_{variant}", create=True)
         action = "validate"
@@ -477,7 +495,7 @@ def run_single_stage(options, monitor):
                                         torch.load(reference, map_location="cpu", weights_only=True),
                                         variant)
                 result["ablation_driver"]["cross_path_equivalence"] = dict(status="PASS", reference=str(reference),
-                    p4_ring_scope="frozen_prefill_checked_each_step" if variant == "P4" else "exact_ring")
+                    p4_ring_scope="frozen_prefill_checked_each_step" if variant in {"P4", "P4_graph"} else "exact_ring")
         elif (result["contract"] != proof["contract"] or result["jit_entries_before"] != 0
               or not result["jit_entries_after"]):
             raise AssertionError("first-JIT contract or cold-cache bill differs")
@@ -496,8 +514,9 @@ def reset_reference(options, proofs):
     folder = options.root / "reset_check"
     report = read(folder / "sequence_summary.json")
     if (report.get("status") != "PASS" or report.get("schedule") != [
-            dict(role=r, variant=v) for r, v in schedule(study=study_name(options))] or len(report["rows"]) != 8):
-        raise AssertionError("complete four-path two-round reset proof is required")
+            dict(role=r, variant=v) for r, v in schedule(study=study_name(options))]
+            or len(report["rows"]) != 2 * len(study_variants(options))):
+        raise AssertionError("complete two-round reset proof is required")
     for index, ((role, variant), row) in enumerate(zip(schedule(study=study_name(options)), report["rows"])):
         sample = read(folder / row["directory"] / "summary.json")
         numerical_gate(sample, variant, directory=folder / row["directory"])
@@ -552,15 +571,16 @@ def run_sequence(options, monitor):
         raise
 
 
-def paired_statistics(values):
-    if len(values) != BLOCKS or not all(math.isfinite(x) for x in values):
-        raise ValueError("pilot requires all four independent block differences")
+def paired_statistics(values, *, blocks=BLOCKS):
+    if blocks not in {4, 6} or len(values) != blocks or not all(math.isfinite(x) for x in values):
+        raise ValueError("pilot requires all registered independent block differences")
     mean = statistics.mean(values)
     deviation = statistics.stdev(values)
-    half = T95_DF3 * deviation / math.sqrt(BLOCKS)
+    critical = T95_DF3 if blocks == 4 else 2.570581835636305
+    half = critical * deviation / math.sqrt(blocks)
     return dict(block_differences_ms=values, mean_ms=mean, median_ms=statistics.median(values),
-                stdev_ms=deviation, ci95_ms=[mean - half, mean + half], n_independent_blocks=BLOCKS,
-                interval="Paired Student t, df=3; exploratory pilot, normal independent differences assumed.")
+                stdev_ms=deviation, ci95_ms=[mean - half, mean + half], n_independent_blocks=blocks,
+                interval=f"Paired Student t, df={blocks-1}; exploratory pilot, normal independent differences assumed.")
 
 
 def metric_value(sample, metric):
@@ -584,18 +604,19 @@ def metric_value(sample, metric):
 
 def analyze(options):
     variants, current_plan = study_variants(options), study_plan(options)
+    blocks = study_blocks(study_name(options))
     proofs = {v: validation_reference(options, v) for v in variants}
     reset = reset_reference(options, proofs)
     first_jit = {v: first_jit_reference(options, v, proofs[v]) for v in variants}
     samples, bills, process_ids, numerical_outcomes = [], [], [], []
-    for block in range(BLOCKS):
+    for block in range(blocks):
         folder = options.root / f"block_{block}"
         report = read(folder / "sequence_summary.json")
         plan = schedule(block, study=study_name(options))
         if (report.get("status") != "PASS" or report.get("block") != block
                 or report["schedule"] != [dict(role=r, variant=v) for r, v in plan]
-                or len(report["rows"]) != len(plan) or report.get("ordinary_requests") != 8
-                or report.get("warmup_requests") != 4):
+                or len(report["rows"]) != len(plan) or report.get("ordinary_requests") != 2 * len(variants)
+                or report.get("warmup_requests") != len(variants)):
             raise AssertionError("incomplete or altered paired block")
         process_ids.append((report["process_identity"]["pid"], report["process_identity"]["start_ticks"]))
         measured = {v: [] for v in variants}
@@ -622,7 +643,7 @@ def analyze(options):
         bills.append(dict(block=block, sequence_wall_us=report["sequence_wall_us"], warmups=warmup_bills))
     # A CLI block runs once per process. PID plus process start distinguishes
     # genuine separate processes even if the OS later reuses a PID.
-    if len(set(process_ids)) != BLOCKS:
+    if len(set(process_ids)) != blocks:
         raise AssertionError("blocks were not run in independent processes")
     metrics = {}
     for name in ("setup", "prefill", "decode", "finish", "decode_finish", "request",
@@ -630,13 +651,19 @@ def analyze(options):
                  "remaining_forwards_event", "graph_setup_host", "tape_load_host", "controller_finalize_host"):
         means = [{v: statistics.mean(metric_value(s, name) for s in block[v]) for v in variants}
                  for block in samples]
-        baseline, bridge, removed, full = variants
-        pairs = ((bridge, baseline), (bridge, removed), (baseline, full), (removed, full))
+        if study_name(options) == "drop_supply":
+            baseline, candidate, full = variants
+            pairs = ((candidate, baseline), (candidate, full), (baseline, full))
+        else:
+            baseline, bridge, removed, full = variants
+            pairs = ((bridge, baseline), (bridge, removed), (baseline, full), (removed, full))
         metrics[name] = dict(block_means_ms=means, means_ms={v: statistics.mean(b[v] for b in means) for v in variants})
-        metrics[name].update({f"{a.lower()}_minus_{b.lower()}": paired_statistics([m[a] - m[b] for m in means]) for a, b in pairs})
+        metrics[name].update({f"{a.lower()}_minus_{b.lower()}": paired_statistics([m[a] - m[b] for m in means], blocks=blocks) for a, b in pairs})
     epsilon = metrics["decode"]["means_ms"][variants[0]] * current_plan["equivalence_percent_of_baseline_decode"] / 100
     conclusions = {}
-    for name in (f"{variants[1].lower()}_minus_{variants[0].lower()}", f"{variants[1].lower()}_minus_{variants[2].lower()}"):
+    names = (("p4_graph_minus_p4",) if study_name(options) == "drop_supply" else
+             (f"{variants[1].lower()}_minus_{variants[0].lower()}", f"{variants[1].lower()}_minus_{variants[2].lower()}"))
+    for name in names:
         low, high = metrics["decode"][name]["ci95_ms"]
         conclusions[name] = dict(equivalence_bound_ms=epsilon,
             practically_equivalent=low >= -epsilon and high <= epsilon,
@@ -652,6 +679,19 @@ def analyze(options):
                   meaning="Bridge minus removed is conditional net system response, not isolated Kernel time or deployable benefit. "
                           "Fixed-trajectory Full shares token supply but not Sparse hidden/QKV. "
                           "No automatic expansion, no ratio to historical free-generation timings, no outlier removal.")
+    if study_name(options) == "drop_supply":
+        low, high = metrics["decode"]["p4_graph_minus_p4"]["ci95_ms"]
+        result["meaning"] = ("P4_graph minus P4 is the conditional net effect of fusing recorded DROP supply "
+            "into existing fill, including device order and Host changes. It is not pure CPU wait, "
+            "isolated Kernel time, or an online algorithm result. Full shares the fixed token trajectory. "
+            "No Trace, outlier removal, historical timing mixture, or automatic extension.")
+        result["supply_decision"] = dict(
+            classification=("MATERIAL_DECODE_IMPROVEMENT" if high < -epsilon else
+                "MATERIAL_DECODE_REGRESSION" if low > epsilon else
+                "WITHIN_REGISTERED_EQUIVALENCE_BOUND" if low >= -epsilon and high <= epsilon else "INCONCLUSIVE"),
+            bound_ms=epsilon, contrast="P4_graph minus P4", interval_ms=[low, high],
+            scope="Conditional supply-organization effect; not isolated CPU wait or online deployable benefit. "
+                  "Request/Setup and remaining Decode are separately retained; no automatic follow-up.")
     write(options.root / "paired_analysis.json", result, new=True)
     return result
 
@@ -661,7 +701,7 @@ def build_parser():
     parser.add_argument("action", choices=("capture", "validate", "first_jit", "reset", "block", "analyze"))
     parser.add_argument("--root", type=Path, required=True)
     parser.add_argument("--study", choices=tuple(STUDIES), default="predictor")
-    parser.add_argument("--variant", choices=("P0", "P1", "P2", "P3", "P4", "full"))
+    parser.add_argument("--variant", choices=("P0", "P1", "P2", "P3", "P4", "P4_graph", "full"))
     parser.add_argument("--block", type=int)
     for name in ("model", "predictor", "input-jsonl"):
         parser.add_argument("--" + name, type=Path)
@@ -679,7 +719,7 @@ def main():
             or (options.action == "block") != (options.block is not None)):
         raise ValueError("only validate/first_jit take --variant; only block takes --block")
     if options.variant is not None and options.variant not in study_variants(options):
-        raise ValueError("variant is outside the selected four-path study")
+        raise ValueError("variant is outside the selected study")
     if options.action != "analyze" and (not options.gpu_uuid or any(
             getattr(options, name) is None for name in ("model", "predictor", "input_jsonl"))):
         raise ValueError("execution requires frozen model/input paths and monitored GPU UUID")

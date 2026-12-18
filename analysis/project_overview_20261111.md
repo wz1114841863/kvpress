@@ -1,6 +1,14 @@
 # KVzap 项目总览与管理入口
 
-更新：2026-12-16；分支：`research/kvzap-latest`。
+更新：2026-12-18；分支：`research/kvzap-latest`。
+
+**r42已完成复核（2026-12-17）：** GPU3于12月16日16:29:30退出0，18阶段、336项检查（29 CUDA）、三路first-JIT、6 reset、36普通O＋18预热完整；监视STOPPED，1359样本/2718查询，0gap/失败/采样冲突。P4_graph全部181终态Tensor与P4 exact，逐步9252次决定/消费一致；Full仍为L34/U93原有限偏差，15项失败Tensor完整，按r40记录继续。Full/P4/P4_graph Decode＝8722.422/8813.151/8703.572 ms；候选−P4为−109.580 ms（−1.243%，6/6更快，95%区间[−199.116,−20.043]），但区间跨过预注册1%界，分类仍INCONCLUSIVE，不能误读为没有方向性改善。候选−Full Decode −18.850 ms区间跨零；完整请求仍慢853.938 ms（7.952%，0/6回本）。Sparse Prefill明显波动，候选−P4请求区间跨零，不把Prefill均值差归为供给收益。实际制品/统计/终态已复核，无新实验。详见[报告04§21](co_design/04_predictor_ablation_and_decode_cost_attribution.md#21-r42完成复核供给改动改善decode但未证明超过1或完整请求回本2026-12-17)。
+
+**r42适用边界（2026-12-18讨论补充）：** 约110 ms改善针对P4的预录DROP供给；真实Mature直接写`producer.drop`，本来没有被移除的9252次预录复制。这次校正了消融供给成本，尚未证明真实Predictor＋Mature路径会受益，不能作为在线优化替换fixed。基于真实旧score准备决定是否能减少提交/等待仍Unknown，未启动新实验。见[报告04§21.6](co_design/04_predictor_ablation_and_decode_cost_attribution.md#216-与真实predictormature路径的关系2026-12-18讨论补充)。
+
+**r42启动历史（2026-12-16，现已完成，见上）：** 15:44:12在node01 GPU3／tmux `kvzap:drop-supply-1216-r42-gpu3`启动36层16K/257步P4、P4_graph、Full；候选仅把预录DROP供给并入已有fill，原出口、post(t)→U(t+1)、实际KV管理及动态安全检查保持，显式登记后端借用的oracle表和Graph恢复成本。先CUDA/模型验证、独立first-JIT、六次reset，再六组36次普通O＋18预热；无Trace，±1%实用界预注册，不自动扩样。本地307通过／29 CUDA跳过，监视器24检查通过；启动复核仅确认预检完成、unit_checks进行中及监视器正常，不能当作功能或收益已通过。详见[报告04§20](co_design/04_predictor_ablation_and_decode_cost_attribution.md#20-p4决定供给组织的单项验证p4p4_graphfull2026-12-16)。
+
+归档同步（2026-12-18）：r42结果及真实Predictor＋Mature适用边界已追加到[Drive系统文档第24节](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)和[Phase 2第三十九节](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)，原内容与新增表格均已回读核对。代码、测试、报告及小型复核摘要归档，大型实验制品仍保留原位置；未追加实验。
 
 归档同步（2026-12-16）：r40/r41消融结果、数值策略及当前阻碍已补充至[Drive系统文档第23节](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)和[Phase 2第三十八节](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)，回读确认原内容保留。大型原始制品按报告04§18.5保留，不纳入Git；本轮没有新实验。
 

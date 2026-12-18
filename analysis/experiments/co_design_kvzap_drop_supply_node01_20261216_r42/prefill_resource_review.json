@@ -1,0 +1,846 @@
+{
+  "scope": "Only whole sample intervals contained in Prefill; sparse 2-second samples do not measure phase-average frequency or establish a cause.",
+  "rows": [
+    {
+      "block": 0,
+      "directory": "03_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 2101.871491,
+      "samples": 0,
+      "gpu": []
+    },
+    {
+      "block": 0,
+      "directory": "04_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2528.319781,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 19385",
+          " 20942",
+          " 88",
+          " 30",
+          " 1125",
+          " 1215",
+          " 245.84",
+          " 62"
+        ]
+      ]
+    },
+    {
+      "block": 0,
+      "directory": "05_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 2003.9365400000002,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23225",
+          " 17102",
+          " 100",
+          " 32",
+          " 1110",
+          " 1215",
+          " 237.53",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 0,
+      "directory": "06_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 2004.322689,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23589",
+          " 16738",
+          " 100",
+          " 33",
+          " 1110",
+          " 1215",
+          " 238.55",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 0,
+      "directory": "07_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2892.042493,
+      "samples": 2,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22565",
+          " 17762",
+          " 4",
+          " 0",
+          " 840",
+          " 1215",
+          " 45.66",
+          " 56"
+        ],
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22577",
+          " 17750",
+          " 63",
+          " 24",
+          " 1110",
+          " 1215",
+          " 173.13",
+          " 61"
+        ]
+      ]
+    },
+    {
+      "block": 0,
+      "directory": "08_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 2126.818917,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 20281",
+          " 20046",
+          " 91",
+          " 27",
+          " 1095",
+          " 1215",
+          " 268.01",
+          " 62"
+        ]
+      ]
+    },
+    {
+      "block": 1,
+      "directory": "03_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 3073.001897,
+      "samples": 2,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 20281",
+          " 20046",
+          " 50",
+          " 10",
+          " 960",
+          " 1215",
+          " 163.21",
+          " 59"
+        ],
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 21433",
+          " 18894",
+          " 43",
+          " 16",
+          " 1260",
+          " 1215",
+          " 275.02",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 1,
+      "directory": "04_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 1989.443623,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23481",
+          " 16846",
+          " 100",
+          " 35",
+          " 1110",
+          " 1215",
+          " 235.01",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 1,
+      "directory": "05_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2228.1559500000003,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22693",
+          " 17634",
+          " 95",
+          " 23",
+          " 765",
+          " 1215",
+          " 194.60",
+          " 59"
+        ]
+      ]
+    },
+    {
+      "block": 1,
+      "directory": "06_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2246.081932,
+      "samples": 0,
+      "gpu": []
+    },
+    {
+      "block": 1,
+      "directory": "07_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 1977.493403,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22073",
+          " 18254",
+          " 81",
+          " 21",
+          " 1110",
+          " 1215",
+          " 238.89",
+          " 62"
+        ]
+      ]
+    },
+    {
+      "block": 1,
+      "directory": "08_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 3271.314684,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22831",
+          " 17496",
+          " 38",
+          " 12",
+          " 1290",
+          " 1215",
+          " 73.75",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 2,
+      "directory": "03_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2160.0553840000002,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22311",
+          " 18016",
+          " 7",
+          " 1",
+          " 1140",
+          " 1215",
+          " 273.27",
+          " 58"
+        ]
+      ]
+    },
+    {
+      "block": 2,
+      "directory": "04_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 3346.487078,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 20921",
+          " 19406",
+          " 79",
+          " 29",
+          " 1395",
+          " 1215",
+          " 151.16",
+          " 62"
+        ]
+      ]
+    },
+    {
+      "block": 2,
+      "directory": "05_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 2012.342026,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23225",
+          " 17102",
+          " 100",
+          " 33",
+          " 1110",
+          " 1215",
+          " 269.82",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 2,
+      "directory": "06_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 2001.0794210000001,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23589",
+          " 16738",
+          " 100",
+          " 32",
+          " 1095",
+          " 1215",
+          " 259.31",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 2,
+      "directory": "07_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 2479.146655,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22567",
+          " 17760",
+          " 38",
+          " 8",
+          " 1320",
+          " 1215",
+          " 73.71",
+          " 58"
+        ]
+      ]
+    },
+    {
+      "block": 2,
+      "directory": "08_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2202.1363509999996,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 20281",
+          " 20046",
+          " 86",
+          " 20",
+          " 1125",
+          " 1215",
+          " 282.27",
+          " 62"
+        ]
+      ]
+    },
+    {
+      "block": 3,
+      "directory": "03_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2876.873586,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 20665",
+          " 19662",
+          " 88",
+          " 31",
+          " 1365",
+          " 1215",
+          " 83.81",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 3,
+      "directory": "04_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 1971.391566,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23481",
+          " 16846",
+          " 100",
+          " 33",
+          " 1125",
+          " 1215",
+          " 265.16",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 3,
+      "directory": "05_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 2207.0869730000004,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22695",
+          " 17632",
+          " 86",
+          " 21",
+          " 765",
+          " 1215",
+          " 159.22",
+          " 61"
+        ]
+      ]
+    },
+    {
+      "block": 3,
+      "directory": "06_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 2958.774722,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 21689",
+          " 18638",
+          " 67",
+          " 22",
+          " 1275",
+          " 1215",
+          " 81.88",
+          " 65"
+        ]
+      ]
+    },
+    {
+      "block": 3,
+      "directory": "07_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 2003.567541,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22073",
+          " 18254",
+          " 100",
+          " 25",
+          " 1080",
+          " 1215",
+          " 184.48",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 3,
+      "directory": "08_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 3233.982399,
+      "samples": 2,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22821",
+          " 17506",
+          " 38",
+          " 9",
+          " 765",
+          " 1215",
+          " 171.43",
+          " 60"
+        ],
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22833",
+          " 17494",
+          " 65",
+          " 24",
+          " 1125",
+          " 1215",
+          " 366.61",
+          " 66"
+        ]
+      ]
+    },
+    {
+      "block": 4,
+      "directory": "03_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 1983.4327409999999,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23481",
+          " 16846",
+          " 100",
+          " 33",
+          " 1095",
+          " 1215",
+          " 233.98",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 4,
+      "directory": "04_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 3565.353015,
+      "samples": 2,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22693",
+          " 17634",
+          " 38",
+          " 10",
+          " 765",
+          " 1215",
+          " 164.99",
+          " 59"
+        ],
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 22703",
+          " 17624",
+          " 30",
+          " 12",
+          " 1110",
+          " 1215",
+          " 298.35",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 4,
+      "directory": "05_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2575.531495,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 19385",
+          " 20942",
+          " 59",
+          " 16",
+          " 765",
+          " 1215",
+          " 188.65",
+          " 59"
+        ]
+      ]
+    },
+    {
+      "block": 4,
+      "directory": "06_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2125.846552,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 19769",
+          " 20558",
+          " 94",
+          " 21",
+          " 1170",
+          " 1215",
+          " 155.03",
+          " 62"
+        ]
+      ]
+    },
+    {
+      "block": 4,
+      "directory": "07_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 3158.300414,
+      "samples": 2,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 19769",
+          " 20558",
+          " 14",
+          " 4",
+          " 765",
+          " 1215",
+          " 184.32",
+          " 57"
+        ],
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 20921",
+          " 19406",
+          " 62",
+          " 22",
+          " 1110",
+          " 1215",
+          " 173.42",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 4,
+      "directory": "08_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 2009.061472,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23225",
+          " 17102",
+          " 100",
+          " 32",
+          " 1095",
+          " 1215",
+          " 269.65",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 5,
+      "directory": "03_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 1972.403702,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23865",
+          " 16462",
+          " 100",
+          " 32",
+          " 1080",
+          " 1215",
+          " 258.74",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 5,
+      "directory": "04_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 2160.141975,
+      "samples": 0,
+      "gpu": []
+    },
+    {
+      "block": 5,
+      "directory": "05_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 2910.909379,
+      "samples": 2,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 19385",
+          " 20942",
+          " 86",
+          " 19",
+          " 1380",
+          " 1215",
+          " 60.40",
+          " 59"
+        ],
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 21689",
+          " 18638",
+          " 80",
+          " 27",
+          " 1395",
+          " 1215",
+          " 63.92",
+          " 63"
+        ]
+      ]
+    },
+    {
+      "block": 5,
+      "directory": "06_ordinary_P4",
+      "variant": "P4",
+      "prefill_ms": 3304.979384,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 21305",
+          " 19022",
+          " 32",
+          " 12",
+          " 1395",
+          " 1215",
+          " 62.07",
+          " 64"
+        ]
+      ]
+    },
+    {
+      "block": 5,
+      "directory": "07_ordinary_P4_graph",
+      "variant": "P4_graph",
+      "prefill_ms": 3508.455823,
+      "samples": 2,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 19769",
+          " 20558",
+          " 95",
+          " 22",
+          " 1110",
+          " 1215",
+          " 285.26",
+          " 62"
+        ],
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 21305",
+          " 19022",
+          " 60",
+          " 22",
+          " 1335",
+          " 1215",
+          " 254.33",
+          " 61"
+        ]
+      ]
+    },
+    {
+      "block": 5,
+      "directory": "08_ordinary_full",
+      "variant": "full",
+      "prefill_ms": 2008.989629,
+      "samples": 1,
+      "gpu": [
+        [
+          "3",
+          " GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+          " NVIDIA A100-PCIE-40GB",
+          " 23225",
+          " 17102",
+          " 100",
+          " 32",
+          " 1110",
+          " 1215",
+          " 234.64",
+          " 65"
+        ]
+      ]
+    }
+  ]
+}

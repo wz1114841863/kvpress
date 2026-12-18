@@ -235,6 +235,8 @@ class FixedSingleKVzapFrontend(SameStreamKVzapFrontend):
                 raise ValueError("fixed selection requires a fresh Prefill")
             result = self.press.forward_hook(module, inputs, kwargs, output)
             self.bind_after_prefill(module)
+            if diagnostic is not None:
+                diagnostic.bind_frontend(self)
             if diagnostic is not None and diagnostic.observe:
                 diagnostic.after_post(self, None)
             return result

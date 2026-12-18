@@ -1,0 +1,25 @@
+{
+  "status": "LAUNCHED_PENDING_GATES",
+  "started_at": "2026-12-16T15:44:12.132125+08:00",
+  "server": "algorithm_new/node01",
+  "root": "/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261216_drop_supply_node01_r42",
+  "physical_gpu": 3,
+  "gpu_uuid": "GPU-6f7880e3-9b75-81cb-3abb-98e950db4989",
+  "gpu_name": "NVIDIA A100-PCIE-40GB",
+  "same_gpu_as_r40_r41": true,
+  "free_mib_before": 40310,
+  "util_before": 0,
+  "foreign_processes_before": [],
+  "tmux_session": "kvzap",
+  "window_name": "drop-supply-1216-r42-gpu3",
+  "window_id": "@200",
+  "pane_id": "%200",
+  "study": "drop_supply",
+  "variants": [
+    "P4",
+    "P4_graph",
+    "full"
+  ],
+  "ordinary_requests_after_gates": 36,
+  "warmup_requests_after_gates": 18
+}

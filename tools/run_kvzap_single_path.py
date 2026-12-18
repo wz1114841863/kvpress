@@ -714,15 +714,16 @@ def check_gate(summary, contract, steps, *, fixed_localization=False, allow_revi
             terminal = result['terminal'][contract['path']]
             if (terminal['phase'] != 'closed' or terminal['call'] != steps or terminal['post_version'] != 2*steps+1
                     or terminal['accounting']['registered_future_input_views'] != 0
-                    or terminal['accounting']['decision_tape_bytes'] != 0):
+                    or terminal['accounting']['decision_tape_bytes'] != (
+                        contract['capacity'] * 8 if contract.get('predictor_diagnostic', {}).get('variant') == 'P4_graph' else 0)):
                 raise ValueError('single-path lifecycle gate failed')
     if contract['path'] == 'sparse':
         diagnostic = contract.get('predictor_diagnostic', {})
         # P2 deliberately has no Decode MLP. Its real Prefill score still gets
         # the original exact check; injected Decode scores/states have a
         # separate strict, complete tape gate below, not a fabricated MLP count.
-        expected_score_checks = 1 if diagnostic.get('variant') in {'P2', 'P3', 'P4'} else steps+1
-        skip_mature = diagnostic.get('variant') == 'P4'
+        expected_score_checks = 1 if diagnostic.get('variant') in {'P2', 'P3', 'P4', 'P4_graph'} else steps+1
+        skip_mature = diagnostic.get('variant') in {'P4', 'P4_graph'}
         expected_window_checks = 1 if skip_mature else steps+1
         if len(summary['frontends']) != len(contract['layers']) or any(
                 r['score_exact_checks'] != expected_score_checks or r['window_exact_checks'] != expected_window_checks

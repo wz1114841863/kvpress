@@ -1,6 +1,7 @@
 """Fixed-trajectory score/maturity counterfactual; never changes KV writes.
 
-Only this diagnostic owns future score/DROP tables. Production fixed execution
+Only this diagnostic owns future score/DROP tables; P4_graph lends a DROP view
+to its consumer Graph. Production fixed execution
 has no table. All per-step CPU copies below are restricted to untimed validation.
 """
 from __future__ import annotations
@@ -82,12 +83,12 @@ def validate_report(summary, contract, steps):
     if spec.get("numerical_contract") != ("full_record_finite_v1" if variant == "full" else "strict_causal_v1"):
         raise ValueError("Predictor diagnostic numerical contract differs")
     count = 0 if variant == "full" else 36 * steps
-    mature_count = 0 if variant in {"P4", "full"} else count
+    mature_count = 0 if variant in {"P4", "P4_graph", "full"} else count
     observed = summary.get("action") == "validate"
     recorded = variant in {"P1", "P2", "P3"}
-    recorded_drop = variant in {"P3", "P4"}
-    if (spec.get("maturity_execution") != ("prefill_only" if variant == "P4" else "none" if variant == "full" else "live")
-            or spec.get("drop_source") != ("preloaded_copy_to_fixed_outlet" if recorded_drop else "none" if variant == "full" else "live")):
+    recorded_drop = variant in {"P3", "P4", "P4_graph"}
+    if (spec.get("maturity_execution") != ("prefill_only" if variant in {"P4", "P4_graph"} else "none" if variant == "full" else "live")
+            or spec.get("drop_source") != ("graph_fill_current_outlet_v1" if variant == "P4_graph" else "preloaded_copy_to_fixed_outlet" if recorded_drop else "none" if variant == "full" else "live")):
         raise ValueError("maturity execution/decision supply contract differs")
     expected = dict(schema=SCHEMA, variant=variant, expected_steps=steps,
         token_calls=steps, score_calls=mature_count,
@@ -95,8 +96,8 @@ def validate_report(summary, contract, steps):
         recorded_score_reads=mature_count if recorded else 0,
         mature_launches=mature_count, decision_posts=count,
         recorded_drop_reads=count if recorded_drop else 0,
-        decision_copy_submissions=count if recorded_drop else 0,
-        decision_copy_bytes=count * HEADS if recorded_drop else 0,
+        decision_copy_submissions=count if recorded_drop and variant != "P4_graph" else 0,
+        decision_copy_bytes=count * HEADS if recorded_drop and variant != "P4_graph" else 0,
         future_drop_table_bytes=DROP_BYTES if recorded_drop else 0,
         prefill_checks=36 if observed and variant != "full" else 0,
         decode_checks=count if observed else 0,
@@ -109,13 +110,25 @@ def validate_report(summary, contract, steps):
         raise ValueError("unexpected score supply Kernel/Graph")
     if observed and variant != "full" and report.get("strict_state_equivalence") != "PASS":
         raise ValueError("Predictor diagnostic state equivalence was not verified")
+    if variant == "P4_graph":
+        if len(summary.get("results", [])) != len(LAYERS):
+            raise ValueError("missing graph DROP consumer coverage")
+        for row in summary.get("results", []):
+            accounting = row["terminal"]["sparse"]["accounting"]
+            expected_backend = dict(decision_tape_bytes=STEPS * HEADS,
+                diagnostic_drop_supply="graph_fill_current_outlet_v1",
+                graph_drop_staging_calls=steps, graph_drop_staging_bytes=steps * HEADS,
+                graph_setup_drop_staging_calls=4, graph_drop_extra_nodes=0,
+                graph_drop_snapshot_bytes=HEADS)
+            if any(accounting.get(k) != v for k, v in expected_backend.items()):
+                raise ValueError("missing captured DROP supply or Graph restore accounting")
 
 
 class PredictorDiagnostic:
     def __init__(self, variant, action, output, tape_path=None, record=False):
         if action not in {"validate", "check", "first_jit", "bench"}:
             raise ValueError("unsupported Predictor diagnostic action")
-        if variant not in {"P0", "P1", "P2", "P3", "P4", "full"}:
+        if variant not in {"P0", "P1", "P2", "P3", "P4", "P4_graph", "full"}:
             raise ValueError("unknown Predictor diagnostic variant")
         if record and (variant != "P0" or action != "validate" or tape_path is not None):
             raise ValueError("recording requires P0 validation without an input tape")
@@ -124,13 +137,14 @@ class PredictorDiagnostic:
         self.variant, self.action, self.output = variant, action, Path(output)
         self.record, self.observe = record, action == "validate"
         self.execute_predictor = variant in {"P0", "P1"}
-        self.execute_mature = variant not in {"P4", "full"}
+        self.execute_mature = variant not in {"P4", "P4_graph", "full"}
         self.tape_path = None if tape_path is None else Path(tape_path).resolve()
         self.expected_steps = STEPS
         self.tokens_seen, self.score_seen = [], {layer: 0 for layer in LAYERS}
         self.live_seen, self.supply_seen = {layer: 0 for layer in LAYERS}, {layer: 0 for layer in LAYERS}
         self.mature_seen, self.decision_seen = {layer: 0 for layer in LAYERS}, {layer: 0 for layer in LAYERS}
         self.drop_supply_seen = {layer: 0 for layer in LAYERS}
+        self.graph_bound_layers = set()
         self.prefill_seen, self.post_seen = set(), {layer: 0 for layer in LAYERS}
         self.audit, self.previous = {}, {}
         self.token_gpu = self.score_gpu = self.drop_gpu = None
@@ -212,9 +226,9 @@ class PredictorDiagnostic:
             source_identity=self.source_identity, source_tape=None if self.record else str(self.tape_path),
             full_trajectory_steps=STEPS, score_payload_bytes=SCORE_BYTES,
             score_source="preloaded_gpu_alias" if self.variant in {"P1", "P2", "P3"} else "live" if self.variant == "P0" else "none",
-            source_is_oracle=self.variant in {"P1", "P2", "P3", "P4"},
-            maturity_execution="prefill_only" if self.variant == "P4" else "none" if self.variant == "full" else "live",
-            drop_source="preloaded_copy_to_fixed_outlet" if self.variant in {"P3", "P4"} else "none" if self.variant == "full" else "live",
+            source_is_oracle=self.variant in {"P1", "P2", "P3", "P4", "P4_graph"},
+            maturity_execution="prefill_only" if self.variant in {"P4", "P4_graph"} else "none" if self.variant == "full" else "live",
+            drop_source="graph_fill_current_outlet_v1" if self.variant == "P4_graph" else "preloaded_copy_to_fixed_outlet" if self.variant in {"P3", "P4", "P4_graph"} else "none" if self.variant == "full" else "live",
             drop_payload_bytes=DROP_BYTES,
             predictor_weights_retained=self.variant != "full", prefill_unchanged=True,
             token_argmax_retained=True, math_flags=self.flags)
@@ -230,7 +244,7 @@ class PredictorDiagnostic:
                 self.score_gpu = self.scores.to(device=device, copy=True)
                 self.score_views = {layer: tuple(self.score_gpu[layer, call].view(1, HEADS, 1)
                                                 for call in range(STEPS)) for layer in LAYERS}
-            if self.variant in {"P3", "P4"}:
+            if self.variant in {"P3", "P4", "P4_graph"}:
                 self.drop_gpu = self.drops.to(device=device, copy=True)
                 self.drop_views = {layer: tuple(self.drop_gpu[layer, call].view(1, HEADS, 1)
                                               for call in range(STEPS)) for layer in LAYERS}
@@ -239,6 +253,17 @@ class PredictorDiagnostic:
                                for name in ("token_gpu", "score_gpu", "drop_gpu")
                                if getattr(self, name) is not None]
         self.prepared = True
+
+    def bind_frontend(self, frontend):
+        if self.variant != "P4_graph":
+            return
+        layer = frontend.pair.layer
+        if not self.prepared or layer in self.graph_bound_layers or frontend.pair.call != 0:
+            raise ValueError("graph DROP supply must bind once after Prefill")
+        table = self.drop_gpu[layer]
+        frontend.consumer.bind_diagnostic_drop_tape(table)
+        self.supply_weakrefs.append((f"diagnostic/drop_layer_{layer}", weakref.ref(table)))
+        self.graph_bound_layers.add(layer)
 
     def token(self, call, proposed):
         if not self.prepared or call != len(self.tokens_seen) + 1 or call > self.expected_steps:
@@ -289,7 +314,9 @@ class PredictorDiagnostic:
         """After current Attention read, before original post publication.
 
         Graph reads a fixed producer.drop address. Both P3/P4 pay the same
-        8-byte D2D copy; no pointer replacement, new Graph node or early post.
+        8-byte D2D copy. P4_graph staged current DROP inside the existing fill
+        after latching the predecessor, and only publishes here. No pointer
+        replacement, extra Graph node or early logical post.
         """
         layer, call = frontend.pair.layer, frontend.pair.call
         if (not self.prepared or self.variant == "full" or layer not in self.decision_seen
@@ -299,10 +326,14 @@ class PredictorDiagnostic:
                 or self.mature_seen[layer] != (call if self.execute_mature else 0)
                 or frontend.drop is not frontend.producer.drop):
             raise ValueError("decision supply requires the current post and original fixed DROP outlet")
-        if self.variant in {"P3", "P4"}:
+        if self.variant in {"P3", "P4", "P4_graph"}:
             if self.observe and self.execute_mature:
                 self._equal(layer, call, "live_drop", cpu(frontend.drop), self.drops[layer, call-1].view(1, HEADS, 1))
-            frontend.drop.copy_(self.drop_views[layer][call-1])
+            if self.variant == "P4_graph":
+                if layer not in self.graph_bound_layers:
+                    raise ValueError("graph DROP source was not bound")
+            else:
+                frontend.drop.copy_(self.drop_views[layer][call-1])
             self.drop_supply_seen[layer] += 1
         self.decision_seen[layer] = call
 
@@ -393,6 +424,8 @@ class PredictorDiagnostic:
                 self.drops[layer, call-1].copy_(drop.reshape(HEADS))
             else:
                 self._equal(layer, call, "published_drop", drop, self.drops[layer, call-1].view(1, HEADS, 1))
+                if self.variant == "P4_graph" and call == self.expected_steps:
+                    self._equal(layer, call, "immutable_drop_source", cpu(c.diagnostic_drop_tape), self.drops[layer])
             row.update(keep=keep, written_slots=written_slots, drop=drop, query=cpu(pair.producer.qkv[0]),
                 key=cpu(pair.producer.qkv[1]), value=cpu(pair.producer.qkv[2]), attention=cpu(c.graph_output))
             self.post_seen[layer] = call
@@ -401,7 +434,7 @@ class PredictorDiagnostic:
             if call >= len(expected_rows):
                 self._fail(layer, call, "missing_reference_post", row, None)
             reference = expected_rows[call]
-            if self.variant == "P4" and call:
+            if self.variant in {"P4", "P4_graph"} and call:
                 reference = {k: v for k, v in reference.items() if k not in {"ring", "mature", "score"}}
             self._equal(layer, call, "state_fields", sorted(row), sorted(reference))
             for name, actual in row.items():
@@ -419,11 +452,11 @@ class PredictorDiagnostic:
             predictor_decode_calls=self.live_seen[layer], diagnostic_score_calls=self.score_seen[layer],
             recorded_score_reads=self.supply_seen[layer],
             future_score_table_bytes=STEPS * HEADS * 2 if self.variant in {"P1", "P2", "P3"} else 0,
-            future_drop_table_bytes=STEPS * HEADS if self.variant in {"P3", "P4"} else 0,
+            future_drop_table_bytes=STEPS * HEADS if self.variant in {"P3", "P4", "P4_graph"} else 0,
             fused_maturity_launches=self.mature_seen[layer], decision_posts=self.decision_seen[layer],
-            recorded_drop_reads=self.drop_supply_seen[layer], decision_copy_submissions=self.drop_supply_seen[layer],
-            decision_copy_bytes=self.drop_supply_seen[layer] * HEADS,
-            score_ring_mode="frozen_prefill" if self.variant == "P4" else "live",
+            recorded_drop_reads=self.drop_supply_seen[layer], decision_copy_submissions=0 if self.variant == "P4_graph" else self.drop_supply_seen[layer],
+            decision_copy_bytes=0 if self.variant == "P4_graph" else self.drop_supply_seen[layer] * HEADS,
+            score_ring_mode="frozen_prefill" if self.variant in {"P4", "P4_graph"} else "live",
             diagnostic_prefill_checks=int(layer in self.prefill_seen), diagnostic_post_checks=self.post_seen[layer],
             score_source="preloaded_gpu_alias" if self.variant in {"P1", "P2", "P3"} else "live" if self.variant == "P0" else "none")
 
@@ -435,9 +468,9 @@ class PredictorDiagnostic:
             score_calls=sum(self.score_seen.values()), live_score_calls=sum(self.live_seen.values()),
             mature_launches=sum(self.mature_seen.values()), decision_posts=sum(self.decision_seen.values()),
             recorded_drop_reads=sum(self.drop_supply_seen.values()),
-            decision_copy_submissions=sum(self.drop_supply_seen.values()),
-            decision_copy_bytes=sum(self.drop_supply_seen.values()) * HEADS,
-            future_drop_table_bytes=DROP_BYTES if self.variant in {"P3", "P4"} else 0,
+            decision_copy_submissions=0 if self.variant == "P4_graph" else sum(self.drop_supply_seen.values()),
+            decision_copy_bytes=0 if self.variant == "P4_graph" else sum(self.drop_supply_seen.values()) * HEADS,
+            future_drop_table_bytes=DROP_BYTES if self.variant in {"P3", "P4", "P4_graph"} else 0,
             recorded_score_reads=sum(self.supply_seen.values()), prefill_checks=len(self.prefill_seen),
             decode_checks=sum(self.post_seen.values()), coverage_complete=self.coverage_complete,
             future_score_table_bytes=SCORE_BYTES if self.variant in {"P1", "P2", "P3"} else 0,
@@ -450,7 +483,7 @@ class PredictorDiagnostic:
             strict_state_equivalence=("NOT_APPLICABLE_FULL" if self.variant == "full" else
                 "PASS" if self.observe and self.coverage_complete else "NOT_OBSERVED"),
             equivalence_scope="P4: exact consumer KV/selection/QKV/Attention, ring fixed at Prefill; no Decode score/mature/ring computation"
-                if self.variant == "P4" else "Exact live score/ring and consumer state; Full uses its own numerical policy",
+                if self.variant in {"P4", "P4_graph"} else "Exact live score/ring and consumer state; Full uses its own numerical policy",
             scope="Fixed-trajectory oracle diagnostic; no deployable gain or independent Kernel timing claim.")
 
     def finalize(self, summary):
@@ -463,12 +496,14 @@ class PredictorDiagnostic:
                 raise AssertionError("missing per-layer Predictor score coverage")
             if (any(n != (self.expected_steps if self.execute_mature else 0) for n in self.mature_seen.values())
                     or any(n != self.expected_steps for n in self.decision_seen.values())
-                    or any(n != (self.expected_steps if self.variant in {"P3", "P4"} else 0)
+                    or any(n != (self.expected_steps if self.variant in {"P3", "P4", "P4_graph"} else 0)
                            for n in self.drop_supply_seen.values())):
                 raise AssertionError("missing real maturity/decision publication coverage")
             if self.observe and (self.prefill_seen != set(LAYERS)
                     or any(n != self.expected_steps for n in self.post_seen.values())):
                 raise AssertionError("missing initial or per-step state equivalence")
+        if self.variant == "P4_graph" and self.graph_bound_layers != set(LAYERS):
+            raise AssertionError("missing graph DROP source bindings")
         self.coverage_complete = True
         if self.record:
             tape = dict(schema=SCHEMA, status="CAPTURED", source_contract=self.source_contract,

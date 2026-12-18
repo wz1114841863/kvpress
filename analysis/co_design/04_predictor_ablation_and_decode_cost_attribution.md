@@ -1,6 +1,6 @@
 # Predictor消融与持续Decode成本归因
 
-更新：2026-12-16。承接[系统报告§23—26](03_system_research_convergence_and_timeline_review.md#23-36层full与fixed-sparse的源码级工作账本2026-12-10)，旧报告保留历史证据，本报告承接下一阶段。
+更新：2026-12-18。承接[系统报告§23—26](03_system_research_convergence_and_timeline_review.md#23-36层full与fixed-sparse的源码级工作账本2026-12-10)，旧报告保留历史证据，本报告承接下一阶段。
 
 ## 1. 目的、已有证据与本次授权
 
@@ -455,3 +455,134 @@ P3−P2的±1%实用等价界为88.423 ms，区间未落入该界，不能认为
 Drive原方案中的Score payload算术笔误在新节明确校正为148032 B（144.5625 KiB）；r41 P3明确为跳过Predictor、保留真实Mature，与早期草案区分。r37—r39失败和r40/r41 Full超阈值均保留，不改判或覆盖。
 
 用户授权提交并push本地变动。归档包含P0—P4消融实现、Full有限数值差异记录与失败现场补全、相应测试、报告和r40/r41小型复核/启动/计划摘要；不纳入大型Tensor、完整请求摘要、源码压缩包、编译缓存或大日志。当前8个代码/测试文件与r41冻结执行快照逐字节一致，沿用已完成的325项远端检查和298项本地通过／27项CUDA跳过凭据，本轮没有重复模型或GPU实验。原始结果继续按§18.5的位置保留，Git提交不等于这些大型制品的备份。
+
+## 20. P4决定供给组织的单项验证：P4／P4_graph／Full（2026-12-16）
+
+### 20.1 问题、最小改动和边界
+
+用户授权先证实或否定这一项供给组织是否值得改。本轮不继续用Trace追求完整归因，只验证：保持逐步选择和真实KV消费不变，将P4每层每步Graph外的8 B DROP复制并入已有输入填充Kernel，是否改变普通O的Decode和完整请求时间。r41的9252次外部提交及74,016 B逻辑复制已由源码和计数核实；其123 ms条件差分不能直接当成本候选的预期收益。
+
+新增诊断路径名为P4_graph。P4、P4_graph都保留真实Prefill Predictor/选择、Prefill score环及Predictor权重，Decode不执行Predictor/Mature；共同保留KV写入、槽复用、Attention、o_proj、后续模型、原Hook、call/phase/owner/Reader/Writer检查。Full只共享固定token供给，不读取DROP表。
+
+P4_graph在同一个fill_current中，先把原DROP出口的D(t−1)读入KEEP，再将预录D(t)写入同一个DROP出口；后续Graph仅使用已锁存KEEP更新KV。D(t)的**物理准备**提前，但**逻辑发布**仍在本次Attention/o_proj之后的原post，直到U(t+1)才消费。U1不读占位DROP；最后D257发布但不产生U258。原DROP指针不替换，Graph节点边界、Attention/o_proj组织不改变，也不新增供给Kernel节点。
+
+这是有未来DROP表的离线诊断，不能称为无oracle在线算法。原P4的表仅归诊断前端持有；P4_graph后端明确登记借用同一表的每层2056 B视图（全层74016 B，共享存储，不双算分配）。没有未来QKV。这个候选同时改变Host提交、设备供给和执行位置，差分不能命名为纯CPU等待时间，也不证明在线算法已经能提前获得D(t)。
+
+### 20.2 生命周期与验收合同
+
+Graph以前只读取DROP，候选会写DROP，因此在原Graph的三次预热、捕获后的四次恢复中加入原DROP缓冲区，新增每层8 B快照及4×8 B恢复，均随Setup/首Graph计费。源表只读，由consumer强持有到Graph排空；绑定只允许新建的单Sparse reader、同设备同owner，拒绝状态/出口别名。动态消费和post检查原样保留。
+
+先进行CPU门槛/调度/失败路径检查和真实CUDA小验证，覆盖U1、U128/129/130、U257、原出口地址不变、先读旧决定再写新决定、Graph预热恢复、源表不变、跨stream拒绝、重复绑定拒绝、遗漏post时拒绝下一次消费。然后在同一张A100 PCIe 40GB上重新采集自然P0 source，依次验证P4、P4_graph和Full；P4按原合同与capture比较消费者终态，P4_graph与P4比较**全部**终态（包括其真实冻结环）。逐层逐步9252次KV选择/生效点/物理槽/QKV/Attention检查仍严格；独立首次JIT及三路两轮重置通过后才进入普通O。
+
+沿用r40策略：Full有限浮点偏差保留原阈值、失败现场及记录后继续；非有限、结构、固定token、Sparse等价性、生命周期、执行和资源异常均停止。P4_graph不得用例外或缺失字段绕过验证。普通O无逐步KV oracle读回、无Trace，但保留预录token/DROP供给及终态验证，不能将此称为无oracle推理。
+
+### 20.3 冻结测量和决定规则
+
+保持Qwen3-8B、36层、16K输入、257步、BF16、阈值−4、W128、原output views与同固定token轨迹。仅三条性能路径：P4、P4_graph、Full。六个独立进程block覆盖三路径全部六种排列，每组各路径预热一次，随后正序和反序各一次普通O：共36次O、18次预热，每路12次O。每组先取同路径两次请求均值，再计算六个配对差；不将12次视为12个独立block。
+
+主对照为P4_graph−P4的Decode wall。实用界预先定为本轮P4 Decode均值的±1%；名义95% Student-t区间(df=5)全部低于−1%才判明显改善，全部落在±1%内判实用等价，全部高于+1%判明显变差，其余保留INCONCLUSIVE。六组固定，不因结果不理想追加样本。r41供给对照的block标准差约41.535 ms仅作为规划参考，对应六组区间半宽约43.588 ms；候选实际方差仍Unknown。
+
+同时保留候选−Full、P4−Full，以及Setup、Prefill、Decode、Finish、连续Decode至Finish、请求及请求加回收。首次Graph仍在U1/Decode内，单列嵌套Graph setup Host账不相加；沿用对称U1 event切分辅助观察U2—U257，不能将其当作Kernel busy或逐tokenwall。模型加载、独立首次JIT、预热、文件读取、验收和显式回收另有账本；供给GPU分配/上传/视图准备在请求Setup，候选绑定在Prefill，完整计费。
+
+若只改善Decode而没有请求回本，分别报告；若仅U1变化，不声称持续Decode改善。实用等价或变差只否定**这项候选在本合同下值得继续投入**，不证明CPU永远不在关键路径。改善支持研究供给组织，不直接证明CPU是唯一瓶颈。精度不足则如实保留未知，不靠Trace补造归因。
+
+### 20.4 实现和本地复审
+
+复用现有`sparse_kv_predictor_ablation.py`和`run_kvzap_predictor_ablation.py`，增加drop_supply study，原predictor/mature路径、四block调度及统计含义保持。后端仅在显式P4_graph绑定时编译新增表读/出口写分支；生产路径默认无表，Full保持无Sparse决定供给。补充原单路径验收对该诊断的显式表字节和捕获供给/恢复计数检查，不把它冒充生产路径。
+
+本地六个相关测试文件：307 passed，29 CUDA用例因本地检查禁用GPU而skip（含新增两种真实Graph测试）；不是CUDA或Qwen3功能已经通过。源码复审已检查DROP读写顺序、Position索引、warmup恢复、post边界、源表和Graph生命周期、真实终态比较、首次JIT覆盖、六组调度及原研究兼容性。真实CUDA/Qwen3及性能结果仍Pending，未预判改善。
+
+### 20.5 r42启动记录（当时Pending；完成结果见§21）
+
+15:44:12在algorithm_new/node01 GPU3启动，UUID为`GPU-6f7880e3-9b75-81cb-3abb-98e950db4989`，与r40/r41同卡。启动前同时查询algorithm（SXM型号）与algorithm_new；GPU3为A100-PCIE-40GB、40310 MiB空闲、利用率0、无计算进程，随后启动器再次检查空闲。tmux为`kvzap:drop-supply-1216-r42-gpu3`（@200/%200）。
+
+新独立远端根：`/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261216_drop_supply_node01_r42/`；本地凭据：`analysis/experiments/co_design_kvzap_drop_supply_node01_20261216_r42/`。执行254文件源码快照来自94edf23基础上的本轮工作树，未改动历史code或结果；没有提交/push。监视器与r41逐字节相同，原6秒gap门槛、进程归属及活动子任务保护保留。
+
+同步时rsync返回23，原因仅为共享文件系统不允许保留本地group；随后实际回读远端全部5个部署文件（含完整源码归档）并与本地逐字节相同，记录于transfer_review.json。未修改服务器权限或依赖。后续传输应使用`--no-owner --no-group`。
+
+一次启动检查确认monitor_unit、preflight完成；Torch2.10.0+cu128／Triton3.6／Transformers5／FA2.8.3.post1及模型配置匹配，当前unit_checks进行中，tmux存活，无exit_code。监视器RUNNING，15完整样本／30查询、0gap／query failure／采样冲突。完整CUDA/Qwen3验证、首次JIT、reset及O均不能据此宣布通过，收益仍Unknown。流水线只在全部前置门槛通过后运行六个配对block，不追加其他实验。
+
+## 21. r42完成复核：供给改动改善Decode，但未证明超过1%或完整请求回本（2026-12-17）
+
+### 21.1 完整性、数值与生命周期（Verified）
+
+r42于2026-12-16 16:29:30正常结束，exit=0。18个阶段顺序、子进程退出及资源gate逐项相符。336项检查全部通过、无skip（包含29项实际CUDA），资源监视器24项检查通过。重新采集source、三路完整验证、三路独立首次JIT、6次跨请求reset、36次普通O及18次预热均完成，共67份请求摘要。模型、GPU3 UUID、环境和冻结合同相符。
+
+监视器最终STOPPED：1359完整样本、2718查询，0gap、0query failure、0采样外来进程；最大样本跨度1.131秒、最大相邻结束间隔2.595秒，原6秒门槛通过，未出现resource_watch_failure或resource_conflict。采样并不排除Host抖动和未采样资源变化。
+
+本轮只读核对远端原件，取回主要制品；没有修改执行代码、运行新模型/Trace/性能实验。远端254文件code与归档、归档与本地快照及当前代码逐字节一致。使用冻结分析器对保存制品重新验收并在内存重算paired_analysis，结果完全一致；独立脚本从普通请求原件复算组均值、差值和Student-t区间，全部吻合。没有只凭exit或PASS标签验收。
+
+P4和P4_graph各9252次Attention/QKV/Projection及状态检查通过；保存的逐步post、DROP bits、长度和Attention误差统计与自然P0 source一致。独立重算前驱KEEP和长度，确认post(t)只在U(t+1)消费，末post257不再产生U258。CPU重读实际Tensor：P4的145项消费者终态与source exact，36项真实score环与Prefill exact；P4_graph全部181项终态（含冻结环）与P4 exact。source audit/tape的9252个score、Mature、DROP、KEEP和recent转移重新核对通过。
+
+6次reset全字段exact：Sparse各181项、Full各109项；1896个跟踪对象全部释放。54次普通/预热请求终态检查通过，保存logits实际重读，与各自完整验证参考exact，17064个对象全部释放，无新增数值差异。普通O没有逐步观察，但预录token/DROP供给仍然存在。首次JIT缓存从0开始，P4/P4_graph/Full分别生成6/8/6条，后续缓存不增长；这是编译条目数，不是Kernel数量。
+
+**Full仍保留原数值失败。** Layer34/U93，0.25 > 0.1875，完整stats与r39/r40记录一致。15项失败Tensor共135230409 B实际重读：有限、当前QKV槽及有效KV exact，误差包络确实失败，发生位置、固定token前缀与合同一致。按r40授权记录继续，状态COMPLETED_WITH_NUMERICAL_DIFFERENCES；未改判原门槛通过，未归因为已经证实的库错误。
+
+### 21.2 改动是否实际执行（Verified）
+
+| 请求内Decode工作 | P4 | P4_graph |
+| --- | ---: | ---: |
+| Predictor / Mature调用 | 0 / 0 | 0 / 0 |
+| 原post决定发布 | 9252 | 9252 |
+| 预录DROP逻辑读取 | 9252 | 9252 |
+| Graph外DROP复制提交 | 9252 | 0 |
+| Graph外复制逻辑字节 | 74016 B | 0 |
+| 现有fill内当前DROP写入 | 0 | 9252次／74016 B |
+| 后端借用DROP表视图 | 0 | 每层2056 B，全层74016 B共享源表 |
+| 新增供给Kernel节点 | 0 | 0（融合进原fill） |
+
+计数来自冻结源码、实际Graph/调用账本和逐步正确性检查，不是本轮通过Trace观测到的GPU activity数量。候选每层新增8 B快照和4×8 B恢复已计入原Graph Setup；三次预热和一次捕获中的额外DROP写入另有账本。原DROP地址、逻辑post、真实KV更新和全部动态安全条件保留；候选不等于删去所有决定和管理工作。
+
+### 21.3 普通O计时与预注册结论（Verified）
+
+六个独立进程block，每路每组2次O（每路12次）；所有样本保留，按六个block差值计算名义95% Student-t区间(df=5)。同36层／16K／257步和固定token轨迹，常驻模型预热后；Setup、Prefill、首次Graph所在Decode、Finish全部计入请求。单位ms。
+
+| 路径 | Setup | Prefill | Decode | Finish | 完整请求 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full | 20.382 | 1994.789 | 8722.422 | 1.333 | 10739.068 |
+| P4 | 326.738 | 2875.337 | 8813.151 | 6.142 | 12021.524 |
+| P4_graph | 321.734 | 2561.469 | 8703.572 | 6.084 | 11593.007 |
+
+| 配对差 | Decode差［95%区间］ | 完整请求差［95%区间］ |
+| --- | --- | --- |
+| P4_graph−P4 | −109.580［−199.116,−20.043］ | −428.517［−1235.764,+378.729］ |
+| P4_graph−Full | −18.850［−58.948,+21.248］ | +853.938［+463.279,+1244.598］ |
+| P4−Full | +90.729［−6.880,+188.339］ | +1282.456［+737.488,+1827.423］ |
+
+候选Decode相对P4六组全快，均值减少1.243%。六组改善幅度分别38.796、140.521、64.440、11.579、169.089、233.051 ms；配对区间不跨零，支持本轮供给改动具有正向净效果。**这与自动分类INCONCLUSIVE不矛盾：预注册要求区间全部超过1%的实用改善界88.132 ms，而20.043—199.116 ms跨过该界。** 因此方向性改善有证据，“稳定至少1%”尚未证明；也不能判实用等价或判该方向无用。实际block标准差85.318 ms高于规划参考41.535 ms，保留原六组和判定，不追加样本凑结论。
+
+相对Full，候选Decode只有4/6组更快、均值快0.216%、区间跨零，不能宣布超过Full；本轮原P4−Full的区间也跨零，不能机械套用r41的156 ms剩余差额。完整请求候选相对Full仍慢7.952%、0/6组回本；计入回收后仍慢849.133 ms［424.466,1273.801］。
+
+沿用的对称U1切分显示：U2—U257跨度候选−P4为−121.440 ms［−211.114,−31.767］，6/6组更快；U1为+11.861 ms［−6.807,30.529］。故改善不只是首次Graph造成。除以256约0.474 ms/步只是该区间平均差，不是每步独立wall或Kernel busy时间。连续Decode到Finish的差为−109.639 ms［−198.975,−20.304］，未被Finish抵消。Graph setup Host嵌套账均值增12.492 ms、区间跨零，不与Decode相加。
+
+### 21.4 Prefill波动和因果边界
+
+普通O的P4 Prefill范围为2101.871—3565.353 ms，P4_graph为2125.847—3508.456 ms，Full为1971.392—2012.342 ms。候选−P4完整请求均值下降428.517 ms中，按互不重叠阶段算术，313.868 ms来自Prefill均值差、109.580 ms来自Decode、5.004 ms来自Setup；不能把前者归功于Decode供给融合，也不删除这些慢样本。候选相对P4的请求区间跨零，只4/6组更快，尚无稳定完整请求改善证据。
+
+候选相对Full的853.938 ms请求差由Setup +301.352、Prefill +566.680、Decode −18.850、Finish +4.751及阶段间残差+0.00544 ms组成。这个阶段账本有效，但不等于已经知道每项系统根因。Prefill仍保留真实Predictor、选择和后端准备，不能以“Decode删除Predictor/Mature”认为请求其他阶段没有这类费用。
+
+逐普通请求资源样本复核：Decode内部观测到的SM频率全为1410 MHz；Prefill样本出现765—1395 MHz、不同利用率和功耗，Full也在约1080—1125 MHz，不能把频率低于Decode直接定性为异常降频。每阶段只有0—2个完整采样区间，不能得出阶段平均频率、GPU是否在等CPU或波动根因。Prefill的CUDA event跨度随wall变化，也可能包含Host提交空隙，不能当作纯GPU忙碌时间。内存分配、CPU调度、设备频率及其交互的精确归因仍Unknown。
+
+**研究判断：** 在P4预录DROP诊断路径中，减少Graph外小提交并改变设备供给位置，出现了普通Decode的方向性改善。但没有通过“至少1%改善”的预注册门槛，没有证明超过Full或完整请求回本，更没有把效应唯一归为CPU等待。“供给组织有改善证据”仅限这条预录供给路径；真实Predictor/Mature本来没有被移除的预录DROP复制，不能将约110 ms直接外推为在线收益。候选依赖未来DROP表，不能替换生产基线。未启动新实验或追加测量。
+
+### 21.5 原件与复核入口
+
+远端根保持`algorithm_new:/home/myserver/san/zsy/zsy_2/kvpress/analysis/experiments/phase2/20261216_drop_supply_node01_r42/`。203份非大终态制品共956492705 B已取回本地r42的`received/`，包括实际summary、采集audit/tape、测量logits、Full失败Tensor及全部监视记录；10份大terminal.pt仍在远端，已用CPU实际重读。没有删除或覆盖原件。
+
+本地`review_saved_summaries.py`／`local_summary_review.log`／`local_review.json`独立核对完整性、监视器和统计；`review_saved_tensors.py`通过远端CPU只读执行，14项结果见`offline_tensor_review.jsonl`，stderr为空；`source_review.json`记录实际源码匹配。`ordinary_detail_review.json`和`prefill_resource_review.json`保留全部36个O的阶段范围、残差及Prefill采样边界。这些复核没有执行新GPU计算，未修改代码或数值策略。
+
+### 21.6 与真实Predictor＋Mature路径的关系（2026-12-18讨论补充）
+
+**Verified：这次没有证明真实路径会受益。** 原P4每层每步的`publish_drop()`把预录决定`copy_`到固定出口；P4_graph把这项供给合并到已有fill。真实`FixedSingleKVzapFrontend`则令`self.drop = self.producer.drop`，融合`_mature`直接写这个出口，不经过P4的预录复制。因此9252次外部复制及其移除效果属于消融供给实现，不是算法原本必须承担、现在已经消除的工作。约110 ms也不是纯CPU等待或新增并行的测量。
+
+真实`_mature`先读W128当前槽的旧score，按阈值产生本次DROP，再把本步Predictor的新score写回同一槽。当前DROP在数学上依赖旧score，不依赖本步新score；但当前融合调用同时承担新score环更新，仍须满足读旧值后覆盖、原owner/Reader/Writer约束及post(t)→U(t+1)。不能把“本次DROP可以由旧状态算出”直接等同于“整个Mature可以免费搬入前面的Graph”。源码依据：`kvpress/research/sparse_kv_producer.py`的`FixedSingleKVzapFrontend.forward_hook`、`sparse_kv_producer_triton.py`的`_mature`和`sparse_kv_predictor_ablation.py`的`publish_drop`。
+
+**Inference：** 本轮的主要研究价值是校正消融解释：原P4剩余差额包含预录供给成本，不能全归因于真实KV管理；即使移除Predictor/Mature仍慢，也不能据此断言Attention节省一定被真实后端抵消。
+
+**Proposed／Unknown：** 可讨论基于真实旧环状态的提前决定准备或更紧凑的提交组织，但保留新score计算与写回后，能否实际减少提交、消费者等待或关键路径费用尚未验证。如果只是拆开原本融合的成熟与环更新，还可能增加工作。本轮未实现或授权该在线候选，不替换真实fixed基线，也不追加Trace、模型或性能实验；等待用户与GPT讨论后的决定。
+
+### 21.7 Drive同步与本地归档（2026-12-18）
+
+已将r42完成情况、普通O结果、1%实用界、Full保留数值失败、Prefill波动及真实路径适用边界追加至[系统研究文档第24节](https://docs.google.com/document/d/1V86YGGNZumNaSdBhCiIKNBIppaz1w62b4JV39kpyxWk)和[Phase 2第三十九节](https://docs.google.com/document/d/1RIJrf7Euy8BEAFgSytnM5bE251IRq9Iariz_tFBJiEQ)。两份文档采用版本约束更新并回读，新增段落、标题和原生结果表匹配，原内容保留。
+
+本次归档范围为r42供给诊断代码、相应测试、报告及小型计划/启动/复核摘要；不纳入源码压缩包、大型Tensor、完整请求摘要、编译缓存及大日志。10个待提交的代码/测试文件已与r42执行归档逐字节核对一致，沿用本轮已完成的336项远端检查（含29 CUDA）和既有本地检查凭据；这次同步没有重跑模型、性能实验或测试，也没有修改执行逻辑。大型原件继续按§21.5的位置保留，Git不是完整结果备份。

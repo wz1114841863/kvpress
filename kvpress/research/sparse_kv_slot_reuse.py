@@ -163,6 +163,10 @@ them. No stable-producer, dynamic allocation or consumer optimization is added.
         state = self.state
         mutable = (state.keys, state.values, state.lengths_cuda, self.position_cuda,
                    state.position_pool, state.recent_slots_cuda)
+        if getattr(self, "diagnostic_drop_tape", None) is not None:
+            # P4_graph writes this formerly read-only outlet. Restore it after
+            # every warmup/capture exactly like the other mutable Graph state.
+            mutable += (self.producer.drop,)
         before = time.perf_counter_ns()
         saved = tuple(tensor.clone() for tensor in mutable)
         self.snapshot_bytes = sum(tensor.numel() * tensor.element_size() for tensor in saved)
